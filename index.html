@@ -43,7 +43,7 @@ h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 600; letter-sp
 .lcard .err { color: #B42318; min-height: 1.2em; margin: 0; font-size: 12.5px; }
 
 /* ─ Botones y controles ─ */
-.btn { height: 34px; padding: 0 var(--s4); border-radius: 99px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.btn { text-decoration: none; height: 34px; padding: 0 var(--s4); border-radius: 99px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; }
 .btn:hover { background: var(--hover); }
 .btn.pri { background: var(--blue); border-color: var(--blue); color: #fff; }
 .btn.pri:hover { background: var(--blue-2); }
@@ -230,6 +230,82 @@ details.sec .in { padding: 0 var(--s4) var(--s4); }
   .tools select { flex: 1 1 140px; }
   .crumbs { flex: 1; }
 }
+
+/* ── Limpieza estilo Apple: menos líneas, más aire, una jerarquía ── */
+body { font-size: 14px; }
+.content { padding-top: 40px; padding-bottom: 64px; gap: 40px; max-width: 1240px; }
+.top { background: rgba(255,255,255,.85); padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: 10px; }
+.side { background: #FBFCFD; }
+.brand { padding: 22px 20px 18px; }
+.brand span { display: none; }
+.nav, .clist { padding-left: 10px; padding-right: 10px; }
+.nav a, .clist a { padding: 9px 12px; }
+.sidehead { padding: 24px 22px 8px; }
+.sidehead button { font-size: 15px; color: var(--muted); padding: 0 2px; }
+.clist .t small { display: none; }
+.clist .dot { margin-top: 7px; }
+.sidefoot { border-top: 0; }
+.ctl { border-color: transparent; background: #EEF1F5; border-radius: 99px; padding: 0 14px; }
+.ctl:hover { border-color: transparent; background: #E6EAF0; }
+.ctl:focus { background: #fff; border-color: var(--line); }
+select.ctl { appearance: none; -webkit-appearance: none; padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236B7685' stroke-width='1.6' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.hero h1 { font-size: 32px; letter-spacing: -.02em; }
+.hero .sub { margin-top: 10px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0; background: var(--panel); border-radius: 18px; border: 0; box-shadow: 0 1px 3px rgba(16,24,40,.06); padding: 8px 0; }
+.kpi { border: 0; border-radius: 0; background: none; padding: 18px 24px; gap: 6px; }
+.kpi + .kpi { border-left: 1px solid var(--line-2); }
+.kpi span { font-size: 12.5px; }
+.kpi b { font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+.kpi small { display: none; }
+.kpi.accent { background: none; }
+.kpi.accent b { color: var(--blue); }
+.card { border: 0; border-radius: 18px; box-shadow: 0 1px 3px rgba(16,24,40,.06); }
+.cardhead { padding: 22px 24px 10px; }
+.cardhead h2 { font-size: 17px; }
+.cardhead .hint { display: none; }
+.tbl th { border-bottom: 0; padding: 12px 10px; font-weight: 500; font-size: 11.5px; letter-spacing: 0; color: #8A94A3; }
+.tbl th:first-child, .tbl td:first-child { padding-left: 24px; }
+.tbl th:last-child, .tbl td:last-child { padding-right: 24px; }
+.tbl td { padding: 14px 10px; border-bottom: 1px solid var(--line-2); }
+.tbl tfoot td { background: none; border-top: 1px solid var(--line); padding-top: 16px; padding-bottom: 18px; }
+.tbl .nm small { display: none; }
+.tbl .nm img { width: 32px; height: 32px; border-radius: 8px; }
+.tabs { gap: 28px; border-bottom: 1px solid var(--line); }
+.tabs a { font-weight: 500; padding: 14px 0; }
+.tabs a .c { display: none; }
+.cr { border: 0; box-shadow: 0 1px 3px rgba(16,24,40,.06); border-radius: 18px; }
+.cr .bd { padding: 14px 16px 4px; gap: 4px; }
+.cr .ang { display: none; }
+.cr .nm { font-size: 14px; }
+.cr .ms { border-top: 0; padding: 4px 6px 12px; }
+.cr .ms div + div { border-left: 0; }
+.cr .ms div { padding: 4px 10px; }
+.cr .ms b { font-size: 14px; }
+.cr .badges span { background: rgba(15,20,28,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.grid { gap: 24px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.pill { background: none; padding: 0; height: auto; color: var(--muted); font-weight: 500; font-size: 13px; }
+.pill.on { background: none; color: var(--ok); }
+.pill.blue, .pill.warn { background: none; }
+.pn { background: #fff; }
+.pn-top { border-bottom: 0; padding-left: 32px; padding-right: 32px; }
+.pn-body { padding: 8px 32px 32px; gap: 36px; }
+.fl label { font-weight: 500; color: var(--muted); font-size: 12.5px; }
+.fl textarea { border-color: transparent; background: #F4F6F9; border-radius: 12px; padding: 12px 14px; }
+.fl textarea:hover { border-color: transparent; }
+.fl textarea:focus { background: #fff; border-color: var(--blue); outline: none; }
+.fl textarea.guion { background: #FFF9E0; border-color: transparent; }
+.mini-kpis div { border: 0; background: #F4F6F9; border-radius: 12px; }
+.savebar { background: #fff; border-top: 0; }
+details.sec { border: 0; background: none; box-shadow: none; }
+details.sec summary { padding: 8px 0; color: var(--muted); font-weight: 500; }
+details.sec summary::after { width: 6px; height: 6px; }
+details.sec .in { padding: 0; }
+.defs > * { padding: 10px 0; }
+.defs dt { font-weight: 500; }
+.defs dd { color: var(--muted); }
+.facts { gap: 22px 32px; padding: 6px 24px 24px; }
+@media (max-width: 1180px) { .row-card { border: 0; background: #F7F9FB; border-radius: 14px; padding: 14px; } .cards-list { padding: 0 16px 16px; gap: 10px; } }
+@media (max-width: 900px) { .content { padding-top: 24px; gap: 28px; } .hero h1 { font-size: 26px; } .kpi + .kpi { border-left: 0; } .kpi { padding: 14px 18px; } .kpi b { font-size: 22px; } .pn-top, .pn-body { padding-left: 18px; padding-right: 18px; } }
 @media (prefers-reduced-motion: reduce) { .cr, .side { transition: none; } .cr:hover { transform: none; } }
 </style>
 </head>
@@ -316,8 +392,8 @@ function todosCreativos() { return DATA.campanas.flatMap((c) => c.anuncios.map((
 /* ─ Navegación lateral ─ */
 function renderSide(route) {
   const nAds = DATA.campanas.reduce((s, c) => s + c.anuncios.length, 0);
-  $("#nav").innerHTML = `<a href="#resumen" class="${route.v === "resumen" ? "on" : ""}">${ICO.res}Resumen</a><a href="#creativos" class="${route.v === "creativos" ? "on" : ""}">${ICO.cre}Todos los creativos<span class="cnt">${nAds}</span></a>`;
-  $("#orden").textContent = P.orden === "nuevas" ? "Más nuevas primero ↓" : "Más antiguas primero ↑";
+  $("#nav").innerHTML = `<a href="#resumen" class="${route.v === "resumen" ? "on" : ""}">${ICO.res}Resumen</a><a href="#creativos" class="${route.v === "creativos" ? "on" : ""}">${ICO.cre}Creativos</a>`;
+  $("#orden").textContent = P.orden === "nuevas" ? "↓" : "↑"; $("#orden").title = P.orden === "nuevas" ? "Más nuevas primero" : "Más antiguas primero";
   $("#clist").innerHTML = campanas().map((c) => `<a href="#c-${c.id}" class="${route.c === c.id ? "on" : ""}"><span class="dot ${c.estado === "ACTIVE" ? "on" : ""}"></span><span class="t"><b>${esc(corto(c.nombre))}</b><small>${fechaC(c.desde)} – ${fechaC(c.hasta)} · ${clpK(tot(c).gasto)}</small></span></a>`).join("") || `<p class="empty">Sin campañas con estos filtros.</p>`;
   $("#upd").textContent = "Datos al " + DATA.actualizado;
 }
@@ -331,7 +407,7 @@ function parseRoute() {
 /* ─ Controles reutilizables ─ */
 const selProducto = () => `<select class="ctl" data-f="producto" aria-label="Producto"><option value="">Todos los productos</option><option value="pintura">Pintura</option><option value="safety">Safetygate</option><option value="holograma">Demarcación virtual</option><option value="manip">Manipuladores</option></select>`;
 const selEstado = (lbl = "Todas") => `<select class="ctl" data-f="estado" aria-label="Estado"><option value="">${lbl}</option><option value="activa">Activas</option><option value="pausada">Pausadas</option></select>`;
-const selOrdenCamp = () => `<div class="seg" role="group" aria-label="Orden"><button data-orden="nuevas" class="${P.orden === "nuevas" ? "on" : ""}">Más nuevas</button><button data-orden="antiguas" class="${P.orden === "antiguas" ? "on" : ""}">Más antiguas</button></div>`;
+const selOrdenCamp = () => `<div class="seg" role="group" aria-label="Orden"><button data-orden="nuevas" class="${P.orden === "nuevas" ? "on" : ""}">Recientes</button><button data-orden="antiguas" class="${P.orden === "antiguas" ? "on" : ""}">Antiguas</button></div>`;
 const buscador = (ph) => `<label class="search">${ICO.bus}<input class="ctl" data-f="buscar" type="search" placeholder="${ph}" value="${esc(P.buscar)}" aria-label="Buscar"></label>`;
 const CR_SORT = [["gasto", "Mayor gasto"], ["leads", "Más leads"], ["calificados", "Más calificados"], ["cpa", "Menor CPA"], ["nuevo", "Más nuevos"], ["antiguo", "Más antiguos"]];
 const selTipo = () => `<select class="ctl" data-f="tipo" aria-label="Tipo"><option value="">Videos y estáticos</option><option value="Video">Solo videos</option><option value="Estático">Solo estáticos</option></select>`;
@@ -350,9 +426,9 @@ function render() {
   const r = parseRoute();
   renderSide(r);
   const cr = $("#crumbs"), tl = $("#tools");
-  if (r.v === "resumen") { cr.innerHTML = "<b>Resumen</b>"; tl.innerHTML = buscador("Buscar campaña") + selProducto() + selEstado("Activas y pausadas") + selOrdenCamp(); }
-  else if (r.v === "creativos") { cr.innerHTML = "<b>Todos los creativos</b>"; tl.innerHTML = buscador("Buscar creativo, idea o ángulo") + selProducto() + selTipo() + selSortCr(); }
-  else { const c = DATA.campanas.find((x) => x.id === r.c); cr.innerHTML = c ? `<a href="#resumen">Resumen</a><span>/</span><b>${esc(corto(c.nombre))}</b>` : ""; tl.innerHTML = r.tab === "creativos" ? buscador("Buscar creativo") + selTipo() + selSortCr() : ""; }
+  if (r.v === "resumen") { cr.innerHTML = "<b>Resumen</b>"; tl.innerHTML = buscador("Buscar") + selProducto() + selEstado("Todas") + selOrdenCamp(); }
+  else if (r.v === "creativos") { cr.innerHTML = "<b>Creativos</b>"; tl.innerHTML = buscador("Buscar") + selProducto() + selTipo() + selSortCr(); }
+  else { const c = DATA.campanas.find((x) => x.id === r.c); cr.innerHTML = c ? `<a href="#resumen">Resumen</a><span>/</span><b>${esc(corto(c.nombre))}</b>` : ""; tl.innerHTML = r.tab === "creativos" ? buscador("Buscar") + selTipo() + selSortCr() : ""; }
   wireTools(tl);
   renderBody();
 }
@@ -392,12 +468,11 @@ function vResumen() {
   const kpis = `<div class="kpis">
     <div class="kpi"><span>Gasto</span><b>${clp(G.gasto)}</b><small>${cs.length} campañas</small></div>
     <div class="kpi"><span>Leads Meta</span><b>${num(G.leads)}</b><small>CPA ${G.leads ? clp(G.gasto / G.leads) : "—"}</small></div>
-    <div class="kpi"><span>Leads en el ARM</span><b>${num(G.arm)}</b><small>con anuncio de origen</small></div>
     <div class="kpi"><span>Calificados</span><b>${num(G.calificados)}</b><small>CPA ${G.calificados ? clp(G.gasto / G.calificados) : "—"}</small></div>
     <div class="kpi"><span>Potenciales</span><b>${num(G.potenciales)}</b><small>${num(G.cotizados)} cotizados · ${clpK(G.monto_abierto)}</small></div>
     <div class="kpi accent"><span>Cerrados</span><b>${num(G.cerrados)}</b><small>Venta ${clp(G.venta)}</small></div></div>`;
   const cols = [
-    { k: "nombre", h: "Campaña", l: 1, w: "30%", v: (r) => r.c.desde, f: (r) => `<div class="nm"><div><b>${esc(corto(r.c.nombre))}</b><small>${esc(r.c.producto)} · ${fechaC(r.c.desde)} – ${fechaC(r.c.hasta)}</small></div></div>` },
+    { k: "nombre", h: "Campaña", l: 1, w: "30%", v: (r) => r.c.desde, f: (r) => `<div class="nm"><div><b>${esc(corto(r.c.nombre))}</b><small>${fechaC(r.c.desde)} – ${fechaC(r.c.hasta)}</small></div></div>` },
     { k: "estado", h: "Estado", w: "9%", v: (r) => r.c.estado, f: (r) => `<span class="pill ${r.c.estado === "ACTIVE" ? "on" : ""}">${EST[r.c.estado] || r.c.estado}</span>` },
     { k: "gasto", h: "Gasto", v: (r) => r.t.gasto, f: (r) => clp(r.t.gasto) },
     { k: "leads", h: "Leads", tip: "Leads registrados por Meta", v: (r) => r.t.leads, f: (r) => z(r.t.leads) },
@@ -407,11 +482,11 @@ function vResumen() {
     { k: "cer", h: "Cerrados", v: (r) => r.t.cerrados, f: (r) => r.t.cerrados ? `<span class="hl">${num(r.t.cerrados)}</span>` : z(0) },
     { k: "venta", h: "Venta cerrada", v: (r) => r.t.venta, f: (r) => r.t.venta ? clp(r.t.venta) : nada },
   ];
-  return `<div class="hero"><div><h1>Resumen</h1><div class="sub"><span class="pill blue">Meta · ARM · Zoho</span><span>Datos al ${esc(DATA.actualizado)} · montos netos en CLP</span></div></div></div>
+  return `<div class="hero"><div><h1>Resumen</h1><div class="sub">Actualizado el ${esc(DATA.actualizado)}</div></div></div>
   ${kpis}
-  <section class="card"><div class="cardhead"><h2>Campañas</h2><span class="hint">Haz clic en una campaña para ver sus creativos y métricas</span></div>
+  <section class="card"><div class="cardhead"><h2>Campañas</h2></div>
   ${cs.length ? tabla("resumen", cols, T, { attr: (r) => `data-camp="${r.c.id}"`, foot: { nombre: "Total", gasto: clp(G.gasto), leads: num(G.leads), cpa: G.leads ? clp(G.gasto / G.leads) : "—", cal: num(G.calificados), pot: num(G.potenciales), cer: num(G.cerrados), venta: clp(G.venta) } }) : `<p class="empty">No hay campañas con estos filtros.</p>`}</section>
-  ${definiciones()}`;
+`;
 }
 
 /* ─ Vista: creativos (todos o de una campaña) ─ */
@@ -433,15 +508,15 @@ function tarjeta(a, global) {
 }
 function vCreativos(list, global) {
   const l = filtrarCreativos(list, global);
-  const head = global ? `<div class="hero"><div><h1>Todos los creativos</h1><div class="sub">${l.length} de ${list.length} creativos · haz clic en uno para verlo y editar su ficha</div></div></div>` : "";
+  const head = global ? `<div class="hero"><div><h1>Creativos</h1><div class="sub">${l.length} creativos</div></div></div>` : "";
   return head + (l.length ? `<div class="grid">${l.map((a) => tarjeta(a, global)).join("")}</div>` : `<div class="card empty">Ningún creativo coincide con los filtros.</div>`);
 }
 
 /* ─ Vista: campaña ─ */
 function vCampana(c, tab) {
   const t = tot(c);
-  const tabs = [["creativos", "Creativos", c.anuncios.length], ["metricas", "Métricas"], ["leads", "Leads con negocio", c.leads_negocio.length], ["ficha", "Ficha de campaña"]];
-  const hero = `<div class="hero"><div><h1>${esc(c.nombre)}</h1><div class="sub"><span class="pill ${c.estado === "ACTIVE" ? "on" : ""}">${EST[c.estado] || c.estado}</span><span class="pill blue">${esc(c.producto)}</span><span>${fecha(c.desde)} – ${fecha(c.hasta)} · ${c.dias} días con gasto</span></div></div></div>
+  const tabs = [["creativos", "Creativos", c.anuncios.length], ["metricas", "Métricas"], ["leads", "Negocios", c.leads_negocio.length], ["ficha", "Configuración"]];
+  const hero = `<div class="hero"><div><h1>${esc(c.nombre)}</h1><div class="sub"><span class="pill ${c.estado === "ACTIVE" ? "on" : ""}">${EST[c.estado] || c.estado}</span><span>·</span><span>${fecha(c.desde)} – ${fecha(c.hasta)}</span></div></div></div>
   <div class="kpis">
     <div class="kpi"><span>Gasto</span><b>${clp(t.gasto)}</b><small>${num(t.imp)} impresiones</small></div>
     <div class="kpi"><span>Leads Meta</span><b>${num(t.leads)}</b><small>CPA ${t.leads ? clp(t.gasto / t.leads) : "—"}</small></div>
@@ -493,7 +568,7 @@ function vMetricas(c, t) {
     ];
     html = tabla("neg-" + c.id, cols, rows, { def: { k: "arm", d: "desc" }, attr: (a) => a.sin ? "" : `data-ad="${a.id}"`, foot: { nombre: "Total campaña", arm: num(t.arm), cal: num(t.calificados), pot: num(t.potenciales), cot: num(t.cotizados), cer: num(t.cerrados), venta: clp(t.venta), abierto: clpK(t.monto_abierto), cpacal: t.calificados ? clp(t.gasto / t.calificados) : "—", cpacer: t.cerrados ? clp(t.gasto / t.cerrados) : "—", roas: t.venta ? dec(t.venta / t.gasto) + "x" : "—" } });
   }
-  return `<section class="card"><div class="cardhead"><h2>Métricas por anuncio</h2><span class="hint">Ordena con un clic en la columna · clic en un anuncio para abrirlo</span><div class="right">${seg}</div></div>${html}</section>${definiciones()}`;
+  return `<section class="card"><div class="cardhead"><div class="right" style="margin-left:0">${seg}</div></div>${html}</section>${definiciones()}`;
 }
 function vLeads(c) {
   const rows = c.leads_negocio.flatMap((l) => l.negocios.map((x, i) => ({ ...x, anuncio: l.anuncio, empresa: l.empresa, reunion: l.reunion, first: i === 0 })));
@@ -508,7 +583,7 @@ function vLeads(c) {
     { k: "cot", h: "Cotización", v: (r) => r.cotizacion ? 1 : 0, f: (r) => r.cotizacion ? "Sí" : "No" },
     { k: "monto", h: "Monto neto", v: (r) => r.monto, f: (r) => r.monto ? clp(r.monto) : nada },
   ];
-  return `<section class="card"><div class="cardhead"><h2>Leads con negocio en Zoho</h2><span class="hint">${c.leads_negocio.length} leads · ${rows.length} negocios · unión por contacto o código de cliente</span></div>${tabla("leads-" + c.id, cols, rows, { def: { k: "monto", d: "desc" } })}</section>`;
+  return `<section class="card"><div class="cardhead"><h2>Negocios en Zoho</h2></div>${tabla("leads-" + c.id, cols, rows, { def: { k: "monto", d: "desc" } })}</section>`;
 }
 function vFicha(c) {
   const dest = [...new Set(c.anuncios.map((a) => a.destino === "Formulario Meta" ? "Formulario de Instagram" : (a.destino || "").replace("https://", "").replace(/\/$/, "")))].join(" · ");
@@ -520,7 +595,7 @@ function vFicha(c) {
 }
 function definiciones() {
   const D = [["Gasto", "Lo que cobra Meta. Es el costo real: Neisstech factura con RUT de empresa y Meta no cobra IVA."], ["Impresiones · Alcance · Frecuencia", "Veces que se mostró el anuncio · personas distintas que lo vieron · veces promedio que lo vio cada persona."], ["CTR · CPM", "Clics al enlace ÷ impresiones · costo por mil impresiones."], ["CPA", "Gasto ÷ leads registrados por Meta."], ["Leads ARM", "Leads del anuncio en el ARM (activos y archivados), según el anuncio de origen de cada lead."], ["Calificados", "Leads que hicieron la reunión (minuta de reunión online o visita presencial en el ARM)."], ["Potenciales", "Leads con un negocio abierto en Zoho, por cotizar o ya cotizado, sin cierre. No cuenta Standby, UTI ni Perdido."], ["Cotizados", "Potenciales con cotización en Zoho o en Presentación, Negocio Spot o una etapa posterior."], ["Cerrados · Venta", "Negocios en «Ganada» o «Preparación NV» · su precio lista neto (o el neto de la última cotización)."], ["CPA calificado · CPA cierre · ROAS", "Gasto ÷ calificados · gasto ÷ cerrados · venta cerrada ÷ gasto."], ["Cruce ARM → Zoho", "Un negocio se une a un lead si comparten correo o teléfono, o código de cliente y empresa, y si el negocio se creó después del lead."]];
-  return `<details class="sec"><summary>Qué significa cada métrica</summary><div class="in"><dl class="defs">${D.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl></div></details>`;
+  return `<details class="sec"><summary>Definiciones</summary><div class="in"><dl class="defs">${D.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl></div></details>`;
 }
 
 /* ─ Panel del creativo ─ */
@@ -528,12 +603,12 @@ const CAMPOS = [["idea", "Idea del creativo"], ["angulo", "Ángulo"], ["quien", 
 function abrir(a) {
   ABIERTO = a; const f = ficha(a), n = a.negocio || N0, o = FICHAS[a.id];
   const lista = (t, xs) => xs && xs.length ? `<h4>${t}</h4><ol>${xs.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : "";
-  $("#pn").innerHTML = `<div class="pn-top"><div style="min-width:0"><h2>${esc(a.nombre)}</h2><div class="crumbs" style="margin-top:2px">${esc(corto(a.campana.nombre))} · ${a.video ? "Video" : "Estático"} · ${EST_AD[a.estado] || a.estado} · creado ${fecha(a.creado)}</div></div><div class="right"><a class="btn" href="#c-${a.campana.id}-creativos">Ver campaña</a><button class="btn" id="cerrar" type="button">Cerrar</button></div></div>
+  $("#pn").innerHTML = `<div class="pn-top"><div style="min-width:0"><h2>${esc(a.nombre)}</h2><div class="crumbs" style="margin-top:2px">${esc(corto(a.campana.nombre))}</div></div><div class="right"><a class="btn" href="#c-${a.campana.id}-creativos">Ver campaña</a><button class="btn" id="cerrar" type="button">Cerrar</button></div></div>
   <div class="pn-body"><div class="media">${a.video ? `<video src="vid/${a.video}.mp4" controls playsinline preload="metadata" poster="img/${a.id}.jpg"></video>` : `<img src="img/${a.id}.jpg" alt="${esc(a.nombre)}">`}
     <div class="mini-kpis"><div><b>${clpK(a.gasto)}</b><span>Gasto</span></div><div><b>${num(a.leads)}</b><span>Leads Meta</span></div><div><b>${a.leads ? clpK(a.gasto / a.leads) : "—"}</b><span>CPA</span></div><div><b>${num(n.calificados)}</b><span>Calificados</span></div><div><b>${num(n.potenciales)}</b><span>Potenciales</span></div><div><b>${num(n.cerrados)}</b><span>Cerrados</span></div></div></div>
   <div class="form">${CAMPOS.map(([k, l]) => `<div class="fl"><label for="f-${k}">${l}</label><textarea id="f-${k}" class="${k === "guion" ? "guion" : ""}" spellcheck="false">${esc(f[k] || "")}</textarea></div>`).join("")}
     <details class="sec copy"><summary>Textos publicados en Meta</summary><div class="in">${lista("Textos principales", a.bodies)}${lista("Titulares", a.titles)}${lista("Descripciones", a.descs)}</div></details>
-    <div class="savebar"><button class="btn pri" id="guardar" type="button" disabled>Guardar cambios</button><span class="who"><label for="f-por">Tu nombre</label><input class="ctl" id="f-por" value="${esc(miNombre())}" placeholder="Quién edita"></span><span class="st" id="st"></span></div></div></div>`;
+    <div class="savebar"><button class="btn pri" id="guardar" type="button" disabled>Guardar cambios</button><span class="who"><input class="ctl" id="f-por" value="${esc(miNombre())}" placeholder="Tu nombre" aria-label="Tu nombre"></span><span class="st" id="st"></span></div></div></div>`;
   $("#ov").hidden = false; document.body.style.overflow = "hidden";
   $("#cerrar").onclick = cerrar;
   const b = $("#guardar");
