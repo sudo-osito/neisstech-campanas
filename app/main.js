@@ -1,0 +1,133 @@
+// Sistema de Medición y Presentación · Neisstech — arranque, sesión, navegación y filtros globales.
+import * as m from "./motor.js";
+import { esc, icon, aviso, hace, fecha } from "./ui.js";
+import * as T from "./v-tablero.js";
+import * as PL from "./v-planes.js";
+import * as IN from "./v-informes.js";
+import * as PR from "./v-presentar.js";
+
+export const API = "https://neisstech-campanas-api.maxpino.workers.dev";
+const LS = { tok: "nt-mk-token", nom: "nt-mk-nombre", fil: "nt-mk-filtros" };
+export const S = { token: localStorage.getItem(LS.tok) || "", nombre: localStorage.getItem(LS.nom) || "", datos: null, M: null, costos: {}, costosDoc: null, fil: { per: "todo", servicio: "", ...JSON.parse(localStorage.getItem(LS.fil) || "{}") } };
+const app = document.getElementById("app");
+
+export async function api(ruta, { method = "GET", body, raw, headers = {} } = {}) {
+  const r = await fetch(API + ruta, { method, headers: { ...(raw ? {} : { "Content-Type": "application/json" }), ...(S.token ? { Authorization: "Bearer " + S.token } : {}), ...headers }, body: raw ?? (body ? JSON.stringify(body) : undefined) });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && !ruta.startsWith("/p/")) { salir(); throw new Error("Sesión vencida"); }
+  if (!r.ok && r.status !== 409) throw new Error(d.error || `Error ${r.status}`);
+  return { ...d, _status: r.status };
+}
+export const filtro = (extra = {}) => ({ ...m.periodo(S.fil.per), campanas: null, servicio: S.fil.servicio, plataforma: "todas", ...extra });
+export const nav = (h) => { if (location.hash === h) render(); else location.hash = h; };
+function salir() { localStorage.removeItem(LS.tok); S.token = ""; S.datos = null; entrar(); }
+
+// ── Entrada ──
+function entrar(error = "") {
+  app.innerHTML = `<div class="login"><form class="lcard" autocomplete="on">
+    <img src="logo.svg" alt="Neisstech"><h1>Marketing Neisstech</h1><p>Medición del embudo completo y presentaciones para gerencia.</p>
+    <label for="nom">Tu nombre</label><input id="nom" name="nombre" required value="${esc(S.nombre)}" placeholder="Para firmar lo que edites" autocomplete="name">
+    <label for="cl">Clave del equipo</label><input id="cl" type="password" name="password" required autocomplete="current-password">
+    <p class="err">${esc(error)}</p><button class="btn pri">Entrar</button></form></div>`;
+  const f = app.querySelector("form"); (S.nombre ? f.cl : f.nom).focus();
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault(); const b = f.querySelector("button"); b.disabled = true; b.textContent = "Entrando…";
+    try { const r = await api("/auth", { method: "POST", body: { clave: f.cl.value, nombre: f.nom.value.trim() } }); S.token = r.token; S.nombre = r.nombre; localStorage.setItem(LS.tok, r.token); localStorage.setItem(LS.nom, r.nombre); await cargar(); }
+    catch (err) { entrar(err.message === "Clave incorrecta" ? "Esa clave no es. Pídesela a Max." : err.message); }
+  });
+}
+export async function cargar() {
+  app.innerHTML = `<div class="arranque"><img src="logo.svg" alt=""></div>`;
+  const [d, c] = await Promise.all([api("/datos"), api("/doc/costos/servicios")]);
+  S.datos = d; S.M = m.prepara(d); S.costosDoc = c.doc; S.costos = c.doc?.datos?.servicios || {};
+  pintarShell(); render();
+}
+export async function recargarDatos() { const d = await api("/datos"); S.datos = d; S.M = m.prepara(d); }
+
+// ── Rutas ──
+const RUTAS = [
+  { grp: "Medir" },
+  { k: "panorama", t: "Panorama", i: "panorama", v: T.panorama },
+  { k: "embudos", t: "Embudos", i: "embudo", v: T.embudos },
+  { k: "campanas", t: "Campañas", i: "campana", v: T.campanas, sub: true },
+  { k: "leads", t: "Leads", i: "leads", v: T.leads },
+  { k: "remarketing", t: "Remarketing", i: "remarketing", v: T.remarketing },
+  { grp: "Planificar y presentar" },
+  { k: "planes", t: "Planificación", i: "plan", v: PL.lista },
+  { k: "informes", t: "Informes a gerencia", i: "informe", v: IN.lista },
+  { grp: "Negocio" },
+  { k: "costos", t: "Costos y margen", i: "costos", v: T.costos },
+  { k: "definiciones", t: "Definiciones", i: "libro", v: T.definiciones },
+];
+const OTRAS = { c: T.campana, plan: PL.editor, informe: IN.editor };
+function ruta() {
+  let h = decodeURIComponent(location.hash.slice(1));
+  const vieja = /^c-(\d+)(?:-(\w+))?$/.exec(h); if (vieja) { h = `/c/${vieja[1]}/${vieja[2] || "creativos"}`; history.replaceState(null, "", "#" + h); }   // enlaces de la plataforma anterior
+  const seg = h.replace(/^\//, "").split("/").filter(Boolean);
+  return { k: seg[0] || "panorama", args: seg.slice(1) };
+}
+function pintarShell() {
+  app.innerHTML = `<div class="shell"><aside class="side" id="side"><a class="brand" href="#/panorama"><img src="logo.svg" alt="Neisstech"><span>Marketing<br>Medición</span></a><nav class="nav" id="nav"></nav>
+    <div class="sidefoot"><div class="row"><span>${esc(S.nombre)}</span><button id="salir">Salir</button></div><div class="row" id="frescura"></div></div></aside>
+    <main class="main" id="main"><header class="top"><button class="btn ghost ic menu" id="menu" aria-label="Menú">${icon("menu")}</button><div class="crumbs" id="crumbs"></div><div class="tools" id="tools"></div></header><div class="content" id="content"></div></main></div>`;
+  app.querySelector("#salir").onclick = salir;
+  app.querySelector("#menu").onclick = () => app.querySelector("#side").classList.toggle("open");
+  const ing = S.datos.ingesta;
+  app.querySelector("#frescura").innerHTML = ing ? `<span title="Meta, ARM y Zoho se recogen una vez al día (07:30)">Datos ${hace(ing.en)}</span><span>${fecha(ing.en.slice(0, 10))}</span>` : "Sin datos aún";
+}
+function pintarNav(k, args) {
+  const cs = [...S.M.campanas].sort((a, b) => (b.desde || "").localeCompare(a.desde || ""));
+  document.getElementById("nav").innerHTML = RUTAS.map((r) => r.grp ? `<div class="grp">${r.grp}</div>` :
+    `<a href="#/${r.k}" class="${k === r.k || (r.k === "campanas" && k === "c") || (r.k === "planes" && k === "plan") || (r.k === "informes" && k === "informe") ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.k === "campanas" ? `<span class="cnt">${cs.length}</span>` : ""}</a>` +
+    (r.sub ? cs.map((c) => `<a class="sub ${k === "c" && args[0] === c.id ? "on" : ""}" href="#/c/${c.id}/resumen" title="${esc(c.nombre)}"><span class="dot ${c.estado === "ACTIVE" ? "on" : ""}"></span><span class="t">${esc(c.nombre.replace(/ \| Leads/, ""))}</span></a>`).join("") : "")).join("");
+}
+// Filtros globales (período y servicio) para las vistas de medición
+export function herramientasFiltro({ servicio = true } = {}) {
+  const P = [["todo", "Todo el historial"], ["7d", "Últimos 7 días"], ["30d", "Últimos 30 días"], ["90d", "Últimos 90 días"], ["sem", "Esta semana"], ["sem-1", "Semana pasada"], ["mes", "Este mes"], ["mes-1", "Mes pasado"]];
+  const custom = /_/.test(S.fil.per);
+  const servs = [...new Set(S.M.campanas.map((c) => c.servicio).filter(Boolean))];
+  return `<select class="ctl" id="f-per" aria-label="Período">${P.map(([k, t]) => `<option value="${k}" ${S.fil.per === k ? "selected" : ""}>${t}</option>`).join("")}<option value="custom" ${custom ? "selected" : ""}>Rango…</option></select>
+    ${custom ? `<input class="ctl" type="date" id="f-d" value="${S.fil.per.split("_")[0]}"><input class="ctl" type="date" id="f-h" value="${S.fil.per.split("_")[1]}">` : ""}
+    ${servicio ? `<select class="ctl" id="f-serv" aria-label="Servicio"><option value="">Todos los servicios</option>${servs.map((s) => `<option value="${s}" ${S.fil.servicio === s ? "selected" : ""}>${esc(m.nombreServicio(S.M, s))}</option>`).join("")}</select>` : ""}
+    <select class="ctl" disabled title="Google Ads, TikTok Ads y LinkedIn Ads se conectan con el mismo modelo"><option>Meta Ads</option></select>`;
+}
+function conectarFiltro(el) {
+  const g = () => { localStorage.setItem(LS.fil, JSON.stringify(S.fil)); render(); };
+  el.querySelector("#f-per")?.addEventListener("change", (e) => { if (e.target.value === "custom") { const p = m.periodo("30d"); S.fil.per = `${p.desde}_${p.hasta}`; } else S.fil.per = e.target.value; g(); });
+  const dh = () => { const d = el.querySelector("#f-d").value, h = el.querySelector("#f-h").value; if (d && h && d <= h) { S.fil.per = `${d}_${h}`; g(); } };
+  el.querySelector("#f-d")?.addEventListener("change", dh); el.querySelector("#f-h")?.addEventListener("change", dh);
+  el.querySelector("#f-serv")?.addEventListener("change", (e) => { S.fil.servicio = e.target.value; g(); });
+}
+
+let ultimo = "";
+export async function render() {
+  const { k, args } = ruta();
+  if (k === "p") return PR.publica(app, args[0]);
+  if (!S.token) return entrar();
+  if (!S.datos) return cargar().catch((e) => entrar(e.message));
+  if (!document.getElementById("content")) pintarShell();
+  pintarNav(k, args);
+  document.getElementById("side").classList.remove("open");
+  const r = RUTAS.find((x) => x.k === k), v = r?.v || OTRAS[k] || T.panorama;
+  const cont = document.getElementById("content"), tools = document.getElementById("tools"), crumbs = document.getElementById("crumbs");
+  await Promise.all([PL.vaciar(), IN.vaciarInforme()]);   // lo que quedó escrito se guarda antes de cambiar de vista
+  const clave = location.hash;
+  const cambia = ultimo !== k + args.join("/");
+  const espera = cambia ? setTimeout(() => { cont.innerHTML = `<div class="empty"><div class="arranque" style="min-height:40vh"><img src="logo.svg" alt="Cargando"></div></div>`; cont.removeAttribute("data-ruta"); }, 150) : null;
+  try {
+    const out = await v({ S, M: S.M, args, api, nav, filtro, render });
+    clearTimeout(espera);
+    if (clave !== location.hash) return;   // el usuario ya navegó a otra parte
+    crumbs.innerHTML = out.crumbs || `<b>${esc(r?.t || "")}</b>`;
+    tools.innerHTML = out.tools ?? herramientasFiltro(out.filtro || {});
+    cont.innerHTML = out.html;
+    conectarFiltro(tools);
+    out.wire?.(cont, tools);
+    cont.dataset.ruta = clave;
+    if (cambia) document.getElementById("main").scrollTo({ top: 0 });
+    ultimo = k + args.join("/");
+  } catch (e) { clearTimeout(espera); console.error(e); crumbs.innerHTML = `<b>${esc(r?.t || "")}</b>`; tools.innerHTML = ""; cont.dataset.ruta = clave; cont.innerHTML = `<div class="empty"><h3>No se pudo cargar esta vista</h3><p>${esc(e.message)}</p></div>`; }
+}
+window.addEventListener("hashchange", render);
+window.addEventListener("error", (e) => aviso("Error: " + e.message, true));
+render();

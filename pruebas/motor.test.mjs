@@ -1,0 +1,26 @@
+// Puerta de números: el motor tiene que cuadrar con lo que entregan Meta, el ARM y Zoho (datos reales vía la API).
+// Uso: CLAVE="$(security find-generic-password -s neisstech-campanas-clave -w)" node pruebas/motor.test.mjs
+import * as m from "../app/motor.js";
+const API = "https://neisstech-campanas-api.maxpino.workers.dev", H = { "Content-Type": "application/json", Origin: "https://sudo-osito.github.io" };
+const { token } = await (await fetch(API + "/auth", { method: "POST", headers: H, body: JSON.stringify({ clave: process.env.CLAVE, nombre: "Pruebas" }) })).json();
+const d = await (await fetch(API + "/datos", { headers: { ...H, Authorization: "Bearer " + token } })).json();
+const M = m.prepara(d); let fallas = 0;
+const ok = (c, t) => { console.log(c ? "✔" : "✘", t); if (!c) fallas++; };
+const T = { ...m.periodo("todo"), campanas: null, servicio: "" };
+const mt = m.meta(M, T);
+ok(Math.abs(mt.gasto - d.metricas.reduce((s, x) => s + x.g, 0)) < 1, `gasto total = suma diaria (${Math.round(mt.gasto)})`);
+ok(mt.leadsMeta === d.metricas.reduce((s, x) => s + x.l, 0), `leads Meta ${mt.leadsMeta}`);
+const pc = m.porCampana(M, T, {}); ok(Math.abs(pc.reduce((s, x) => s + x.meta.gasto, 0) - mt.gasto) < 1, "Σ campañas = total");
+const pa = m.porAnuncio(M, T, {}); ok(Math.abs(pa.reduce((s, x) => s + x.m.gasto, 0) - mt.gasto) < 1, "Σ anuncios = total");
+const N = m.negocio(M, T, {});
+ok(N.leads === d.leads.filter((l) => l.de_campana && l.campana_id).length, `leads de campaña ${N.leads}`);
+const E = N.embudo.etapas;
+ok(E.every((e, i) => i === 0 || i === 5 || e.llegaron <= E[i - 1].llegaron), "embudo monótono: " + E.map((e) => e.llegaron).join(" → "));
+for (const p of ["Spot", "Proyectos"]) { const c = m.embudoComercial(d.negocios, p); ok(c.etapas.reduce((s, e) => s + e.hoyN, 0) + c.perdidos.n + c.otras.reduce((s, o) => s + o.n, 0) === c.total, `${p}: etapas + perdidos + otras = ${c.total}`); }
+const gan = d.negocios.filter((n) => n.grupo === "ganado" && n.lead_ids.length);
+const f = (x) => "$" + Math.round(x || 0).toLocaleString("es-CL");
+console.log(`\nResumen: costo real ${f(N.meta.costo)} · leads ${N.leads} · reuniones hechas ${E[3].llegaron} · negocio ${E[4].llegaron} · ganados ${N.ganados} · venta ${f(N.venta)} · ROAS ${N.roas?.toFixed(2)} · CPA real ${f(N.cpaReal)}`);
+console.log("Ganados de campaña:", gan.map((n) => `${n.nombre} ${f(n.monto)}`).join(" | "));
+const S = m.actividad(M, { ...m.periodo("sem-1"), campanas: null, servicio: "" });
+console.log("Semana pasada:", { gasto: Math.round(S.meta.gasto), leads: S.leadsCampana, reunHechas: S.reunHechas, nuevos: S.nuevos.length, ganados: S.ganados.length, alcanceExacto: S.meta.alcanceExacto, alcance: S.meta.alcance });
+process.exit(fallas ? 1 : 0);

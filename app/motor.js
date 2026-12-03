@@ -1,0 +1,176 @@
+// Motor de métricas del Sistema de Medición · Neisstech. Funciones puras: entran los datos de /datos y un filtro, salen números.
+// Cada fórmula está escrita en el cerebro: 30-clientes/neisstech/sistema-medicion/03-metricas.md y 04-embudos.md.
+export const IVA = 1.19;
+export const MADUREZ_DIAS = 60;
+
+// ── Embudos ──────────────────────────────────────────────────────────────────
+export const MKT = [
+  { k: "maria", t: "En María", hoy: ["todo"], d: "María cocinando: la agente está conversando con el lead." },
+  { k: "gestion", t: "Gestión reunión online", hoy: ["gestion_reunion"], d: "Aceptó reunión y una persona la está coordinando." },
+  { k: "programada", t: "Reuniones programadas", hoy: ["reunion"], d: "Tiene una reunión online con fecha." },
+  { k: "terminada", t: "Reuniones terminadas", hoy: ["visado"], d: "La reunión se hizo (con minuta o visita) y espera el visado de César o Bastián." },
+  { k: "negocio", t: "Pasaron a negocio", hoy: ["negocio"], d: "Pasó al embudo comercial (o tiene un negocio en Zoho posterior al lead)." },
+  { k: "remarketing", t: "Remarketing", conv: false, side: true, hoy: ["remarketing", "retomar"], d: "No es el momento o no hay necesidad hoy: queda para volver a contactar." },
+];
+export const MKT_FUERA = [
+  { k: "humano", t: "Necesita humano", hoy: ["humano"] }, { k: "sin_respuesta", t: "No contestaron", hoy: ["sin_respuesta"] },
+  { k: "no_aplica", t: "No aplica", hoy: ["no_aplica"] }, { k: "partner", t: "Partners", hoy: ["partner"] }, { k: "sin_estado", t: "Sin estado en Nexor", hoy: ["sin_estado"] },
+];
+export const COM = {
+  Spot: { etapas: [
+    { k: "gestion", t: "Gestión visita", e: ["Gestion Visita"] }, { k: "visita", t: "Visita", e: ["Visita", "Visita Tecnica"] },
+    { k: "corto", t: "Cierre corto plazo", e: ["Cierre Corto Plazo"] }, { k: "forecast", t: "Forecast", e: ["Forecast"] }, { k: "cierre", t: "Cierre", e: ["Ganada", "Preparación NV"] }] },
+  Proyectos: { etapas: [
+    { k: "gestion", t: "Gestión visita", e: ["Gestion Visita"] }, { k: "visita", t: "Visita", e: ["Visita", "Visita Tecnica"] },
+    { k: "preparacion", t: "Preparación", e: ["Preparación"] }, { k: "proyecto", t: "Proyecto", e: ["Proyecto"] },
+    { k: "espera", t: "En espera", e: ["Revisión", "Presentación", "Evaluacion", "Presupuesto", "Decision"], sub: "revisión, presentación, evaluación, presupuesto y decisión" },
+    { k: "forecast", t: "Forecast", e: ["Forecast"] }, { k: "cierre", t: "Ganados", e: ["Ganada", "Preparación NV"] }] },
+};
+export const PERDIDO = ["Negocio Perdido"];
+
+// ── Fechas ───────────────────────────────────────────────────────────────────
+export const hoyISO = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
+export const sumaDias = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const dias = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 864e5);
+export function semanaISO(iso) { const d = new Date(iso + "T12:00:00Z"); const dia = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - dia + 3); const y = d.getUTCFullYear(); const p = new Date(Date.UTC(y, 0, 4)); const w = 1 + Math.round(((d - p) / 864e5 - 3 + ((p.getUTCDay() + 6) % 7)) / 7); return `${y}-S${String(w).padStart(2, "0")}`; }
+export function lunesDe(iso) { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }
+export function periodo(clave, hoy = hoyISO()) {
+  if (clave === "todo") return { desde: "2000-01-01", hasta: hoy, t: "Todo el historial" };
+  if (/^\d+d$/.test(clave)) { const n = parseInt(clave); return { desde: sumaDias(hoy, -(n - 1)), hasta: hoy, t: `Últimos ${n} días` }; }
+  if (clave === "mes") return { desde: hoy.slice(0, 8) + "01", hasta: hoy, t: "Este mes" };
+  if (clave === "mes-1") { const d = new Date(hoy.slice(0, 8) + "01T12:00:00Z"); d.setUTCDate(0); const h = d.toISOString().slice(0, 10); return { desde: h.slice(0, 8) + "01", hasta: h, t: "Mes pasado" }; }
+  if (clave === "sem") return { desde: lunesDe(hoy), hasta: hoy, t: "Esta semana" };
+  if (clave === "sem-1") { const l = sumaDias(lunesDe(hoy), -7); return { desde: l, hasta: sumaDias(l, 6), t: "Semana pasada" }; }
+  const m = /^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/.exec(clave); if (m) return { desde: m[1], hasta: m[2], t: `${m[1]} → ${m[2]}` };
+  return periodo("todo", hoy);
+}
+
+// ── Índices ──────────────────────────────────────────────────────────────────
+export function prepara(d) {
+  const M = { ...d };
+  M.camp = new Map(d.campanas.map((c) => [c.id, c]));
+  M.ad = new Map(d.anuncios.map((a) => [a.id, a]));
+  M.neg = new Map(d.negocios.map((n) => [n.id, n]));
+  M.leadsPorAd = new Map(); for (const l of d.leads) if (l.anuncio_id) (M.leadsPorAd.get(l.anuncio_id) || M.leadsPorAd.set(l.anuncio_id, []).get(l.anuncio_id)).push(l);
+  M.metPorAd = new Map(); for (const m of d.metricas) (M.metPorAd.get(m.a) || M.metPorAd.set(m.a, []).get(m.a)).push(m);
+  M.alc = new Map(d.alcance.map((x) => [`${x.periodo}|${x.nivel}|${x.ref}`, x]));
+  M.primerDia = d.metricas.length ? d.metricas[0].f : hoyISO();
+  M.servicios = new Map((d.catalogo || []).map((s) => [s.codigo, s]));
+  return M;
+}
+export const nombreServicio = (M, c) => M.servicios.get(c)?.nombre || (c ? c[0].toUpperCase() + c.slice(1).replace(/-/g, " ") : "Sin servicio");
+
+// ── Filtro: { desde, hasta, campanas: Set|null, servicio: ""|código, plataforma } ──
+const enRango = (iso, f) => iso && iso.slice(0, 10) >= f.desde && iso.slice(0, 10) <= f.hasta;
+const campOk = (M, cid, f) => { if (!cid) return false; if (f.campanas && !f.campanas.has(cid)) return false; const c = M.camp.get(cid); if (!c) return false; if (f.servicio && c.servicio !== f.servicio) return false; if (f.plataforma && f.plataforma !== "todas" && c.plataforma !== f.plataforma) return false; return true; };
+export const anunciosDe = (M, f) => M.anuncios.filter((a) => campOk(M, a.campana_id, f));
+
+// Métricas de Meta del período (suma de días). El alcance exacto solo existe para semanas ISO y meses completos.
+export function meta(M, f, ads = anunciosDe(M, f)) {
+  const r = { gasto: 0, imp: 0, alcanceSuma: 0, clics: 0, lpv: 0, leadsMeta: 0, v3s: 0, thru: 0, dias: new Set() };
+  const ids = new Set(ads.map((a) => a.id));
+  for (const m of M.metricas) if (ids.has(m.a) && m.f >= f.desde && m.f <= f.hasta) { r.gasto += m.g; r.imp += m.i; r.alcanceSuma += m.r; r.clics += m.c; r.lpv += m.v; r.leadsMeta += m.l; r.v3s += m.h; r.thru += m.t; if (m.g > 0) r.dias.add(m.f); }
+  r.diasConGasto = r.dias.size; delete r.dias;
+  r.costo = r.gasto * IVA;
+  const ex = alcanceExacto(M, f); r.alcance = ex ?? r.alcanceSuma; r.alcanceExacto = ex != null;
+  r.frec = r.alcance ? r.imp / r.alcance : null; r.cpm = r.imp ? (r.gasto / r.imp) * 1000 : null; r.ctr = r.imp ? r.clics / r.imp : null; r.cpc = r.clics ? r.gasto / r.clics : null;
+  r.cplMeta = r.leadsMeta ? r.gasto / r.leadsMeta : null; r.hookRate = r.imp && r.v3s ? r.v3s / r.imp : null;
+  return r;
+}
+function alcanceExacto(M, f) {
+  let clave = null;
+  if (f.desde === lunesDe(f.desde) && f.hasta === sumaDias(f.desde, 6)) clave = semanaISO(f.desde);
+  else if (f.desde.endsWith("-01") && f.hasta.slice(0, 7) === f.desde.slice(0, 7)) { const fin = sumaDias(sumaDias(f.desde, 32).slice(0, 8) + "01", -1); if (f.hasta === fin || f.hasta === hoyISO()) clave = f.desde.slice(0, 7); }
+  if (!clave) return null;
+  if (!f.campanas && !f.servicio) return M.alc.get(`${clave}|cuenta|todas`)?.alcance ?? null;
+  const cs = M.campanas.filter((c) => campOk(M, c.id, f));
+  if (cs.length === 1) return M.alc.get(`${clave}|campana|${cs[0].id}`)?.alcance ?? 0;
+  return null;   // varias campañas: el alcance no se suma (personas repetidas)
+}
+
+// Leads del período (cohorte por fecha de creación del lead) que vienen de campañas del filtro.
+export function leadsDe(M, f, { soloCampana = true } = {}) {
+  return M.leads.filter((l) => enRango(l.creado, f) && (soloCampana ? l.de_campana && campOk(M, l.campana_id, f) : (!f.servicio || l.servicio === f.servicio)));
+}
+export function embudoMarketing(leads) {
+  const n = leads.length, cnt = (fn) => leads.filter(fn).length;
+  const etapas = MKT.map((e) => ({ ...e, hoyN: cnt((l) => e.hoy.includes(l.columna)), llegaron: e.k === "maria" ? n : cnt((l) => l.llego?.[e.k]) }));
+  const fuera = MKT_FUERA.map((e) => ({ ...e, hoyN: cnt((l) => e.hoy.includes(l.columna)) }));
+  return { total: n, etapas, fuera, archivados: cnt((l) => l.archivado), ganados: cnt((l) => l.llego?.ganado) };
+}
+// Negocios únicos ligados a un grupo de leads
+export function negociosDe(M, leads) { const s = new Map(); for (const l of leads) for (const id of l.negocio_ids || []) { const n = M.neg.get(id); if (n) s.set(id, n); } return [...s.values()]; }
+
+export function costoServicio(costos, n) {
+  const c = costos?.[n.servicio]; if (!c || c.valor === "" || c.valor == null || n.monto == null) return null;
+  return c.tipo === "monto" ? +c.valor : (n.monto * +c.valor) / 100;
+}
+// El cruce completo: costo real vs lo que llegaron a ser los leads del período.
+export function negocio(M, f, costos = {}) {
+  const ads = anunciosDe(M, f), mt = meta(M, f, ads), L = leadsDe(M, f), E = embudoMarketing(L), N = negociosDe(M, L);
+  const gan = N.filter((n) => n.grupo === "ganado"), abiertos = N.filter((n) => n.grupo === "abierto");
+  const venta = gan.reduce((s, n) => s + (n.monto || 0), 0);
+  const ponderado = abiertos.some((n) => n.prob != null) ? abiertos.reduce((s, n) => s + (n.monto || 0) * ((n.prob ?? 0) / 100), 0) : null;   // Zoho no siempre entrega Probability: sin dato no es cero
+  const pipeline = abiertos.reduce((s, n) => s + (n.monto || 0), 0);
+  const cs = gan.map((n) => costoServicio(costos, n)); const faltaCosto = gan.filter((n, i) => cs[i] == null).map((n) => n.servicio || "sin servicio");
+  const costoServ = cs.reduce((s, x) => s + (x || 0), 0);
+  const et = Object.fromEntries(E.etapas.map((e) => [e.k, e.llegaron]));
+  const div = (a, b) => (b ? a / b : null);
+  const primer = L.reduce((m, l) => (l.creado && (!m || l.creado < m) ? l.creado.slice(0, 10) : m), null);
+  return { meta: mt, leads: L.length, leadsL: L, embudo: E, negocios: N, ganados: gan.length, perdidos: N.filter((n) => n.grupo === "perdido").length, abiertos: abiertos.length, venta, pipeline, ponderado,
+    sinMonto: N.filter((n) => n.monto == null).length,
+    cpl: div(mt.costo, L.length), cProgramada: div(mt.costo, et.programada), cTerminada: div(mt.costo, et.terminada), cNegocio: div(mt.costo, et.negocio), cpaReal: div(mt.costo, gan.length),
+    roas: mt.costo ? venta / mt.costo : null, roasProy: mt.costo && ponderado != null ? (venta + ponderado) / mt.costo : null,
+    margen: faltaCosto.length ? null : venta - costoServ - mt.costo, faltaCosto: [...new Set(faltaCosto)], costoServ,
+    madurez: primer ? dias(primer, hoyISO()) : null, tasaAgenda: div(et.programada, L.length), asistencia: div(et.terminada, et.programada), pasoNegocio: div(et.negocio, et.terminada), winRate: div(gan.length, gan.length + N.filter((n) => n.grupo === "perdido").length) };
+}
+
+// Por anuncio y por campaña (todas las filas con la misma lente que el filtro)
+export function porAnuncio(M, f, costos) {
+  return anunciosDe(M, f).map((a) => { const mt = meta(M, f, [a]);
+    const L = (M.leadsPorAd.get(a.id) || []).filter((l) => enRango(l.creado, f)); const N = negociosDe(M, L); const gan = N.filter((n) => n.grupo === "ganado"); const venta = gan.reduce((s, n) => s + (n.monto || 0), 0);
+    const ll = (k) => L.filter((l) => l.llego?.[k]).length; const c = mt.costo;
+    return { a, campana: M.camp.get(a.campana_id), m: mt, leads: L.length, programadas: ll("programada"), terminadas: ll("terminada"), negocios: ll("negocio"), ganados: gan.length, venta,
+      cpl: L.length ? c / L.length : null, cTerminada: ll("terminada") ? c / ll("terminada") : null, cpaReal: gan.length ? c / gan.length : null, roas: c ? venta / c : null }; });
+}
+export function porCampana(M, f, costos) {
+  return M.campanas.filter((c) => campOk(M, c.id, f)).map((c) => ({ c, ...negocio(M, { ...f, campanas: new Set([c.id]) }, costos) }));
+}
+// Serie diaria para gráficos
+export function serieDiaria(M, f) {
+  const ids = new Set(anunciosDe(M, f).map((a) => a.id)), g = new Map(), L = leadsDe(M, f);
+  for (let d = f.desde < M.primerDia ? M.primerDia : f.desde; d <= f.hasta; d = sumaDias(d, 1)) g.set(d, { f: d, gasto: 0, leads: 0, imp: 0 });
+  for (const m of M.metricas) if (ids.has(m.a) && g.has(m.f)) { const x = g.get(m.f); x.gasto += m.g; x.imp += m.i; }
+  for (const l of L) { const x = g.get(l.creado.slice(0, 10)); if (x) x.leads++; }
+  return [...g.values()];
+}
+
+// ── Comercial (Zoho) ─────────────────────────────────────────────────────────
+export function embudoComercial(negocios, pipeline) {
+  const P = COM[pipeline], N = negocios.filter((n) => n.pipeline === pipeline);
+  const idx = (n) => P.etapas.findIndex((e) => e.e.includes(n.etapa));
+  const monto = (arr) => arr.reduce((s, n) => s + (n.monto || 0), 0);
+  const etapas = P.etapas.map((e, i) => { const hoy = N.filter((n) => idx(n) === i), lleg = N.filter((n) => idx(n) >= i); return { ...e, hoyN: hoy.length, hoyMonto: monto(hoy), llegaron: lleg.length, negs: hoy }; });
+  const perdidos = N.filter((n) => PERDIDO.includes(n.etapa)), otras = N.filter((n) => idx(n) < 0 && !PERDIDO.includes(n.etapa));
+  const porOtra = {}; for (const n of otras) (porOtra[n.etapa] ||= []).push(n);
+  const gan = N.filter((n) => n.grupo === "ganado");
+  return { total: N.length, etapas, perdidos: { n: perdidos.length, monto: monto(perdidos), negs: perdidos }, otras: Object.entries(porOtra).map(([etapa, negs]) => ({ etapa, n: negs.length, monto: monto(negs), negs })),
+    winRate: gan.length + perdidos.length ? gan.length / (gan.length + perdidos.length) : null, ticket: gan.some((n) => n.monto != null) ? monto(gan) / gan.filter((n) => n.monto != null).length : null,
+    abierto: monto(N.filter((n) => n.grupo === "abierto")), ponderado: N.some((n) => n.grupo === "abierto" && n.prob != null) ? N.filter((n) => n.grupo === "abierto").reduce((s, n) => s + (n.monto || 0) * ((n.prob ?? 0) / 100), 0) : null, sinMonto: N.filter((n) => n.monto == null).length };
+}
+// Actividad del período (lente del informe): lo que pasó entre desde y hasta
+export function actividad(M, f, costos) {
+  const mt = meta(M, f), L = leadsDe(M, f), todos = leadsDe(M, f, { soloCampana: false });
+  const reunHechas = M.leads.filter((l) => l.llego?.terminada && l.reunion_estado === "completed" && enRango(l.reunion_inicio, f) && (!f.servicio || l.servicio === f.servicio));
+  const reunProg = M.leads.filter((l) => l.reunion_inicio && enRango(l.reunion_inicio, f) && (!f.servicio || l.servicio === f.servicio));
+  const N = M.negocios.filter((n) => !f.servicio || n.servicio === f.servicio);
+  const nuevos = N.filter((n) => enRango(n.creado, f)), ganados = N.filter((n) => n.grupo === "ganado" && enRango(n.etapa_desde || n.cierre, f)), perdidos = N.filter((n) => n.grupo === "perdido" && enRango(n.etapa_desde || n.modificado, f));
+  const deCamp = (arr) => arr.filter((n) => (n.lead_ids || []).length);
+  const monto = (arr) => arr.reduce((s, n) => s + (n.monto || 0), 0);
+  return { meta: mt, leadsCampana: L.length, leadsTodos: todos.length, reunProg: reunProg.length, reunHechas: reunHechas.length, nuevos, ganados, perdidos, ventaGanada: monto(ganados), ventaGanadaCamp: monto(deCamp(ganados)), ganadosCamp: deCamp(ganados).length, nuevosCamp: deCamp(nuevos).length, cRuenion: reunHechas.length ? mt.costo / reunHechas.length : null };
+}
+// Inversión atribuida a un lead: gasto de su anuncio ÷ leads ARM de ese anuncio (de por vida)
+export function inversionLead(M, l) {
+  if (!l.anuncio_id) return null; const ms = M.metPorAd.get(l.anuncio_id) || []; const g = ms.reduce((s, m) => s + m.g, 0); const n = (M.leadsPorAd.get(l.anuncio_id) || []).length;
+  return n ? (g * IVA) / n : null;
+}

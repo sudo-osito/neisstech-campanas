@@ -2,6 +2,17 @@ name = "neisstech-campanas-api"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 
+# Fichas antiguas (solo lectura para migrar)
 [[kv_namespaces]]
 binding = "FICHAS"
 id = "edf0a30f0bde45138beb92c00d9bb846"
+
+# Medios de la planificación (videos e imágenes subidos), en trozos de 20 MB
+[[kv_namespaces]]
+binding = "MEDIOS"
+id = "5deccf21da034e00b91c415c75f1cce0"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "neisstech-marketing"
+database_id = "d4d44130-da7b-48b8-9c83-91fad9f70eea"
