@@ -1,0 +1,7 @@
+name = "neisstech-campanas-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "FICHAS"
+id = "edf0a30f0bde45138beb92c00d9bb846"

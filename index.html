@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="logo.svg">
+<title>Campañas Neisstech</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: barra lateral con campañas (vieja → nueva) + área principal con pestañas Creativos / Métricas. Marca Neisstech: azul de marca, carbón, amarillo de demarcación como acento. */
+:root {
+  --bg: #F6F8FB; --surface: #FFFFFF; --ink: #181818; --muted: #5E6A78; --line: #E2E7EE; --soft: #EEF2F7;
+  --blue: #056CF2; --blue-soft: #E7F0FE; --yellow: #F5C400; --yellow-soft: #FFF7D6; --good: #1F8A4C; --good-soft: #E6F6EC; --warn: #B45309;
+  --display: "Poppins", "Inter", system-ui, sans-serif; --body: "Inter", system-ui, -apple-system, sans-serif;
+  --shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 24px -12px rgba(15,23,42,.18);
+}
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--body); }
+[hidden] { display: none !important; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+h1, h2, h3 { font-family: var(--display); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+button { font: inherit; color: inherit; }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line);
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; align-items: center; gap: 14px; }
+.top img { height: 30px; }
+.top .sep { width: 1px; height: 22px; background: var(--line); }
+.top .t { font: 600 15px var(--display); }
+.top .u { margin-left: auto; color: var(--muted); font-size: 12px; }
+.app { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; max-width: 1320px; margin: 0 auto;
+  padding-block: 20px 60px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+nav { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 66px); align-self: start; display: grid; gap: 4px; }
+nav .lbl { font: 600 11px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 10px 10px 4px; }
+nav a { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 9px 10px; border-radius: 10px; color: var(--ink); text-decoration: none; }
+nav a:hover { background: var(--soft); }
+nav a.on { background: var(--blue-soft); }
+nav a.on .n { color: var(--blue); }
+nav .n { font-weight: 600; font-size: 13px; }
+nav .d { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; }
+.sel { display: none; }
+main { min-width: 0; display: grid; gap: 18px; align-content: start; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.pad { padding: 18px 20px; }
+.head h1 { font-size: 24px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 500; }
+.chip.on { background: var(--good-soft); color: var(--good); }
+.chip.on::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+.chip.blue { background: var(--blue-soft); color: var(--blue); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1px; background: var(--line); border-radius: 12px; overflow: hidden; margin-top: 16px; }
+.kpi { background: var(--surface); padding: 12px 14px; }
+.kpi b { display: block; font: 600 19px var(--display); font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--muted); font-size: 11.5px; }
+details.box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+details.box > summary { cursor: pointer; list-style: none; padding: 14px 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+details.box > summary::-webkit-details-marker { display: none; }
+details.box > summary::after { content: "Mostrar"; margin-left: auto; font-size: 12px; font-weight: 500; color: var(--blue); }
+details.box[open] > summary::after { content: "Ocultar"; }
+details.box > .in { padding: 0 20px 18px; }
+.tabs { display: flex; gap: 4px; padding: 4px; background: var(--soft); border-radius: 12px; width: fit-content; }
+.tabs button { border: 0; background: none; padding: 8px 16px; border-radius: 9px; font-weight: 600; cursor: pointer; color: var(--muted); }
+.tabs button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.cr { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; text-align: left; padding: 0; display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s; }
+.cr:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.cr:focus-visible, button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.cr .th { position: relative; aspect-ratio: 4 / 5; background: var(--soft); }
+.cr .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cr .tag { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 99px; background: rgba(0,0,0,.62); color: #fff; font-size: 11px; font-weight: 600; }
+.cr .bd { padding: 10px 12px 12px; display: grid; gap: 6px; }
+.cr .nm { font-weight: 600; font-size: 13px; line-height: 1.3; }
+.cr .mm { display: flex; gap: 10px; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.cr .mm b { color: var(--ink); font-weight: 600; }
+.tw { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.tot td { font-weight: 700; background: var(--soft); border-bottom: 0; }
+td .mi { width: 26px; height: 32px; object-fit: cover; border-radius: 4px; vertical-align: middle; margin-right: 8px; }
+.sec-t { font: 600 15px var(--display); margin-bottom: 10px; display: flex; align-items: baseline; gap: 8px; }
+.sec-t span { font: 400 12px var(--body); color: var(--muted); }
+.muted { color: var(--muted); }
+.note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+/* Panel del creativo */
+.ov { position: fixed; inset: 0; background: rgba(8,12,20,.5); z-index: 20; display: flex; justify-content: flex-end; }
+.pn { width: min(960px, 100%); height: 100%; background: var(--bg); overflow-y: auto; display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px; align-content: start;
+  padding-block: calc(env(safe-area-inset-top, 0px) + 18px) calc(env(safe-area-inset-bottom, 0px) + 30px); padding-left: 20px; padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.pn .x { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+.pn .x h2 { font-size: 19px; }
+.pn .x button { margin-left: auto; border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 6px 14px; cursor: pointer; font-weight: 600; }
+.media { position: sticky; top: 0; align-self: start; display: grid; gap: 10px; }
+.media video, .media img { width: 100%; border-radius: 14px; background: #000; display: block; max-height: 78vh; object-fit: contain; }
+.fs { display: grid; gap: 14px; min-width: 0; }
+.fl { display: grid; gap: 5px; }
+.fl label { font: 600 11px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.fl textarea { width: 100%; resize: vertical; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 9px 11px; font: 13.5px/1.5 var(--body); min-height: 42px; }
+.fl textarea.guion { background: var(--yellow-soft); border-color: color-mix(in srgb, var(--yellow) 45%, var(--line)); min-height: 130px; }
+.fl textarea[readonly] { opacity: .85; }
+.save { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.save button { border: 0; background: var(--blue); color: #fff; padding: 9px 18px; border-radius: 99px; font-weight: 600; cursor: pointer; }
+.save button:disabled { opacity: .45; cursor: default; }
+.save .st { font-size: 12px; color: var(--muted); }
+.copy ol { margin: 4px 0 10px; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.copy h4 { margin: 8px 0 0; font: 600 11px var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.mrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.mrow div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.mrow b { display: block; font: 600 15px var(--display); font-variant-numeric: tabular-nums; }
+.mrow span { font-size: 11px; color: var(--muted); }
+.salir { margin-left: 12px; border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 5px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.login { min-height: calc(100vh - 60px); display: grid; place-items: center; padding: 24px 16px; }
+.lcard { width: min(400px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 32px 28px; display: grid; gap: 10px; box-shadow: var(--shadow); }
+.lcard img { height: 34px; justify-self: start; }
+.lcard h1 { font-size: 24px; margin-top: 10px; }
+.lcard p { margin: 0 0 8px; color: var(--muted); }
+.lcard label { font-weight: 600; font-size: 12.5px; }
+.lcard input[type=password] { border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font: 15px var(--body); }
+.lcard .rec { display: flex; gap: 8px; align-items: center; font-weight: 500; color: var(--muted); }
+.lcard button { margin-top: 6px; border: 0; background: var(--blue); color: #fff; border-radius: 99px; padding: 12px; font: 600 15px var(--display); cursor: pointer; }
+.lcard .err { color: #C0362C; min-height: 1.2em; margin: 0; }
+.quien { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.quien input { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: 13px var(--body); width: 180px; }
+.defs td:first-child { font-weight: 600; white-space: nowrap; }
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  nav { display: none; }
+  .sel { display: block; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px var(--body); }
+  .pn { grid-template-columns: 1fr; }
+  .media { position: static; }
+}
+@media (prefers-reduced-motion: reduce) { .cr { transition: none; } .cr:hover { transform: none; } }
+</style>
+</head>
+<body>
+
+
+<header class="top"><img src="logo.png" alt="Neisstech"><span class="sep"></span><span class="t">Campañas Meta</span><span class="u" id="upd"></span><button class="salir" id="salir" hidden>Salir</button></header>
+<section class="login" id="login" hidden><form id="lf" class="lcard"><img src="logo.png" alt="Neisstech"><h1>Campañas Meta</h1><p>Creativos y métricas de Meta, ARM y Zoho, anuncio por anuncio.</p><label for="clave">Clave del equipo</label><input id="clave" type="password" autocomplete="current-password" required><label class="rec"><input id="recordar" type="checkbox" checked> Recordar en este computador</label><button type="submit">Entrar</button><p class="err" id="lerr" role="alert"></p></form></section>
+<div class="app" hidden>
+  <nav id="nav" aria-label="Campañas"></nav>
+  <main id="main">
+    <select class="sel" id="sel" aria-label="Elegir campaña"></select>
+  </main>
+</div>
+<div class="ov" id="ov" hidden><div class="pn" id="pn" role="dialog" aria-modal="true"></div></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clp = (n) => "$" + Math.round(n || 0).toLocaleString("es-CL");
+const num = (n) => Math.round(n || 0).toLocaleString("es-CL");
+const pct = (n) => (n || 0).toFixed(2).replace(".", ",") + " %";
+const dec = (n) => (n || 0).toFixed(2).replace(".", ",");
+const MES = ["", "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const fecha = (s) => { if (!s) return "—"; const [y, m, d] = s.split("-"); return `${+d}-${MES[+m]}-${y}`; };
+const EST = { ACTIVE: "Activa", PAUSED: "Pausada" };
+const EST_AD = { ACTIVE: "Activo", PAUSED: "Pausado", CAMPAIGN_PAUSED: "Campaña pausada", WITH_ISSUES: "Con problemas", IN_PROCESS: "En revisión" };
+const corto = (n) => n.replace(/ \| Leads \| /, " · ");
+const API = "https://neisstech-campanas-api.maxpino.workers.dev";
+let DATA = null, FICHAS = {}, VISTA = "creativos", CLAVE = "", ABIERTO = null;
+const N0 = { leads: 0, calificados: 0, potenciales: 0, cotizados: 0, cerrados: 0, venta: 0, monto_abierto: 0 };
+
+function ficha(a) { const o = FICHAS[a.id] || {}; const r = { ...a.ficha }; for (const k of ["idea", "angulo", "quien", "dolor", "guion", "nota"]) if (typeof o[k] === "string") r[k] = o[k]; return r; }
+function totCamp(c) {
+  const t = { gasto: 0, leads: 0, imp: 0, clics: 0, lpv: 0, ...N0 };
+  for (const a of c.anuncios) { t.gasto += a.gasto; t.leads += a.leads; t.imp += a.imp; t.clics += a.clics; t.lpv += a.lpv; const n = a.negocio || N0; for (const k in N0) t[k] += n[k] || 0; }
+  if (c.sin_anuncio) for (const k in N0) t[k] += c.sin_anuncio[k] || 0;
+  return t;
+}
+
+function renderNav() {
+  const id = location.hash.slice(1) || "resumen";
+  const items = [`<span class="lbl">General</span><a href="#resumen" class="${id === "resumen" ? "on" : ""}"><span class="n">Resumen de campañas</span><span class="d">${DATA.campanas.length} campañas · datos al ${esc(DATA.actualizado)}</span></a><span class="lbl">Campañas · de la más antigua a la más nueva</span>`];
+  for (const c of DATA.campanas) items.push(`<a href="#c${c.id}" class="${id === "c" + c.id ? "on" : ""}"><span class="n">${esc(corto(c.nombre))}</span><span class="d">${fecha(c.desde)} → ${fecha(c.hasta)} · ${EST[c.estado] || c.estado}</span></a>`);
+  $("#nav").innerHTML = items.join("");
+  $("#sel").innerHTML = `<option value="resumen">Resumen de campañas</option>` + DATA.campanas.map((c) => `<option value="c${c.id}">${esc(corto(c.nombre))}</option>`).join("");
+  $("#sel").value = id;
+}
+
+function render() {
+  if (!DATA) return;
+  renderNav();
+  const id = location.hash.slice(1) || "resumen";
+  const c = DATA.campanas.find((x) => "c" + x.id === id);
+  const main = $("#main"); const sel = $("#sel");
+  main.innerHTML = ""; main.appendChild(sel);
+  const w = document.createElement("div"); w.style.display = "grid"; w.style.gap = "18px";
+  w.innerHTML = c ? vistaCampana(c) : vistaResumen();
+  main.appendChild(w);
+  if (c) {
+    w.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { VISTA = b.dataset.v; try { localStorage.setItem("vista", VISTA); } catch {} render(); });
+    w.querySelectorAll(".cr").forEach((b) => b.onclick = () => abrir(c, c.anuncios.find((a) => a.id === b.dataset.id)));
+  }
+}
+
+function vistaResumen() {
+  let G = { gasto: 0, leads: 0, ...N0 };
+  const filas = DATA.campanas.map((c, i) => { const t = totCamp(c); G.gasto += t.gasto; G.leads += t.leads; for (const k in N0) G[k] += t[k];
+    return `<tr><td>${i + 1}</td><td><a href="#c${c.id}">${esc(c.nombre)}</a><div class="muted" style="font-size:11.5px">${esc(c.producto)}</div></td><td>${fecha(c.desde)} → ${fecha(c.hasta)}</td><td><span class="chip ${c.estado === "ACTIVE" ? "on" : ""}">${EST[c.estado] || c.estado}</span></td><td class="n">${c.anuncios.length}</td><td class="n">${clp(t.gasto)}</td><td class="n">${num(t.leads)}</td><td class="n">${num(t.leads_arm ?? t.leads)}</td><td class="n">${num(t.calificados)}</td><td class="n">${num(t.potenciales)}</td><td class="n">${num(t.cotizados)}</td><td class="n">${num(t.cerrados)}</td><td class="n">${clp(t.venta)}</td></tr>`; });
+  // leads ARM está en N0.leads; leads Meta en t.leads (colisión): se recalcula abajo
+  const filas2 = DATA.campanas.map((c, i) => { const t = totCamp(c); const meta = c.anuncios.reduce((s, a) => s + a.leads, 0); const arm = c.anuncios.reduce((s, a) => s + ((a.negocio || N0).leads || 0), 0) + ((c.sin_anuncio || N0).leads || 0);
+    return { c, i, t, meta, arm }; });
+  const Gm = filas2.reduce((s, f) => s + f.meta, 0), Ga = filas2.reduce((s, f) => s + f.arm, 0), Gg = filas2.reduce((s, f) => s + f.t.gasto, 0);
+  const rows = filas2.map(({ c, i, t, meta, arm }) => `<tr><td>${i + 1}</td><td><a href="#c${c.id}">${esc(c.nombre)}</a><div class="muted" style="font-size:11.5px">${esc(c.producto)}</div></td><td>${fecha(c.desde)} → ${fecha(c.hasta)}</td><td><span class="chip ${c.estado === "ACTIVE" ? "on" : ""}">${EST[c.estado] || c.estado}</span></td><td class="n">${c.anuncios.length}</td><td class="n">${clp(t.gasto)}</td><td class="n">${num(meta)}</td><td class="n">${num(arm)}</td><td class="n">${num(t.calificados)}</td><td class="n">${num(t.potenciales)}</td><td class="n">${num(t.cotizados)}</td><td class="n">${num(t.cerrados)}</td><td class="n">${clp(t.venta)}</td></tr>`).join("");
+  return `<section class="card pad head"><h1>Resumen de campañas</h1><div class="chips"><span class="chip blue">Meta · ARM · Zoho</span><span class="chip">Datos al ${esc(DATA.actualizado)}</span><span class="chip">Montos en CLP</span></div>
+  <div class="kpis"><div class="kpi"><b>${clp(Gg)}</b><span>Gasto total</span></div><div class="kpi"><b>${num(Gm)}</b><span>Leads Meta</span></div><div class="kpi"><b>${num(Ga)}</b><span>Leads ARM</span></div><div class="kpi"><b>${num(G.calificados)}</b><span>Calificados</span></div><div class="kpi"><b>${num(G.potenciales)}</b><span>Potenciales</span></div><div class="kpi"><b>${num(G.cerrados)}</b><span>Cerrados</span></div></div></section>
+  <section class="card pad"><div class="sec-t">Campañas<span>de la más antigua a la más nueva</span></div><div class="tw"><table><tr><th>#</th><th>Campaña</th><th>Con gasto</th><th>Estado</th><th class="n">Anuncios</th><th class="n">Gasto</th><th class="n">Leads Meta</th><th class="n">Leads ARM</th><th class="n">Calificados</th><th class="n">Potenciales</th><th class="n">Cotizados</th><th class="n">Cerrados</th><th class="n">Venta cerrada</th></tr>${rows}
+  <tr class="tot"><td></td><td>Total</td><td></td><td></td><td class="n">${DATA.campanas.reduce((s, c) => s + c.anuncios.length, 0)}</td><td class="n">${clp(Gg)}</td><td class="n">${num(Gm)}</td><td class="n">${num(Ga)}</td><td class="n">${num(G.calificados)}</td><td class="n">${num(G.potenciales)}</td><td class="n">${num(G.cotizados)}</td><td class="n">${num(G.cerrados)}</td><td class="n">${clp(G.venta)}</td></tr></table></div></section>
+  ${definiciones()}`;
+}
+
+function definiciones() {
+  const D = [["Gasto", "Lo que cobra Meta por el anuncio. Es el costo real: Neisstech factura con RUT de empresa y Meta no cobra IVA."], ["Impresiones", "Veces que se mostró el anuncio (una persona puede contar varias veces)."], ["Alcance", "Personas distintas que vieron el anuncio."], ["Frecuencia", "Impresiones ÷ alcance: cuántas veces vio el anuncio cada persona, en promedio."], ["CTR", "Clics al enlace ÷ impresiones."], ["CPM", "Costo por cada mil impresiones."], ["CPA marketing", "Gasto ÷ leads registrados por Meta."], ["Leads ARM", "Leads del anuncio registrados en el ARM (activos y archivados), según el anuncio de origen que guarda cada lead."], ["Calificados", "Leads que llegaron a una reunión y la hicieron (minuta de reunión online o visita presencial en el ARM)."], ["Potenciales", "Leads con al menos un negocio abierto en Zoho, en camino a ser cotizado o ya cotizado, sin cierre (no cuenta Standby, UTI ni Perdido)."], ["Cotizados", "Parte de los potenciales: su negocio tiene cotización en Zoho o está en Presentación, Negocio Spot o una etapa posterior, sin cierre."], ["Cerrados", "Leads con un negocio en «Ganada» o «Preparación NV» en Zoho."], ["Venta cerrada", "Precio lista neto de los negocios cerrados; si está vacío, el neto de su última cotización."], ["Monto en potenciales", "Precio lista neto de los negocios abiertos; si está vacío, el neto de su última cotización."], ["CPA calificado · CPA negocio cerrado", "Gasto ÷ calificados · Gasto ÷ cerrados."], ["ROAS real", "Venta cerrada ÷ gasto."], ["Cruce ARM → Zoho", "Un negocio de Zoho se une a un lead si comparten contacto (correo o teléfono) o código de cliente y empresa, y si el negocio se creó después del lead."]];
+  return `<details class="box"><summary>Qué significa cada métrica</summary><div class="in tw"><table class="defs">${D.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table></div></details>`;
+}
+
+function vistaCampana(c) {
+  const t = totCamp(c); const meta = c.anuncios.reduce((s, a) => s + a.leads, 0);
+  const segs = c.conjuntos.map((s) => `<tr><td>${esc(s.nombre)}</td><td>Chile · ${esc(s.edad)} años</td><td>${s.adv ? "Sí" : "No"}</td><td>${s.presupuesto ? clp(+s.presupuesto) + "/día" : "De campaña"}</td><td>${s.opt === "LEAD_GENERATION" ? "Lead en formulario" : "Lead del píxel"}</td><td>${esc(s.plataformas === "automáticas" ? "Automáticas" : s.plataformas + " · IG: " + (s.ig || "—") + " · FB: " + (s.fb || "—"))}</td></tr>`).join("");
+  const dest = [...new Set(c.anuncios.map((a) => a.destino === "Formulario Meta" ? "Formulario de Instagram" : (a.destino || "").replace("https://", "").replace(/\/$/, "")))].join(" · ");
+  const head = `<section class="card pad head"><h1>${esc(c.nombre)}</h1><div class="chips"><span class="chip ${c.estado === "ACTIVE" ? "on" : ""}">${EST[c.estado] || c.estado}</span><span class="chip blue">${esc(c.producto)}</span><span class="chip">${fecha(c.desde)} → ${fecha(c.hasta)} · ${c.dias} días con gasto</span></div>
+  <div class="kpis"><div class="kpi"><b>${clp(t.gasto)}</b><span>Gasto</span></div><div class="kpi"><b>${num(meta)}</b><span>Leads Meta</span></div><div class="kpi"><b>${meta ? clp(t.gasto / meta) : "—"}</b><span>CPA marketing</span></div><div class="kpi"><b>${num(t.calificados)}</b><span>Calificados</span></div><div class="kpi"><b>${num(t.potenciales)}</b><span>Potenciales</span></div><div class="kpi"><b>${num(t.cerrados)}</b><span>Cerrados</span></div></div></section>
+  <details class="box"><summary>Ficha de la campaña</summary><div class="in"><p style="margin:0 0 10px"><b>Destino:</b> ${esc(dest)}</p><div class="tw"><table><tr><th>Conjunto</th><th>Público</th><th>Advantage+</th><th>Presupuesto</th><th>Optimiza</th><th>Ubicaciones</th></tr>${segs}</table></div></div></details>
+  <div class="tabs" role="tablist"><button data-v="creativos" class="${VISTA === "creativos" ? "on" : ""}" role="tab">Creativos</button><button data-v="metricas" class="${VISTA === "metricas" ? "on" : ""}" role="tab">Métricas</button></div>`;
+  return head + (VISTA === "creativos" ? creativos(c) : metricas(c, t));
+}
+
+function creativos(c) {
+  return `<section class="grid">${c.anuncios.map((a) => { const n = a.negocio || N0; const f = ficha(a);
+    return `<button class="cr" data-id="${a.id}"><div class="th"><img src="mini/${a.id}.jpg" alt="" loading="lazy"><span class="tag">${a.video ? "▶ Video" : "Estático"}</span></div><div class="bd"><span class="nm">${esc(a.nombre)}</span><span class="muted" style="font-size:12px;line-height:1.35">${esc(f.angulo || "")}</span><span class="mm"><span><b>${clp(a.gasto)}</b> gasto</span><span><b>${num(a.leads)}</b> leads</span><span><b>${num(n.calificados)}</b> calif.</span></span></div></button>`; }).join("")}</section>
+  <p class="note">Haz clic en un creativo para verlo y editar su idea, ángulo, público, dolor y guion. Los cambios se guardan para todo el equipo.</p>`;
+}
+
+function metricas(c, t) {
+  const a2 = [...c.anuncios].sort((x, y) => y.gasto - x.gasto);
+  const metaRows = a2.map((a) => `<tr><td><img class="mi" src="mini/${a.id}.jpg" alt="">${esc(a.nombre)}</td><td class="n">${clp(a.gasto)}</td><td class="n">${num(a.imp)}</td><td class="n">${num(a.alcance)}</td><td class="n">${dec(a.frec)}</td><td class="n">${num(a.clics)}</td><td class="n">${pct(a.ctr)}</td><td class="n">${clp(a.cpm)}</td><td class="n">${a.destino === "Formulario Meta" ? "Formulario" : num(a.lpv)}</td><td class="n">${num(a.leads)}</td><td class="n">${a.leads ? clp(a.gasto / a.leads) : "—"}</td></tr>`).join("");
+  const metaTot = `<tr class="tot"><td>Total campaña</td><td class="n">${clp(t.gasto)}</td><td class="n">${num(t.imp)}</td><td class="n">—</td><td class="n">—</td><td class="n">${num(t.clics)}</td><td class="n">${pct(t.imp ? t.clics / t.imp * 100 : 0)}</td><td class="n">${clp(t.imp ? t.gasto / t.imp * 1000 : 0)}</td><td class="n">${num(t.lpv)}</td><td class="n">${num(t.leads)}</td><td class="n">${t.leads ? clp(t.gasto / t.leads) : "—"}</td></tr>`;
+  const fila = (nom, g, n, img) => `<tr><td>${img ? `<img class="mi" src="mini/${img}.jpg" alt="">` : ""}${esc(nom)}</td><td class="n">${num(n.leads)}</td><td class="n">${num(n.calificados)}</td><td class="n">${num(n.potenciales)}</td><td class="n">${num(n.cotizados)}</td><td class="n">${num(n.cerrados)}</td><td class="n">${clp(n.venta)}</td><td class="n">${clp(n.monto_abierto)}</td><td class="n">${img && n.calificados ? clp(g / n.calificados) : "—"}</td><td class="n">${img && n.cerrados ? clp(g / n.cerrados) : "—"}</td><td class="n">${img && g && n.venta ? dec(n.venta / g) + "x" : "—"}</td></tr>`;
+  let negRows = a2.map((a) => fila(a.nombre, a.gasto, a.negocio || N0, a.id)).join("");
+  if (c.sin_anuncio && c.sin_anuncio.leads) negRows += fila("Sin anuncio identificado", 0, c.sin_anuncio, null);
+  const negTot = `<tr class="tot"><td>Total campaña</td><td class="n">${num(t.leads_arm)}</td></tr>`;
+  const arm = a2.reduce((s, a) => s + ((a.negocio || N0).leads || 0), 0) + ((c.sin_anuncio || N0).leads || 0);
+  const tot2 = `<tr class="tot"><td>Total campaña</td><td class="n">${num(arm)}</td><td class="n">${num(t.calificados)}</td><td class="n">${num(t.potenciales)}</td><td class="n">${num(t.cotizados)}</td><td class="n">${num(t.cerrados)}</td><td class="n">${clp(t.venta)}</td><td class="n">${clp(t.monto_abierto)}</td><td class="n">${t.calificados ? clp(t.gasto / t.calificados) : "—"}</td><td class="n">${t.cerrados ? clp(t.gasto / t.cerrados) : "—"}</td><td class="n">${t.venta ? dec(t.venta / t.gasto) + "x" : "—"}</td></tr>`;
+  const ln = c.leads_negocio.slice().sort((x, y) => x.anuncio.localeCompare(y.anuncio)).map((l) => l.negocios.map((x, k) => `<tr><td>${k ? "" : esc(l.anuncio)}</td><td>${k ? "" : esc(l.empresa)}</td><td>${k ? "" : (l.reunion ? "Sí" : "No")}</td><td>${esc(x.nombre)}</td><td>${esc(x.etapa)}</td><td>${x.cotizacion ? "Sí" : "No"}</td><td class="n">${x.monto ? clp(x.monto) : "—"}</td><td>${esc(x.por)}</td></tr>`).join("")).join("");
+  return `<section class="card pad"><div class="sec-t">Meta<span>lo que registra la plataforma</span></div><div class="tw"><table><tr><th>Anuncio</th><th class="n">Gasto</th><th class="n">Impresiones</th><th class="n">Alcance</th><th class="n">Frecuencia</th><th class="n">Clics</th><th class="n">CTR</th><th class="n">CPM</th><th class="n">Visitas landing</th><th class="n">Leads Meta</th><th class="n">CPA marketing</th></tr>${metaRows}${metaTot}</table></div></section>
+  <section class="card pad"><div class="sec-t">Negocio<span>ARM y flujo comercial de Zoho</span></div><div class="tw"><table><tr><th>Anuncio</th><th class="n">Leads ARM</th><th class="n">Calificados</th><th class="n">Potenciales</th><th class="n">Cotizados</th><th class="n">Cerrados</th><th class="n">Venta cerrada</th><th class="n">Monto en potenciales</th><th class="n">CPA calificado</th><th class="n">CPA negocio cerrado</th><th class="n">ROAS real</th></tr>${negRows}${tot2}</table></div><p class="note">Un mismo negocio puede aparecer en dos leads si comparten contacto.</p></section>
+  ${ln ? `<details class="box"><summary>Leads con negocio en Zoho · ${c.leads_negocio.length}</summary><div class="in tw"><table><tr><th>Anuncio</th><th>Empresa</th><th>Reunión hecha</th><th>Negocio en Zoho</th><th>Etapa Zoho</th><th>Cotización</th><th class="n">Monto neto</th><th>Unión</th></tr>${ln}</table></div></details>` : ""}
+  ${definiciones()}`;
+}
+
+/* Panel de un creativo: medio a la izquierda, ficha editable a la derecha */
+const CAMPOS = [["idea", "Idea del creativo"], ["angulo", "Ángulo"], ["quien", "A quién se dirige"], ["dolor", "Dolor"], ["guion", "Guion completo"], ["nota", "Nota"]];
+async function abrir(c, a) {
+  ABIERTO = { c, a }; const f = ficha(a); const n = a.negocio || N0; const o = FICHAS[a.id];
+  const puede = Boolean(CLAVE);
+  const media = a.video ? `<video src="vid/${a.video}.mp4" controls playsinline preload="metadata" poster="img/${a.id}.jpg"></video>` : `<img src="img/${a.id}.jpg" alt="${esc(a.nombre)}">`;
+  const lista = (t, xs) => xs && xs.length ? `<h4>${t}</h4><ol>${xs.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : "";
+  $("#pn").innerHTML = `<div class="x"><h2>${esc(a.nombre)}</h2><button id="cerrar">Cerrar</button></div>
+  <div class="media">${media}<div class="chips" style="margin:0"><span class="chip">${a.video ? "Video" : "Estático"}</span><span class="chip">${EST_AD[a.estado] || a.estado}</span><span class="chip">Creado ${fecha(a.creado)}</span></div>
+  <div class="mrow"><div><b>${clp(a.gasto)}</b><span>Gasto</span></div><div><b>${num(a.leads)}</b><span>Leads Meta</span></div><div><b>${a.leads ? clp(a.gasto / a.leads) : "—"}</b><span>CPA marketing</span></div><div><b>${num(n.calificados)}</b><span>Calificados</span></div><div><b>${num(n.potenciales)}</b><span>Potenciales</span></div><div><b>${num(n.cerrados)}</b><span>Cerrados</span></div></div></div>
+  <div class="fs">${CAMPOS.map(([k, l]) => `<div class="fl"><label for="f-${k}">${l}</label><textarea id="f-${k}" class="${k === "guion" ? "guion" : ""}" ${puede ? "" : "readonly"} spellcheck="false">${esc(f[k] || "")}</textarea></div>`).join("")}
+  <div class="save"><button id="guardar" disabled>Guardar cambios</button><span class="quien"><label for="f-por">Tu nombre</label><input id="f-por" value="${esc(miNombre())}" placeholder="Para registrar quién editó"></span><span class="st" id="st"></span></div>
+  <details class="box copy"><summary>Textos publicados en Meta</summary><div class="in">${lista("Textos principales", a.bodies)}${lista("Titulares", a.titles)}${lista("Descripciones", a.descs)}</div></details></div>`;
+  $("#ov").hidden = false; document.body.style.overflow = "hidden";
+  $("#cerrar").onclick = cerrar;
+  document.querySelectorAll("#pn textarea").forEach((t) => { ajustar(t); t.oninput = () => { ajustar(t); const b = $("#guardar"); if (b) { b.disabled = false; $("#st").textContent = "Cambios sin guardar"; } }; });
+  const b = $("#guardar"); if (b) b.onclick = () => guardar(a);
+  $("#f-por").oninput = () => { b.disabled = false; };
+  estadoEdicion(o);
+}
+function ajustar(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 640) + "px"; }
+function miNombre() { try { return localStorage.getItem("nombre") || ""; } catch { return ""; } }
+function estadoEdicion(o) {
+  if (!o || !o.en || !$("#st")) return;
+  const d = new Date(o.en); $("#st").textContent = `Editado${o.por ? " por " + o.por : ""} el ${d.toLocaleDateString("es-CL")} a las ${d.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}`;
+}
+async function api(ruta, cuerpo) {
+  const r = await fetch(API + ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clave: CLAVE, ...cuerpo }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || "Error"), { status: r.status }); return j;
+}
+async function guardar(a) {
+  const b = $("#guardar"); b.disabled = true; $("#st").textContent = "Guardando…";
+  const data = {}; for (const [k] of CAMPOS) data[k] = $("#f-" + k).value;
+  const por = $("#f-por").value.trim(); try { localStorage.setItem("nombre", por); } catch {}
+  try { const j = await api("/guardar", { ad_id: a.id, data, por }); FICHAS[a.id] = j.ficha; estadoEdicion(j.ficha); $("#st").textContent = "Guardado para todo el equipo · " + $("#st").textContent.replace("Editado ", "editado "); }
+  catch (e) { b.disabled = false; $("#st").textContent = e.status === 401 ? "La clave ya no es válida: vuelve a entrar." : "No se pudo guardar. Revisa tu conexión y vuelve a intentarlo."; }
+}
+function cerrar() { $("#ov").hidden = true; document.body.style.overflow = ""; $("#pn").innerHTML = ""; ABIERTO = null; }
+$("#ov").addEventListener("click", (e) => { if (e.target.id === "ov") cerrar(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && ABIERTO) cerrar(); });
+$("#sel").addEventListener("change", (e) => { location.hash = e.target.value; });
+addEventListener("hashchange", () => { cerrar(); render(); scrollTo(0, 0); });
+try { VISTA = localStorage.getItem("vista") || "creativos"; } catch {}
+
+async function descifrar(clave) {
+  const e = await (await fetch("datos.enc.json", { cache: "no-store" })).json();
+  const u = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: u(e.salt), iterations: e.it, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u(e.iv) }, key, u(e.ct))));
+}
+async function entrar(clave, recordar) {
+  DATA = await descifrar(clave); CLAVE = clave;
+  if (recordar) try { localStorage.setItem("clave", clave); } catch {}
+  $("#login").hidden = true; document.querySelector(".app").hidden = false; $("#salir").hidden = false;
+  $("#upd").textContent = "Datos al " + DATA.actualizado; render();
+  try { FICHAS = (await api("/leer", {})).fichas || {}; render(); } catch {}
+}
+function pedirClave(msg) { document.querySelector(".app").hidden = true; $("#login").hidden = false; $("#lerr").textContent = msg || ""; setTimeout(() => $("#clave").focus(), 50); }
+$("#lf").addEventListener("submit", async (e) => {
+  e.preventDefault(); const b = e.target.querySelector("button"); b.disabled = true; b.textContent = "Entrando…";
+  try { await entrar($("#clave").value.trim(), $("#recordar").checked); } catch { $("#lerr").textContent = "Clave incorrecta. Pídela a Max."; }
+  b.disabled = false; b.textContent = "Entrar";
+});
+$("#salir").onclick = () => { try { localStorage.removeItem("clave"); } catch {} location.hash = ""; location.reload(); };
+(async () => {
+  let g = ""; try { g = localStorage.getItem("clave") || ""; } catch {}
+  if (!g) return pedirClave();
+  try { await entrar(g, true); } catch { try { localStorage.removeItem("clave"); } catch {} pedirClave(); }
+})();
+</script>
+
+</body>
+</html>
