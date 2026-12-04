@@ -16,3 +16,14 @@ CREATE TABLE IF NOT EXISTS ingestas (id INTEGER PRIMARY KEY AUTOINCREMENT, en TE
 CREATE INDEX IF NOT EXISTS i_anuncios_campana ON anuncios (campana_id);
 CREATE INDEX IF NOT EXISTS i_coment_ref ON comentarios (tipo, ref);
 CREATE INDEX IF NOT EXISTS i_sug_plan ON sugerencias (plan_id);
+-- Sistema Orgánico (4-dic-2026): redes sociales, bandeja y respuestas. Ver cerebro: sistema-medicion/12-organico.md
+CREATE TABLE IF NOT EXISTS org_cuentas (red TEXT NOT NULL, fecha TEXT NOT NULL, seguidores INTEGER, siguiendo INTEGER, publicaciones INTEGER, datos TEXT, PRIMARY KEY (red, fecha));
+CREATE TABLE IF NOT EXISTS org_cuenta_dia (red TEXT NOT NULL, fecha TEXT NOT NULL, datos TEXT, PRIMARY KEY (red, fecha));
+CREATE TABLE IF NOT EXISTS org_pubs (id TEXT PRIMARY KEY, red TEXT NOT NULL, fecha TEXT, tipo TEXT, texto TEXT, enlace TEXT, miniatura TEXT, datos TEXT);
+CREATE TABLE IF NOT EXISTS org_pub_dia (pub_id TEXT NOT NULL, fecha TEXT NOT NULL, likes INTEGER, comentarios INTEGER, compartidos INTEGER, guardados INTEGER, vistas INTEGER, alcance INTEGER, interacciones INTEGER, PRIMARY KEY (pub_id, fecha));
+CREATE TABLE IF NOT EXISTS org_msjs (id TEXT PRIMARY KEY, red TEXT NOT NULL, tipo TEXT NOT NULL, pub_id TEXT, hilo TEXT, padre TEXT, autor TEXT, autor_id TEXT, texto TEXT, en TEXT, de_marca INTEGER NOT NULL DEFAULT 0, estado TEXT NOT NULL DEFAULT 'pendiente', asignado TEXT, nota TEXT, respondido_en TEXT, respondido_por TEXT, datos TEXT);
+CREATE TABLE IF NOT EXISTS org_resp (id TEXT PRIMARY KEY, msj_id TEXT NOT NULL, texto TEXT, por TEXT, en TEXT, ok INTEGER, error TEXT, externo TEXT);
+CREATE TABLE IF NOT EXISTS org_sug (id TEXT PRIMARY KEY, msj_id TEXT NOT NULL, texto TEXT NOT NULL, fuente TEXT, en TEXT, estado TEXT NOT NULL DEFAULT 'nueva');
+CREATE TABLE IF NOT EXISTS org_corridas (id INTEGER PRIMARY KEY AUTOINCREMENT, en TEXT, por TEXT, resumen TEXT, permisos TEXT);
+CREATE INDEX IF NOT EXISTS i_org_msjs_estado ON org_msjs (estado, en);
+CREATE INDEX IF NOT EXISTS i_org_msjs_padre ON org_msjs (padre);

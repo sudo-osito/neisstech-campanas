@@ -13,6 +13,9 @@
 //   POST /medios (cuerpo crudo) · GET /m/:clave (público por clave aleatoria, con Range)
 //   GET  /p/:token · POST /p/:token/comentar · POST /p/:token/decision   vista de gerencia, sin clave
 //   POST /mcp                        servidor MCP para Claude (Bearer IA_TOKEN): leer planes y métricas, dejar sugerencias
+//   /org/*                           Sistema Orgánico (redes, bandeja y respuestas): ver organico.js
+//   cron 10:40 UTC                   recolección diaria de redes
+import * as ORG from "./organico.js";
 const ORIGENES = ["https://sudo-osito.github.io", "http://localhost:4400"];
 const TIPOS = new Set(["plan", "informe", "costos", "ficha", "config"]);
 const TROZO = 20 * 1024 * 1024;
@@ -148,9 +151,9 @@ const HERRAMIENTAS = [
 ];
 async function mcp(env, b) {
   const r = (result) => ({ jsonrpc: "2.0", id: b.id, result });
-  if (b.method === "initialize") return r({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "neisstech-marketing", version: "1.0.0" }, instructions: "Sistema de Medición y Presentación de Neisstech. La IA solo SUGIERE: los textos los escribe una persona. Antes de sugerir, lee el plan y el cerebro de Neisstech Content (voz de Bastián, escena de terreno, nada de hooks de anuncio)." });
+  if (b.method === "initialize") return r({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "neisstech-marketing", version: "1.0.0" }, instructions: "Sistema de Medición y Presentación de Neisstech (Marketing) y Sistema Orgánico (redes). La IA solo SUGIERE: los textos de campaña y las respuestas a comentarios o mensajes los escribe una persona. Antes de sugerir, lee el plan y el cerebro de Neisstech Content (voz de Bastián, escena de terreno, nada de hooks de anuncio)." });
   if (b.method === "notifications/initialized") return null;
-  if (b.method === "tools/list") return r({ tools: HERRAMIENTAS });
+  if (b.method === "tools/list") return r({ tools: [...HERRAMIENTAS, ...ORG.HERRAMIENTAS_ORG] });
   if (b.method !== "tools/call") return { jsonrpc: "2.0", id: b.id, error: { code: -32601, message: "Método no soportado" } };
   const { name, arguments: a = {} } = b.params || {};
   const out = (x) => r({ content: [{ type: "text", text: typeof x === "string" ? x : JSON.stringify(x, null, 1) }] });
@@ -167,6 +170,7 @@ async function mcp(env, b) {
     for (const m of d.metricas) { const x = (por[m.a] ||= { gasto: 0, imp: 0, clics: 0, leads_meta: 0 }); x.gasto += m.g; x.imp += m.i; x.clics += m.c; x.leads_meta += m.l; }
     return out(d.anuncios.map((a) => { const L = d.leads.filter((l) => l.anuncio_id === a.id); return { campana: d.campanas.find((c) => c.id === a.campana_id)?.nombre, anuncio: a.nombre, tipo: a.tipo, ...por[a.id], leads_arm: L.length, reunion_hecha: L.filter((l) => l.llego?.terminada).length, negocio: L.filter((l) => l.llego?.negocio).length, ganados: L.filter((l) => l.llego?.ganado).length }; }));
   }
+  const org = await ORG.mcpOrg(env, name, a); if (org != null) return out(org);
   return out("Herramienta desconocida");
 }
 
@@ -255,10 +259,20 @@ export default {
       if (seg[0] === "comentarios" && seg[2] === "resolver" && req.method === "POST") { await env.DB.prepare("UPDATE comentarios SET resuelto = 1 - resuelto WHERE id = ?").bind(seg[1]).run(); return json({ ok: true }, 200, o); }
       if (p === "/sugerencias" && req.method === "GET") return json({ sugerencias: (await env.DB.prepare("SELECT * FROM sugerencias WHERE plan_id = ? ORDER BY en DESC").bind(url.searchParams.get("plan") || "").all()).results }, 200, o);
       if (seg[0] === "sugerencias" && seg[2] === "estado" && req.method === "POST") { const b = await cuerpo(); await env.DB.prepare("UPDATE sugerencias SET estado = ? WHERE id = ?").bind(["usada", "descartada", "nueva"].includes(b?.estado) ? b.estado : "nueva", seg[1]).run(); return json({ ok: true }, 200, o); }
+      if (p === "/org" && req.method === "GET") return json(await ORG.datos(env), 200, o);
+      if (p === "/org/actualizar" && req.method === "POST") {
+        const u = await env.DB.prepare("SELECT en FROM org_corridas ORDER BY id DESC LIMIT 1").first();
+        if (u && Date.now() - new Date(u.en) < 10 * 60e3) return json({ error: "Se actualizó hace menos de 10 minutos" }, 429, o);
+        return json({ ok: true, ...(await ORG.recoger(env, por)) }, 200, o);
+      }
+      if (p === "/org/responder" && req.method === "POST") { const r = await ORG.responder(env, await cuerpo(), por); return json(r, r.error ? 400 : 200, o); }
+      if (seg[0] === "org" && seg[1] === "msj" && seg[2] && req.method === "POST") { const r = await ORG.gestionar(env, seg[2], await cuerpo(), por); return json(r, r.error ? 400 : 200, o); }
+      if (seg[0] === "org" && seg[1] === "sug" && seg[3] === "estado" && req.method === "POST") { const b = await cuerpo(); await env.DB.prepare("UPDATE org_sug SET estado = ? WHERE id = ?").bind(["usada", "descartada"].includes(b?.estado) ? b.estado : "nueva", seg[2]).run(); return json({ ok: true }, 200, o); }
       if (p === "/medios" && req.method === "POST") { const r = await subirMedio(env, req, por); return json(r, r.error ? 400 : 200, o); }
       return json({ error: "Ruta no encontrada" }, 404, o);
     } catch (e) {
       return json({ error: "Error interno", detalle: String(e?.message || e).slice(0, 300) }, 500, o);
     }
   },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(ORG.recoger(env, "cron")); },
 };

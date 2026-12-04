@@ -16,3 +16,7 @@ id = "5deccf21da034e00b91c415c75f1cce0"
 binding = "DB"
 database_name = "neisstech-marketing"
 database_id = "d4d44130-da7b-48b8-9c83-91fad9f70eea"
+
+# Sistema Orgánico: recolección diaria de redes a las 07:40 de Chile (10:40 UTC en horario de verano)
+[triggers]
+crons = ["40 10 * * *"]

@@ -1,10 +1,13 @@
-// Sistema de Medición y Presentación · Neisstech — arranque, sesión, navegación y filtros globales.
+// Marketing Neisstech — dos sistemas en una app: Marketing (Dashboard + Presentación) y Orgánico (redes, bandeja y respuestas).
+// Arranque, sesión, navegación por sistema y filtros globales.
 import * as m from "./motor.js";
 import { esc, icon, aviso, hace, fecha } from "./ui.js";
 import * as T from "./v-tablero.js";
 import * as PL from "./v-planes.js";
 import * as IN from "./v-informes.js";
 import * as PR from "./v-presentar.js";
+import * as OV from "./v-organico.js";
+import * as om from "./org-motor.js";
 
 export const API = "https://neisstech-campanas-api.maxpino.workers.dev";
 const LS = { tok: "nt-mk-token", nom: "nt-mk-nombre", fil: "nt-mk-filtros" };
@@ -25,7 +28,7 @@ function salir() { localStorage.removeItem(LS.tok); S.token = ""; S.datos = null
 // ── Entrada ──
 function entrar(error = "") {
   app.innerHTML = `<div class="login"><form class="lcard" autocomplete="on">
-    <img src="logo.svg" alt="Neisstech"><h1>Marketing Neisstech</h1><p>Medición del embudo completo y presentaciones para gerencia.</p>
+    <img src="logo.svg" alt="Neisstech"><h1>Marketing Neisstech</h1><p>Campañas pagadas y redes orgánicas: medición, presentación y conversación.</p>
     <label for="nom">Tu nombre</label><input id="nom" name="nombre" required value="${esc(S.nombre)}" placeholder="Para firmar lo que edites" autocomplete="name">
     <label for="cl">Clave del equipo</label><input id="cl" type="password" name="password" required autocomplete="current-password">
     <p class="err">${esc(error)}</p><button class="btn pri">Entrar</button></form></div>`;
@@ -43,21 +46,31 @@ export async function cargar() {
   pintarShell(); render();
 }
 export async function recargarDatos() { const d = await api("/datos"); S.datos = d; S.M = m.prepara(d); }
+export async function recargarOrg() { const d = await api("/org"); S.org = d; S.O = om.prepara(d); }
 
-// ── Rutas ──
+// ── Rutas: dos sistemas, cada uno con su barra lateral ──
 const RUTAS = [
-  { grp: "Medir" },
+  { grp: "Dashboard" },
   { k: "panorama", t: "Panorama", i: "panorama", v: T.panorama },
   { k: "embudos", t: "Embudos", i: "embudo", v: T.embudos },
   { k: "campanas", t: "Campañas", i: "campana", v: T.campanas, sub: true },
   { k: "leads", t: "Leads", i: "leads", v: T.leads },
   { k: "remarketing", t: "Remarketing", i: "remarketing", v: T.remarketing },
-  { grp: "Planificar y presentar" },
-  { k: "planes", t: "Planificación", i: "plan", v: PL.lista },
-  { k: "informes", t: "Informes a gerencia", i: "informe", v: IN.lista },
-  { grp: "Negocio" },
   { k: "costos", t: "Costos y margen", i: "costos", v: T.costos },
   { k: "definiciones", t: "Definiciones", i: "libro", v: T.definiciones },
+  { grp: "Presentación" },
+  { k: "planes", t: "Planificación", i: "plan", v: PL.lista },
+  { k: "informes", t: "Informes a gerencia", i: "informe", v: IN.lista },
+];
+const RUTAS_ORG = [
+  { grp: "Redes" },
+  { k: "panorama", t: "Panorama", i: "panorama", v: OV.panorama },
+  { k: "bandeja", t: "Bandeja", i: "coment", v: OV.bandeja, cnt: true },
+  { k: "publicaciones", t: "Publicaciones", i: "plan", v: OV.publicaciones },
+  { k: "contenido", t: "Qué funciona", i: "ia", v: OV.contenido },
+  { grp: "Por red", redes: true },
+  { grp: "Sistema" },
+  { k: "conexiones", t: "Conexiones", i: "ajustes", v: OV.conexiones },
 ];
 const OTRAS = { c: T.campana, plan: PL.editor, informe: IN.editor };
 function ruta() {
@@ -67,7 +80,8 @@ function ruta() {
   return { k: seg[0] || "panorama", args: seg.slice(1) };
 }
 function pintarShell() {
-  app.innerHTML = `<div class="shell"><aside class="side" id="side"><a class="brand" href="#/panorama"><img src="logo.svg" alt="Neisstech"><span>Marketing<br>Medición</span></a><nav class="nav" id="nav"></nav>
+  app.innerHTML = `<div class="shell"><aside class="side" id="side"><a class="brand" href="#/panorama"><img src="logo.svg" alt="Neisstech"><span id="brandsub">Marketing<br>Neisstech</span></a>
+    <div class="sistema" role="tablist" aria-label="Sistema"><a href="#/panorama" id="sis-mkt" role="tab">Marketing</a><a href="#/org/panorama" id="sis-org" role="tab">Orgánico</a></div><nav class="nav" id="nav"></nav>
     <div class="sidefoot"><div class="row"><span>${esc(S.nombre)}</span><button id="salir">Salir</button></div><div class="row" id="frescura"></div></div></aside>
     <main class="main" id="main"><header class="top"><button class="btn ghost ic menu" id="menu" aria-label="Menú">${icon("menu")}</button><div class="crumbs" id="crumbs"></div><div class="tools" id="tools"></div></header><div class="content" id="content"></div></main></div>`;
   app.querySelector("#salir").onclick = salir;
@@ -76,6 +90,15 @@ function pintarShell() {
   app.querySelector("#frescura").innerHTML = ing ? `<span title="Meta, ARM y Zoho se recogen una vez al día (07:30)">Datos ${hace(ing.en)}</span><span>${fecha(ing.en.slice(0, 10))}</span>` : "Sin datos aún";
 }
 function pintarNav(k, args) {
+  const org = k === "org", v = args[0] || "panorama";
+  document.getElementById("sis-mkt").className = org ? "" : "on"; document.getElementById("sis-org").className = org ? "on" : "";
+  document.getElementById("sis-mkt").setAttribute("aria-selected", !org); document.getElementById("sis-org").setAttribute("aria-selected", org);
+  if (org) {
+    const pend = S.O ? S.O.msjs.filter((x) => !x.de_marca && x.estado === "pendiente").length : 0;
+    document.getElementById("nav").innerHTML = RUTAS_ORG.map((r) => r.grp ? `<div class="grp">${r.grp}</div>` + (r.redes ? om.REDES.map((z) => `<a class="${v === "red" && (args[1] || "instagram") === z.k ? "on" : ""}" href="#/org/red/${z.k}"><span class="rdot" style="--rc:${z.c}"></span><span class="t">${z.t}</span>${z.sinConectar ? `<span class="cnt">sin conectar</span>` : ""}</a>`).join("") : "") :
+      `<a href="#/org/${r.k}" class="${v === r.k ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.cnt && pend ? `<span class="badge">${pend}</span>` : ""}</a>`).join("");
+    return;
+  }
   const cs = [...S.M.campanas].sort((a, b) => (b.desde || "").localeCompare(a.desde || ""));
   document.getElementById("nav").innerHTML = RUTAS.map((r) => r.grp ? `<div class="grp">${r.grp}</div>` :
     `<a href="#/${r.k}" class="${k === r.k || (r.k === "campanas" && k === "c") || (r.k === "planes" && k === "plan") || (r.k === "informes" && k === "informe") ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.k === "campanas" ? `<span class="cnt">${cs.length}</span>` : ""}</a>` +
@@ -97,6 +120,7 @@ function conectarFiltro(el) {
   const dh = () => { const d = el.querySelector("#f-d").value, h = el.querySelector("#f-h").value; if (d && h && d <= h) { S.fil.per = `${d}_${h}`; g(); } };
   el.querySelector("#f-d")?.addEventListener("change", dh); el.querySelector("#f-h")?.addEventListener("change", dh);
   el.querySelector("#f-serv")?.addEventListener("change", (e) => { S.fil.servicio = e.target.value; g(); });
+  el.querySelector("#f-red")?.addEventListener("change", (e) => { OV.OF.red = e.target.value; render(); });
 }
 
 let ultimo = "";
@@ -105,24 +129,30 @@ export async function render() {
   if (k === "p") return PR.publica(app, args[0]);
   if (!S.token) return entrar();
   if (!S.datos) return cargar().catch((e) => entrar(e.message));
+  if (k === "org" && !S.O) { try { await recargarOrg(); } catch (e) { aviso(e.message, true); } }
   if (!document.getElementById("content")) pintarShell();
   pintarNav(k, args);
   document.getElementById("side").classList.remove("open");
-  const r = RUTAS.find((x) => x.k === k), v = r?.v || OTRAS[k] || T.panorama;
+  const org = k === "org", r = org ? RUTAS_ORG.find((x) => x.k === (args[0] || "panorama")) || (args[0] === "red" ? { t: "Por red", v: OV.porRed } : RUTAS_ORG[1]) : RUTAS.find((x) => x.k === k), v = r?.v || OTRAS[k] || T.panorama;
+  document.getElementById("brandsub").innerHTML = org ? "Orgánico<br>Redes" : "Marketing<br>Campañas";
+  const fr = org ? S.O?.corrida?.en : S.datos.ingesta?.en;
+  document.getElementById("frescura").innerHTML = fr ? `<span title="${org ? "Instagram, Facebook y YouTube se recogen una vez al día (07:40)" : "Meta, ARM y Zoho se recogen una vez al día (07:30)"}">Datos ${hace(fr)}</span><span>${fecha(fr.slice(0, 10))}</span>` : "Sin datos aún";
+  document.title = (org ? "Orgánico" : "Marketing") + " · Neisstech";
   const cont = document.getElementById("content"), tools = document.getElementById("tools"), crumbs = document.getElementById("crumbs");
   await Promise.all([PL.vaciar(), IN.vaciarInforme()]);   // lo que quedó escrito se guarda antes de cambiar de vista
   const clave = location.hash;
   const cambia = ultimo !== k + args.join("/");
   const espera = cambia ? setTimeout(() => { cont.innerHTML = `<div class="empty"><div class="arranque" style="min-height:40vh"><img src="logo.svg" alt="Cargando"></div></div>`; cont.removeAttribute("data-ruta"); }, 150) : null;
   try {
-    const out = await v({ S, M: S.M, args, api, nav, filtro, render });
+    const ctx = { S, M: S.M, O: S.O, args: org ? args.slice(1) : args, api, nav, filtro, render, recargarOrg };
+    const out = await v(ctx);
     clearTimeout(espera);
     if (clave !== location.hash) return;   // el usuario ya navegó a otra parte
     crumbs.innerHTML = out.crumbs || `<b>${esc(r?.t || "")}</b>`;
     tools.innerHTML = out.tools ?? herramientasFiltro(out.filtro || {});
     cont.innerHTML = out.html;
     conectarFiltro(tools);
-    out.wire?.(cont, tools);
+    out.wire?.(cont, tools, ctx);
     cont.dataset.ruta = clave;
     if (cambia) document.getElementById("main").scrollTo({ top: 0 });
     ultimo = k + args.join("/");

@@ -30,7 +30,9 @@ try {
   for (const [k, v] of [["estrategia", "Mostrar el costo escondido del repintado."], ["angulo", "El repintado eterno."], ["cargo", "Jefe de bodega"], ["area", "Operaciones"], ["caption", "Antes de otra mano, revisemos la causa."], ["guion", "Escena 1: operario repintando.\nEscena 2: la línea se borra otra vez."]]) await pg.fill(`#c-${k}`, v);
   const hooks = await pg.$$("[data-hooktxt]"); for (const [i, h] of hooks.entries()) await h.fill(["¿Cuántas veces vas a pintar la misma línea?", "Tu piso no necesita otra mano", "La secuela que nadie pidió"][i]);
   await pg.waitForTimeout(1600);
-  for (const k of ["dolor", "espec", "interr", "claro", "voz"]) for (let h = 0; h < 3; h++) { const b = await pg.$$(`[data-nota$="|${k}|${5 - h}"]`); await b[h]?.click(); await pg.waitForTimeout(250); }
+  for (const k of ["dolor", "espec", "interr", "claro", "voz"]) for (let h = 0; h < 3; h++) {   // cada nota guarda y repinta: se espera a que quede marcada antes de la siguiente
+    const sel = `[data-nota$="|${k}|${5 - h}"]`; const b = await pg.$$(sel); await b[h]?.click();
+    await pg.waitForFunction(([s, i]) => document.querySelectorAll(s)[i]?.classList.contains("on"), [sel, h], { timeout: 10000 }).catch(() => {}); }
   await pg.waitForTimeout(1500); await foto("1-editor"); paso("pieza completa");
   // 3. Zonas
   await pg.click("#verzonas"); await pg.waitForSelector(".zframe"); await pg.waitForTimeout(800); await foto("2-zonas-reels");
