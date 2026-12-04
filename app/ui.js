@@ -88,12 +88,18 @@ export function conectarTips(raiz) {
 
 // ── Embudo horizontal: hoy en amarillo dentro de llegaron en azul ──
 export function embudo(etapas, { base, conHoy = true, monto = false } = {}) {
+  // Cada número va sobre su propia barra: amarillo = hoy en la etapa, azul = llegaron (alguna vez). Si son iguales, un solo número.
   const B = Math.max(1, base ?? Math.max(...etapas.map((e) => e.llegaron ?? e.hoyN)));
   return `<div class="funnel">${etapas.map((e, i) => {
-    const ll = e.llegaron ?? e.hoyN, w = (ll / B) * 100, wh = ((e.hoyN || 0) / B) * 100, prev = i ? etapas[i - 1].llegaron : null;
+    const ll = e.llegaron ?? e.hoyN, hoy = e.hoyN || 0, w = (ll / B) * 100, wh = (hoy / B) * 100, prev = i ? etapas[i - 1].llegaron : null;
     const conv = prev && e.conv !== false && !e.lost && !e.side ? `<span class="conv">${pct(ll / prev, 0)}</span>` : "";
-    return `<div class="frow ${e.lost ? "lost" : ""} ${e.side ? "lat" : ""}" ${e.tip ? `title="${esc(e.tip)}"` : ""}><div class="lab"><b>${esc(e.t)}${conv}</b><small>${esc(e.sub || (conHoy ? `${n(e.hoyN)} hoy en la etapa` : ""))}</small></div>
-      <div class="bar"><i style="width:${w}%"></i>${conHoy && !e.lost && !e.side ? `<em style="width:${wh}%"></em>` : ""}<span class="${w < 14 ? "out" : ""}" style="${w < 14 ? `left:calc(${w}% + 10px)` : ""}">${n(ll)}</span></div>
+    const conAmarillo = conHoy && !e.lost && !e.side && hoy > 0, solo = !conAmarillo || hoy === ll;
+    const fuera = w < 12 || (conAmarillo && hoy !== ll && w - wh < 10);   // si no hay espacio para los dos números, el total va afuera
+    const lblTotal = solo && conAmarillo ? "" : `<span class="tot ${fuera ? "out" : ""}" style="left:${fuera ? `calc(${w}% + 10px)` : `calc(${w}% - 10px)`}" title="Llegaron a la etapa">${n(ll)}</span>`;
+    const lblHoy = conAmarillo ? `<span class="hoy ${wh < 9 ? "chip" : ""}" style="${solo && !fuera ? "" : ""}" title="Hoy en la etapa">${n(hoy)}</span>` : "";
+    const cero = !ll ? `<span class="tot out" style="left:10px">0</span>` : "";
+    return `<div class="frow ${e.lost ? "lost" : ""} ${e.side ? "lat" : ""}" ${e.tip ? `title="${esc(e.tip)}"` : ""}><div class="lab"><b>${esc(e.t)}${conv}</b>${e.sub ? `<small>${esc(e.sub)}</small>` : ""}</div>
+      <div class="bar"><i style="width:${w}%"></i>${conAmarillo ? `<em style="width:${wh}%"></em>` : ""}${ll ? lblHoy + lblTotal : cero}</div>
       <div class="val"><b>${monto ? $c(e.monto) : pct(ll / B, 0)}</b><small>${monto ? `${n(ll)} negocios` : "del total"}</small></div></div>`;
   }).join("")}</div>`;
 }

@@ -622,3 +622,10 @@ svg.lg { flex: none; display: block; }
 @media (max-width: 1280px) { .redseg .rn { display: none; } .redseg button { padding: 0 10px; } }
 .pgrid .pc { width: 100%; } .pc .pimg { overflow: hidden; } .pc .pt { overflow-wrap: anywhere; word-break: break-word; }
 .pc .pm { flex-wrap: wrap; row-gap: 4px; min-width: 0; }
+
+/* Embudo: cada número sobre su barra (5-dic) */
+.frow .bar span.hoy { position: absolute; left: 10px; top: 50%; translate: 0 -50%; font-weight: 700; font-size: 13px; color: #3D2F00; z-index: 2; }
+.frow .bar span.hoy.chip { background: var(--yellow); border-radius: 6px; padding: 1px 6px; left: 4px; }
+.frow .bar span.tot { position: absolute; top: 50%; translate: -100% -50%; font-weight: 700; font-size: 13px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.2); white-space: nowrap; z-index: 1; }
+.frow .bar span.tot.out { translate: 0 -50%; color: var(--ink); text-shadow: none; }
+.frow:not(:has(small)) { padding: 3px 0; }
