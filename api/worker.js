@@ -16,6 +16,7 @@
 //   /org/*                           Sistema Orgánico (redes, bandeja y respuestas): ver organico.js
 //   cron 10:40 UTC                   recolección diaria de redes
 import * as ORG from "./organico.js";
+import * as MARIA from "./maria.js";
 const ORIGENES = ["https://sudo-osito.github.io", "http://localhost:4400"];
 const TIPOS = new Set(["plan", "informe", "costos", "ficha", "config"]);
 const TROZO = 20 * 1024 * 1024;
@@ -292,6 +293,23 @@ export default {
         await env.DB.prepare("INSERT OR REPLACE INTO vista_cache (ad, formato, src, en) VALUES (?,?,?,?)").bind(seg[1], F, src, ahora()).run();
         return json({ src }, 200, o);
       }
+      // Formulario instantáneo de un anuncio (solo lectura): preguntas, intro y pantalla de gracias, tal como los configuró Meta
+      if (seg[0] === "formulario" && /^\d+$/.test(seg[1] || "") && req.method === "GET") {
+        const g = (ruta, tk) => fetch(`https://graph.facebook.com/v24.0/${ruta}${ruta.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(tk)}`).then((r) => r.json());
+        const ad = await g(`${seg[1]}?fields=creative{object_story_spec,asset_feed_spec}`, env.META_ADS_TOKEN);
+        const cr = ad.creative || {}, ov = cr.object_story_spec || {};
+        const fid = ov.link_data?.call_to_action?.value?.lead_gen_form_id || ov.video_data?.call_to_action?.value?.lead_gen_form_id || (cr.asset_feed_spec?.call_to_actions || []).map((c) => c.value?.lead_gen_form_id).find(Boolean) || /"lead_gen_form_id":"(\d+)"/.exec(JSON.stringify(cr))?.[1];
+        if (!fid) return json({ error: ad.error?.message || "Este anuncio no lleva a un formulario instantáneo" }, 404, o);
+        let f = await g(`${fid}?fields=name,questions,context_card,thank_you_page`, env.META_PAGE_TOKEN || env.META_ADS_TOKEN);
+        if (f.error && env.META_PAGE_TOKEN) f = await g(`${fid}?fields=name,questions,context_card,thank_you_page`, env.META_ADS_TOKEN);
+        if (f.error) return json({ error: f.error.message }, 502, o);
+        return json({ nombre: f.name, intro: f.context_card ? { titulo: f.context_card.title, texto: (f.context_card.content || []).join(" ") } : null,
+          preguntas: (f.questions || []).map((q) => ({ label: q.label || q.key, tipo: q.type, opciones: (q.options || []).map((x) => x.value) })),
+          gracias: f.thank_you_page ? { titulo: f.thank_you_page.title, texto: f.thank_you_page.body } : null }, 200, o);
+      }
+      if (p === "/destino" && req.method === "GET") { const r = await MARIA.destino(url.searchParams.get("u") || ""); return json(r, r.error ? 400 : 200, o); }
+      if (p === "/maria/flujos" && req.method === "GET") { const r = await MARIA.flujos(env); return json(r, r.error ? 503 : 200, o); }
+      if (p === "/maria/probar" && req.method === "POST") { const r = await MARIA.probar(env, await cuerpo(), por); return json(r, r.error ? 400 : 200, o); }
       // Actualizar las métricas a mano: se deja un pedido y el recolector del Mac lo toma (revisa cada 2 minutos)
       if (p === "/actualizar" && req.method === "POST") {
         const pe = await env.DB.prepare("SELECT datos FROM docs WHERE tipo = 'config' AND id = 'pedido'").first(), d = pe ? JSON.parse(pe.datos) : null;

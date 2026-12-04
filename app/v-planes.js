@@ -68,9 +68,9 @@ const VERS = {}; let cola = Promise.resolve(), pendiente = null, alVaciar = null
 export async function vaciar() { if (pendiente) { clearTimeout(pendiente); pendiente = null; await alVaciar?.(); } await cola; }
 export async function editor({ S, M, args, api, nav, render }) {
   const id = args[0];
+  await vaciar();   // primero termina lo que se estaba guardando; si no, se leería una versión vieja y el siguiente guardado la reviviría (hooks que «volvían» al borrarlos)
   const [{ doc }, { sugerencias }, { comentarios }, { enlaces }] = await Promise.all([api(`/doc/plan/${id}`), api(`/sugerencias?plan=${id}`), api(`/comentarios?tipo=plan&ref=${id}`), api(`/enlaces?ref=${id}`)]);
   if (!doc) return { html: `<div class="empty"><h3>Este plan no existe</h3><a class="btn" href="#/planes">Volver</a></div>`, tools: "" };
-  await vaciar();
   const P = doc.datos; VERS[id] = Math.max(VERS[id] || 0, doc.version);
   P.piezas ||= []; if (!P.piezas.find((p) => p.id === piezaSel)) piezaSel = P.piezas[0]?.id || null;
   const pz = P.piezas.find((p) => p.id === piezaSel);
@@ -165,7 +165,7 @@ export async function editor({ S, M, args, api, nav, render }) {
       el.querySelectorAll("#fmt button").forEach((b) => (b.onclick = async () => { pz.formato = b.dataset.f; await guardar(); render(); }));
       el.querySelectorAll("[data-hooktxt]").forEach((t) => t.addEventListener("input", () => { const h = pz.hooks.find((x) => x.id === t.dataset.hooktxt); h.texto = t.value; h.por = S.nombre; cambio(); }));
       el.querySelectorAll("[data-nota]").forEach((b) => (b.onclick = async () => { const [hid, k, v] = b.dataset.nota.split("|"); const h = pz.hooks.find((x) => x.id === hid); h.notas ||= {}; h.notas[k] = +v; await guardar(); render(); }));
-      el.querySelectorAll("[data-delhook]").forEach((b) => (b.onclick = async () => { pz.hooks = pz.hooks.filter((h) => h.id !== b.dataset.delhook); await guardar(); render(); }));
+      el.querySelectorAll("[data-delhook]").forEach((b) => (b.onclick = async () => { pz.hooks = pz.hooks.filter((h) => h.id !== b.dataset.delhook); b.closest(".hook")?.remove(); await guardar(); render(); }));
       el.querySelector("#addhook").onclick = async () => { pz.hooks.push({ id: uid(), texto: "", notas: {} }); await guardar(); render(); };
       el.querySelector("#delpz").onclick = async () => { if (!confirm("¿Quitar esta pieza del plan?")) return; P.piezas = P.piezas.filter((p) => p.id !== pz.id); piezaSel = null; await guardar(); render(); };
       el.querySelectorAll("[data-ratio]").forEach((s) => (s.onchange = () => { pz.medios[+s.dataset.ratio].ratio = s.value; cambio(); }));
@@ -192,7 +192,7 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelector("#addcom")?.addEventListener("click", async () => { const t = el.querySelector("#ncom").value.trim(); if (!t) return; await api("/comentarios", { method: "POST", body: { tipo: "plan", ref: id, texto: t } }); render(); });
     el.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copiarEnlace(b.dataset.copy)));
     el.querySelectorAll("[data-rev]").forEach((b) => (b.onclick = async () => { if (!confirm("¿Revocar este enlace? Quien lo tenga ya no podrá abrirlo.")) return; await api(`/enlaces/${b.dataset.rev}/revocar`, { method: "POST" }); render(); }));
-    el.querySelector("#ver").onclick = async () => { if (sucio) await guardar(); deckPlan({ ...doc, datos: P }, { M, comentarios }); };
+    el.querySelector("#ver").onclick = async () => { if (sucio) await guardar(); deckPlan({ ...doc, datos: P }, { M, api, comentarios }); };
     el.querySelector("#enviar").onclick = async () => { P.contexto_prev = contextoPrevio(M, P); P.servicio_nombre = m.nombreServicio(M, P.servicio); await guardar(); const faltas = revisar(P);
       if (faltas.length) return modal(`<h2>Antes de enviar a gerencia</h2><p class="muted">El plan tiene que estar completo y escrito por personas.</p><ul style="margin:0;padding-left:18px;display:grid;gap:6px">${faltas.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><div class="acts"><button class="btn pri" data-cerrar>Entendido</button></div>`);
       const activo = enlaces.find((e) => e.activo); let token = activo?.token;

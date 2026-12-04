@@ -50,7 +50,25 @@ function medioPara(pieza, k) {
   const resto = M.filter((m) => !m.ubicaciones || m.ubicaciones.includes("Todas las demás")), lista = resto.length ? resto : M;
   return lista.reduce((best, m) => { const r = m.w && m.h ? m.w / m.h : num(m.ratio || "9:16"); return !best || Math.abs(r - num(u.marco)) < Math.abs(best._r - num(u.marco)) ? { ...m, _r: r } : best; }, null);
 }
-const medioHTML = (m) => (!m?.src ? `<div class="af-vacio">Sin medio</div>` : m.tipo === "video" ? `<video src="${esc(m.src)}" ${m.poster ? `poster="${esc(m.poster)}"` : ""} muted loop playsinline autoplay preload="metadata"></video>` : `<img src="${esc(m.src)}" alt="" referrerpolicy="no-referrer">`);
+// Los videos no parten solos: se ven con su primer cuadro y se reproducen con el botón y la línea de tiempo (conectarVideos).
+export const medioHTML = (m) => (!m?.src ? `<div class="af-vacio">Sin medio</div>` : m.tipo === "video" ? `<video src="${esc(m.src)}${m.poster ? "" : "#t=0.1"}" ${m.poster ? `poster="${esc(m.poster)}"` : ""} playsinline preload="metadata"></video><button class="vplay" aria-label="Reproducir">${icon("play", 26)}</button>` : `<img src="${esc(m.src)}" alt="" referrerpolicy="no-referrer">`);
+const mmss = (t) => (Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "0:00");
+// Reproductor para cada video dentro de un marco: botón grande sobre el video y, debajo del teléfono, play/pausa, tiempo, línea de tiempo y sonido.
+export function conectarVideos(raiz) {
+  raiz.querySelectorAll(".af-tel").forEach((tel) => {
+    const v = tel.querySelector("video"); if (!v || tel.dataset.vok) return; tel.dataset.vok = "1"; v.muted = false; v.loop = false;
+    const big = tel.querySelector(".vplay"), barra = document.createElement("div"); barra.className = "vctl";
+    barra.innerHTML = `<button data-pp aria-label="Reproducir">${icon("play", 14)}</button><span class="vt">0:00 / 0:00</span><input type="range" min="0" max="1000" value="0" aria-label="Línea de tiempo"><button data-mu class="vmu">Sonido</button>`;
+    tel.after(barra);
+    const pp = barra.querySelector("[data-pp]"), rg = barra.querySelector("input"), vt = barra.querySelector(".vt"), mu = barra.querySelector("[data-mu]");
+    const estado = () => { const p = !v.paused; tel.classList.toggle("reproduciendo", p); pp.innerHTML = p ? "❚❚" : icon("play", 14); vt.textContent = `${mmss(v.currentTime)} / ${mmss(v.duration)}`; if (!rg.matches(":active")) rg.value = v.duration ? Math.round((v.currentTime / v.duration) * 1000) : 0; mu.classList.toggle("off", v.muted); mu.textContent = v.muted ? "Sin sonido" : "Sonido"; };
+    const alternar = (e) => { e?.stopPropagation(); v.paused ? v.play().catch(() => {}) : v.pause(); };
+    big?.addEventListener("click", alternar); pp.addEventListener("click", alternar); v.addEventListener("click", alternar);
+    rg.addEventListener("input", (e) => { e.stopPropagation(); if (v.duration) v.currentTime = (rg.value / 1000) * v.duration; estado(); });
+    rg.addEventListener("click", (e) => e.stopPropagation()); mu.addEventListener("click", (e) => { e.stopPropagation(); v.muted = !v.muted; estado(); });
+    ["play", "pause", "timeupdate", "loadedmetadata", "ended", "volumechange"].forEach((ev) => v.addEventListener(ev, estado)); estado();
+  });
+}
 export const zonasHTML = (id) => { const z = id && Zid(id); return z ? `<div class="af-zonas">${z.zonas.map((q) => `<div class="af-z" style="left:${q.x * 100}%;top:${q.y * 100}%;width:${q.w * 100}%;height:${q.h * 100}%"></div>`).join("")}</div>` : ""; };
 const corto = (s, k) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > k ? t.slice(0, k - 1) + "…" : t; };
 const av = (u) => `<span class="af-av">${logo(u.red, 11, { blanco: u.red !== "instagram" })}</span>`;
@@ -65,11 +83,14 @@ export function simulado(pieza, k) {
     ${u.red === "instagram" && pieza.texto ? `<p class="af-cap"><b>${cuenta}</b> ${esc(corto(pieza.texto, 110))}</p>` : ""}</div>`;
   if (u.ui === "grilla") return `<div class="af-tel"><div class="af-grilla">${[0, 1, 2, 3, 4, 5].map((i) => (i === 1 ? `<div class="af-media" style="aspect-ratio:3/4">${m}</div>` : "<span></span>")).join("")}</div></div>`;
   if (u.ui === "yt") return `<div class="af-tel"><div class="af-media" style="aspect-ratio:16/9">${m}</div><div class="af-yt"><b>${esc(corto(pieza.titular || pieza.texto, 80))}</b><small>${cuenta}</small></div></div>`;
-  const ov = u.ui === "stories"
-    ? `<div class="af-ov"><div class="af-top"><i class="af-prog"></i>${quien}</div>${cta ? `<div class="af-pill">${esc(cta)}</div>` : ""}</div>`
-    : `<div class="af-ov"><div class="af-top"><b class="af-tit">${u.red === "tiktok" ? "Para ti" : u.red === "youtube" ? "Shorts" : "Reels"}</b></div>
-        <div class="af-bot">${cta ? `<div class="af-card">${pieza.titular && pieza.titular !== pieza.texto ? `<span>${esc(corto(pieza.titular, 40))}</span>` : ""}<b>${esc(cta)} ›</b></div>` : ""}${quien}${pieza.texto ? `<p>${esc(corto(pieza.texto, 70))}</p>` : ""}</div>
-        <div class="af-side">${icon("corazon", 20)}${icon("coment", 20)}${icon("compartir", 20)}</div></div>`;
+  const tit = esc(corto(pieza.titular || pieza.texto, 38)), txt = pieza.texto ? esc(corto(pieza.texto, 46)) : "";
+  const av2 = `<span class="af-av">${logo(u.red, 11, { blanco: u.red !== "instagram" })}</span>`;
+  let ov;
+  if (u.ui === "stories") ov = `<div class="af-ov st"><div class="af-top"><i class="af-prog"></i><div class="af-who">${av2}<b>${cuenta}</b><small>${pieza.anuncio ? (u.red === "facebook" ? "Anuncio" : "Publicidad") : "2 h"}</small><span class="af-x">··· ✕</span></div></div>${cta ? `<div class="af-pill"><i>⌃</i><span>${icon("enlace", 14)} ${esc(cta)}</span></div>` : ""}</div>`;
+  else if (u.red === "facebook") ov = `<div class="af-ov fbr"><div class="af-bot"><div class="af-who">${av2}<b>Neisstech</b></div>${txt ? `<p>${txt} <i>… Más</i></p>` : ""}${cta ? `<b class="af-azul">${esc(cta)}</b>` : ""}<small>${pieza.anuncio ? "Anuncio" : ""}</small></div><div class="af-side">${icon("compartir", 22)}<small>·</small></div></div>`;
+  else if (u.red === "tiktok") ov = `<div class="af-ov tt"><div class="af-tabs"><span>Siguiendo</span><b>Para ti</b></div><div class="af-side">${av2}${icon("corazon", 24)}${icon("coment", 24)}${icon("guardar", 24)}${icon("compartir", 24)}</div><div class="af-bot"><b>@${cuenta}</b>${txt ? `<p>${txt}</p>` : ""}${pieza.anuncio ? `<small>Patrocinado</small>` : ""}${cta ? `<b class="af-ttcta">${esc(cta)}</b>` : ""}</div></div>`;
+  else if (u.red === "youtube") ov = `<div class="af-ov yts"><div class="af-side">${icon("corazon", 22)}${icon("coment", 22)}${icon("compartir", 22)}</div><div class="af-bot"><div class="af-who">${av2}<b>@${cuenta}</b><span class="af-seg">Suscribirse</span></div>${tit ? `<p>${tit}</p>` : ""}${cta ? `<b class="af-ytcta">${esc(cta)}</b>` : ""}</div></div>`;
+  else ov = `<div class="af-ov igr"><div class="af-top"><b class="af-tit">Reels</b><span class="af-cam">${icon("ojo", 18)}</span></div><div class="af-bot">${cta ? `<div class="af-card"><span>${tit}</span><b>${esc(cta)} <i>›</i></b></div>` : ""}<div class="af-who">${av2}<b>${cuenta}</b><span class="af-seg">Seguir</span></div>${txt ? `<p>${txt}</p>` : ""}${pieza.anuncio ? `<small>Anuncio</small>` : ""}</div><div class="af-side">${icon("corazon", 22)}${icon("coment", 22)}${icon("remarketing", 22)}${icon("enviar", 22)}<small>···</small></div></div>`;
   return `<div class="af-tel"><div class="af-full" style="aspect-ratio:9/16">${m}${ov}${zonasHTML(u.zona)}</div></div>`;
 }
 
@@ -91,8 +112,8 @@ export function vistaPrevia(pieza, ubicaciones, { adId = null, api = null } = {}
         vista.innerHTML = `<div class="pv-meta" style="width:${w}px;height:${h}px"><div class="pv-carga">Cargando…</div></div>`;
         try { const r = await api(`/vista/${adId}?u=${k}`); if (sel[activa] !== k) return;
           vista.innerHTML = `<div class="pv-meta" style="width:${w}px;height:${h}px"><iframe src="${esc(r.src)}" width="${w}" height="${h}" scrolling="no" title="Vista previa de Meta"></iframe>${u.marco === "9:16" ? zonasHTML(u.zona) : ""}</div>`; }
-        catch { vista.innerHTML = simulado(pieza, k); }
-      } else vista.innerHTML = simulado(pieza, k);
+        catch { vista.innerHTML = simulado(pieza, k); conectarVideos(vista); }
+      } else { vista.innerHTML = simulado(pieza, k); conectarVideos(vista); }
     };
     const cambia = (r) => { activa = r; raiz.querySelector(".pv-sel").outerHTML = selector(); conecta(); pinta(); };
     const conecta = () => {

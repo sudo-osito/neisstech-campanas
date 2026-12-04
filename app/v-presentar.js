@@ -3,14 +3,15 @@ import * as m from "./motor.js";
 import { esc, icon, fecha, $, $c, n, pct, x, aviso, hace } from "./ui.js";
 import { medioURL, topHooks, puntaje, verZonas } from "./v-planes.js";
 import { slidesInforme } from "./v-informes.js";
-import { simulado, zonasHTML } from "./afiche.js";
+import { simulado, zonasHTML, medioHTML, conectarVideos, UBIC } from "./afiche.js";
+import { logo } from "./logos-redes.js";
 
 const API = "https://neisstech-campanas-api.maxpino.workers.dev";
 const FMT = { video: "Video", estatico: "Estático", carrusel: "Carrusel" };
 const hdr = (t, r = "") => `<div class="hdr"><img src="logo.svg" alt="Neisstech"><span>${esc(t)}</span><span class="r">${esc(r)}</span></div>`;
 
 // ── Slides del plan ──
-export function slidesPlan(doc, { M } = {}) {
+export function slidesPlan(doc, { M, api } = {}) {
   const P = doc.datos, piezas = P.piezas || [];
   const out = [];
   out.push({ html: `<div class="sl cover">${hdr("Planificación de campaña", P.lanzamiento ? "Lanzamiento " + fecha(P.lanzamiento, true) : "")}<div class="ttl"><div class="k">${esc(P.servicio ? nombreServ(M, P) : "Campaña")}</div><h1>${esc(P.titulo || "")}</h1>${P.objetivo ? `<p>${esc(P.objetivo)}</p>` : ""}</div><div class="foot"><span>${piezas.length} pieza${piezas.length === 1 ? "" : "s"} · ${[...new Set(piezas.map((p) => FMT[p.formato]))].join(", ")}</span><span>Neisstech · Marketing</span></div></div>` });
@@ -19,8 +20,11 @@ export function slidesPlan(doc, { M } = {}) {
   if (P.contexto || ctxNums) out.push({ html: `<div class="sl">${hdr(P.titulo, "Contexto")}<div class="bodyy"><h2 class="st">Por qué esta campaña ahora</h2>${P.contexto ? `<p class="lead">${esc(P.contexto)}</p>` : ""}
     ${ctxNums ? `<p class="lead" style="margin-top:34px;font-size:19px;color:var(--muted)">La campaña anterior de este servicio: <b style="color:var(--ink)">${esc(ctxNums.nombre)}</b> (${fecha(ctxNums.desde)} → ${fecha(ctxNums.hasta, true)})</p>
       <div class="kg k5"><div><span>Inversión real</span><b>${$c(ctxNums.costo)}</b></div><div><span>Leads</span><b>${n(ctxNums.leads)}</b><small>${$(ctxNums.cpl)} c/u</small></div><div><span>Reuniones hechas</span><b>${n(ctxNums.reuniones)}</b><small>${$(ctxNums.cReunion)} c/u</small></div><div><span>Pasaron a negocio</span><b>${n(ctxNums.negocios)}</b></div><div class="hl"><span>Ganados</span><b>${n(ctxNums.ganados)}</b><small>${$c(ctxNums.venta)}</small></div></div>` : ""}</div><div class="foot"><span>Neisstech · Marketing</span><span></span></div></div>` });
-  if (piezas.length > 1) out.push({ html: slidePiezas(piezas, P) });
-  piezas.forEach((p, i) => { out.push({ pieza: p, html: slidePieza(p, i, piezas.length, P) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
+  const hoja = piezas.length > 1 ? { html: slidePiezas(piezas, P), destinos: [] } : null; if (hoja) out.push(hoja);
+  piezas.forEach((p, i) => { hoja?.destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
+  if (hoja) hoja.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(hoja.destinos[+f.dataset.ir])));
+  if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
+  if (api && piezas.length) out.push(slideMaria(P, piezas, api, M));
   out.push({ cierre: true, html: `<div class="sl">${hdr(P.titulo, "Resumen")}<div class="bodyy"><h2 class="st">${piezas.length === 1 ? "La pieza" : `Las ${piezas.length} piezas`}</h2>
     <table class="izq"><colgroup><col style="width:30%"><col style="width:12%"><col style="width:24%"><col style="width:34%"></colgroup><thead><tr><th>Pieza</th><th>Formato</th><th>A quién</th><th>Hook principal</th></tr></thead><tbody>${piezas.map((p, i) => `<tr><td>${esc(p.nombre || `Pieza ${i + 1}`)}</td><td style="text-align:left">${FMT[p.formato]}</td><td style="text-align:left">${esc(p.cargo || "")}${p.area ? " · " + esc(p.area) : ""}</td><td style="text-align:left">${esc(topHooks(p)[0]?.texto || "—")}</td></tr>`).join("")}</tbody></table>
     ${(P.revisiones || []).length ? `<p class="lead" style="margin-top:30px">${(P.revisiones || []).map((r) => `${r.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(r.por)} · ${fecha(r.en.slice(0, 10), true)}`).join(" · ")}</p>` : ""}</div><div class="foot"><span>Neisstech · Marketing</span><span>Aprueba o pide cambios desde la barra de abajo</span></div></div>` });
@@ -43,22 +47,134 @@ const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: 
 function slidePiezas(piezas, P) {
   return `<div class="sl">${hdr(P.titulo, "Las piezas")}<div class="bodyy"><h2 class="st">${piezas.length} piezas</h2>
     <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p)[0];
-      return `<figure><div class="sh-m">${md ? (md.tipo === "video" ? `<video src="${md.src}" muted loop playsinline autoplay preload="metadata"></video>` : `<img src="${md.src}" alt="">`) : `<div class="vacio">Pendiente</div>`}${md?.ratio === "9:16" ? zonasHTML("ig-reels") : ""}</div>
+      return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? (md.tipo === "video" ? `<video src="${md.src}#t=0.1" muted playsinline preload="metadata"></video><span class="sh-play">${icon("play", 18)}</span>` : `<img src="${md.src}" alt="">`) : `<div class="vacio">Pendiente</div>`}</div>
         <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><span>${FMT[p.formato] || ""} · ${[...new Set((p.medios || []).map((x) => x.ratio))].join(" y ") || "sin versión"}</span></figcaption></figure>`; }).join("")}</div></div>
-    <div class="foot"><span>Neisstech · Marketing</span><span>Zonas en rojo: lo que tapa la interfaz de Instagram Reels</span></div></div>`;
+    <div class="foot"><span>Neisstech · Marketing</span><span>Clic en una pieza para verla</span></div></div>`;
 }
-// La pieza: sus versiones en el formato donde se ven (con zonas) y la narrativa
-function slidePieza(p, i, total, P) {
-  const med = mediosDe(p).slice(0, 2), hk = topHooks(p);
-  const version = (md) => { const [k, donde] = DONDE[md.ratio] || ["ig-feed", "Feed"];
-    return `<figure class="ver"><div class="vm">${simulado(piezaVista(p, P, md), k)}</div><figcaption><b>${esc(md.ratio || "")}</b>${md.w ? `<span>${md.w}×${md.h}</span>` : ""}<span>${donde}</span></figcaption></figure>`; };
-  return `<div class="sl pieza2"><div class="izq">${med.length ? med.map(version).join("") : `<div class="vacio">Creativo pendiente</div>`}</div>
+// La pieza, interactiva: se elige la versión (9:16 o 4:5) y la ubicación, se prenden o apagan las zonas de riesgo y la
+// interfaz de la red, y el video se reproduce con su línea de tiempo. Si la pieza ya está publicada, se puede ver la vista real de Meta.
+const UBIC_DE = { "9:16": ["ig-reels", "ig-stories", "fb-reels", "fb-stories", "tt", "yt-shorts"], "4:5": ["ig-feed", "fb-feed", "li-feed"], "1:1": ["ig-feed", "fb-feed", "li-feed"] };
+const NOMBRE_UBIC = (k) => `${{ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[UBIC[k].red]} · ${UBIC[k].t}`;
+function slidePieza(p, i, total, P, api) {
+  const med = mediosDe(p), hk = topHooks(p), adId = p.meta?.ad_id;
+  const est = { v: 0, u: null, zonas: true, ui: true, real: false };
+  const html = `<div class="sl pieza3"><div class="izq"><div class="pc-ctl"></div><div class="pc-esc"></div></div>
     <div class="der"><div class="k">Pieza ${i + 1} de ${total}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
       <div class="chips"><span>${FMT[p.formato] || ""}</span>${p.cargo ? `<span>${esc(p.cargo)}</span>` : ""}${p.area ? `<span>${esc(p.area)}</span>` : ""}</div>
       <div class="blk"><b>Estrategia</b><p>${esc(p.estrategia || "—")}</p></div><div class="blk"><b>Ángulo</b><p>${esc(p.angulo || "—")}</p></div>
       <div class="blk"><b>Hooks${hk.some((h) => puntaje(h) != null) ? " · ponderados" : ""}</b><div class="hk">${hk.map((h, k) => `<div><i>${k + 1}</i><span>${esc(h.texto)}</span><em>${puntaje(h) ?? "sin nota"}</em></div>`).join("") || "<p>—</p>"}</div></div>
       <div class="blk"><b>Texto principal</b><p>${esc(p.caption || "—")}</p></div></div></div>`;
+  const wire = (sl) => {
+    const ctl = sl.querySelector(".pc-ctl"), esc2 = sl.querySelector(".pc-esc");
+    if (!med.length) { esc2.innerHTML = `<div class="vacio">Creativo pendiente</div>`; return; }
+    const pinta = async () => {
+      const md = med[est.v], lista = UBIC_DE[md.ratio] || UBIC_DE["4:5"]; if (!lista.includes(est.u)) est.u = lista[0];
+      const u = UBIC[est.u], puedeReal = !!(adId && api && u.meta);
+      ctl.innerHTML = `<div class="pc-fila">${med.map((x, k) => `<button data-v="${k}" class="${k === est.v ? "on" : ""}">${esc(x.ratio)} <small>${x.w ? `${x.w}×${x.h}` : ""}</small></button>`).join("")}</div>
+        <div class="pc-fila">${lista.map((k) => `<button data-u="${k}" class="${k === est.u ? "on" : ""}" title="${NOMBRE_UBIC(k)}">${logo(UBIC[k].red, 16)}<span>${esc(UBIC[k].t)}</span></button>`).join("")}</div>
+        <div class="pc-fila">${u.zona ? `<button data-t="zonas" class="${est.zonas ? "on" : ""}">Zonas de riesgo</button>` : `<span class="pc-nota">Sin zonas: la interfaz va fuera del creativo</span>`}<button data-t="ui" class="${est.ui && !est.real ? "on" : ""}">Interfaz dibujada</button>${puedeReal ? `<button data-t="real" class="${est.real ? "on" : ""}">Vista real de Meta</button>` : ""}</div>`;
+      const pieza = { anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || hk[0]?.texto || p.nombre || "", cta: "Más información" };
+      const ancho = u.marco === "9:16" ? 340 : 400;
+      if (est.real && puedeReal) {
+        const [w, h] = u.meta; const esc3 = Math.min(1.25, 640 / h);
+        esc2.innerHTML = `<div class="pc-real" style="width:${w * esc3}px;height:${h * esc3}px"><div style="transform:scale(${esc3});transform-origin:0 0;width:${w}px;height:${h}px"><div class="pv-carga">Cargando la vista de Meta…</div></div></div>`;
+        try { const r = await api(`/vista/${adId}?u=${est.u}`); esc2.querySelector(".pc-real > div").innerHTML = `<iframe src="${esc(r.src)}" width="${w}" height="${h}" scrolling="no" title="Vista previa de Meta"></iframe>${est.zonas && u.marco === "9:16" ? zonasHTML(u.zona) : ""}`; }
+        catch { esc2.querySelector(".pc-real > div").innerHTML = `<div class="pv-carga">Meta no entregó la vista</div>`; }
+      } else {
+        const marco = est.ui ? simulado(pieza, est.u) : `<div class="af-tel"><div class="${u.marco === "9:16" ? "af-full" : "af-media"}" style="aspect-ratio:${md.ratio === "9:16" && u.marco !== "9:16" ? "4/5" : u.marco.replace(":", "/")}">${medioHTML(md)}${zonasHTML(u.zona)}</div></div>`;
+        esc2.innerHTML = `<div class="pc-tel ${est.zonas ? "" : "sinzonas"}" style="width:${ancho}px">${marco}</div>`;
+        conectarVideos(esc2);
+      }
+      ctl.querySelectorAll("[data-v]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.v = +b.dataset.v; pinta(); }));
+      ctl.querySelectorAll("[data-u]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.u = b.dataset.u; pinta(); }));
+      ctl.querySelectorAll("[data-t]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const t = b.dataset.t; if (t === "real") { est.real = !est.real; } else if (t === "ui") { est.ui = est.real ? true : !est.ui; est.real = false; } else est.zonas = !est.zonas; pinta(); }));
+    };
+    pinta();
+  };
+  return { html, wire };
 }
+// A dónde llega la gente: la landing real (o el formulario instantáneo, o WhatsApp), cargada sin medir nada.
+// El HTML lo trae el Worker (/destino) con un guardia que apaga el píxel, las visitas y el envío del formulario;
+// el iframe va aislado (sin allow-same-origin): la página no puede leer nada del sistema.
+const UTM = (P, p) => `utm_source=meta&utm_medium=paid_social&utm_campaign=${encodeURIComponent(P.tecnica?.nombre_meta || P.titulo || "")}&utm_content=${encodeURIComponent(p?.nombre || "")}`;
+function slideDestino(P, piezas, api) {
+  const T = P.tecnica || {}, tipo = T.destino || "Landing (sitio web)", url = T.url || "";
+  const est = { disp: "cel" };
+  const html = `<div class="sl destino">${hdr(P.titulo, "Destino")}<div class="dst"><div class="dst-izq">
+      <div class="k">A dónde llega quien hace clic</div><h2>${esc(tipo)}</h2>
+      ${url ? `<a class="dst-url" href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a>` : ""}
+      ${T.evento ? `<div class="blk"><b>Conversión que se mide</b><p>${esc(T.evento)}</p></div>` : ""}
+      ${T.utm ? `<div class="blk"><b>Parámetros</b><p class="mono">${esc(T.utm)}</p></div>` : ""}
+      <p class="dst-nota">Vista de prueba: aquí no se registra la visita, no corre el píxel y el formulario no se envía.</p></div>
+    <div class="dst-der"><div class="pc-fila dst-ctl"></div><div class="dst-esc"></div></div></div></div>`;
+  const wire = async (sl) => {
+    const ctl = sl.querySelector(".dst-ctl"), esc2 = sl.querySelector(".dst-esc");
+    const esForm = /formulario/i.test(tipo), esWa = /whatsapp/i.test(tipo);
+    if (esForm) {
+      const ad = piezas.find((p) => p.meta?.ad_id)?.meta?.ad_id;
+      esc2.innerHTML = `<div class="dst-cel"><div class="pv-carga">Cargando el formulario de Meta…</div></div>`;
+      if (!ad || !api) { esc2.firstElementChild.innerHTML = `<div class="pv-carga">El formulario se ve cuando la campaña tiene anuncios en Meta</div>`; return; }
+      try { const f = await api(`/formulario/${ad}`); esc2.firstElementChild.innerHTML = formularioHTML(f); }
+      catch (e) { esc2.firstElementChild.innerHTML = `<div class="pv-carga">${esc(e.message)}</div>`; }
+      return;
+    }
+    if (!api && url) { esc2.innerHTML = `<div class="dst-cel"><div class="pv-carga">La vista de la página se ve dentro del sistema.<br><br><a href="${esc(url)}" target="_blank" rel="noopener">Abrir la página</a></div></div>`; return; }
+    if (esWa || !url) { esc2.innerHTML = `<div class="dst-cel"><div class="pv-carga">${esWa ? "El anuncio abre un chat de WhatsApp con Neisstech" : "Falta la URL de destino en Técnica"}</div></div>`; return; }
+    let html2 = null;
+    const pinta = () => {
+      ctl.innerHTML = [["cel", "Celular"], ["pc", "Escritorio"]].map(([k, t]) => `<button data-d="${k}" class="${est.disp === k ? "on" : ""}">${t}</button>`).join("");
+      ctl.querySelectorAll("[data-d]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.disp = b.dataset.d; pinta(); }));
+      esc2.innerHTML = est.disp === "cel" ? `<div class="dst-cel"><iframe sandbox="allow-scripts allow-forms" title="Landing"></iframe></div>` : `<div class="dst-pc"><div class="dst-bar"><i></i><i></i><i></i><span>${esc(url.replace(/^https?:\/\//, ""))}</span></div><div class="dst-pcv"><iframe sandbox="allow-scripts allow-forms" title="Landing"></iframe></div></div>`;
+      if (html2) esc2.querySelector("iframe").srcdoc = html2; else esc2.querySelector("iframe").srcdoc = `<p style="font:16px system-ui;color:#888;padding:24px">Cargando la página…</p>`;
+    };
+    pinta();
+    try { const sep = url.includes("?") ? "&" : "?"; const r = await api(`/destino?u=${encodeURIComponent(url + sep + UTM(P, piezas[0]))}`); html2 = r.html; const f = esc2.querySelector("iframe"); if (f) f.srcdoc = html2; }
+    catch (e) { esc2.querySelector("iframe").srcdoc = `<p style="font:16px system-ui;color:#c00;padding:24px">${esc(e.message)}</p>`; }
+  };
+  return { html, wire };
+}
+function formularioHTML(f) {
+  const q = f.preguntas || [];
+  return `<div class="lf"><div class="lf-top"><b>${esc(f.nombre || "Formulario")}</b></div>
+    ${f.intro ? `<div class="lf-intro"><b>${esc(f.intro.titulo || "")}</b><p>${esc(f.intro.texto || "")}</p></div>` : ""}
+    <div class="lf-q">${q.map((x) => `<label><span>${esc(x.label)}</span>${x.opciones?.length ? `<select disabled>${x.opciones.map((o) => `<option>${esc(o)}</option>`).join("")}</select>` : `<input disabled placeholder="${esc(x.tipo === "EMAIL" ? "correo@empresa.cl" : x.tipo === "PHONE" ? "+56 9 …" : "")}">`}</label>`).join("")}</div>
+    ${f.gracias ? `<div class="lf-ty"><b>${esc(f.gracias.titulo || "")}</b><p>${esc(f.gracias.texto || "")}</p></div>` : ""}</div>`;
+}
+
+// Probar el recorrido completo: María llama a Max como si fuera un lead nuevo que llegó por el anuncio elegido.
+const FLUJO_DE = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pintura", hologramas: "Hologramas" };
+function slideMaria(P, piezas, api, M) {
+  const est = { pieza: 0, flujo: null, flujos: null, enviando: false, res: null };
+  const html = `<div class="sl maria">${hdr(P.titulo, "Prueba del recorrido")}<div class="mr"><div class="k">Antes de lanzar</div><h2>Que María te llame como un lead nuevo</h2>
+    <p class="lead">Elige el anuncio por el que “llegaste”. María recibe los mismos datos que manda la landing y te llama al tiro. Antes se archiva tu historial en Nexor, para que no te reconozca.</p><div class="mr-cuerpo"></div></div></div>`;
+  const wire = async (sl) => {
+    const c = sl.querySelector(".mr-cuerpo");
+    const pinta = () => {
+      const fl = est.flujos || [];
+      c.innerHTML = `<div class="mr-l"><b>Llegas desde</b><div class="mr-piezas">${piezas.map((p, i) => { const md = mediosDe(p)[0];
+          return `<button data-p="${i}" class="${i === est.pieza ? "on" : ""}">${md ? (md.tipo === "video" ? `<video src="${md.src}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${md.src}" alt="">`) : ""}<span>${esc(p.nombre || `Pieza ${i + 1}`)}</span></button>`; }).join("")}</div></div>
+        <div class="mr-r"><label><b>Flujo de María</b><select class="mr-sel">${est.flujos ? fl.map((f) => `<option value="${f.id}" ${f.id === est.flujo ? "selected" : ""}>${esc(f.nombre)}${f.activo === false ? " (apagado)" : ""}</option>`).join("") : `<option>Cargando…</option>`}</select></label>
+          <div class="mr-tel"><span>Llama a</span><b>+56 9 9802 9260</b></div>
+          <button class="mr-go" ${est.enviando || !est.flujo ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : "Llamarme ahora"}</button>
+          ${est.res ? `<div class="mr-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? `Listo: María te está llamando.${est.res.archivados ? ` Se archivó tu lead anterior (${est.res.archivados}).` : ""}` : esc(est.res.error)}</div>` : ""}</div>`;
+      c.querySelectorAll("[data-p]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.pieza = +b.dataset.p; est.res = null; pinta(); }));
+      c.querySelector(".mr-sel").onchange = (e) => { est.flujo = e.target.value; };
+      c.querySelector(".mr-sel").onclick = (e) => e.stopPropagation();
+      c.querySelector(".mr-go").onclick = async (e) => {
+        e.stopPropagation(); const p = piezas[est.pieza];
+        if (!confirm(`María va a llamar ahora al +56 9 9802 9260 como si llegaras desde «${p.nombre}». ¿Sigo?`.replace(/[«»]/g, '"'))) return;
+        est.enviando = true; est.res = null; pinta();
+        try { est.res = await api("/maria/probar", { method: "POST", body: { flujo: est.flujo, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p.nombre || "", landing: P.tecnica?.url || "" } }); if (est.res._status && est.res._status >= 400 && !est.res.error) est.res.error = "No se pudo pedir la llamada"; }
+        catch (er) { est.res = { error: er.message }; }
+        est.enviando = false; pinta();
+      };
+    };
+    pinta();
+    if (!est.flujos) { try { const r = await api("/maria/flujos"); est.flujos = r.flujos || []; const pref = est.flujos.find((f) => f.nombre === FLUJO_DE[P.servicio]) || est.flujos.find((f) => f.activo); est.flujo = pref?.id || est.flujos[0]?.id || null; } catch (e) { est.flujos = []; est.res = { error: e.message }; } pinta(); }
+  };
+  return { html, wire };
+}
+
 // Textos que corre la pieza (5/5/5 de Meta) y el guion, si es video
 function slideTextos(p, i, total, P) {
   const t = p.meta || {}, cuerpos = t.textos_principales || [], tit = t.titulos || [], des = t.descripciones || [];
@@ -76,30 +192,29 @@ export function abrirDeck(slides, { titulo = "", inline = null, extra = "", alCa
   let i = 0, zonasOn = true, sonido = false;
   const d = document.createElement("div"); d.className = "deck" + (inline ? " inline" : "");
   d.innerHTML = `<div class="stagew"><div class="slide"></div></div><div class="bar">${inline ? "" : `<button class="btn sm" data-a="cerrar">${icon("cerrar", 14)} Cerrar</button>`}<button class="btn sm ic" data-a="prev" aria-label="Anterior">${icon("atras", 14)}</button><span class="pos"></span><button class="btn sm ic" data-a="next" aria-label="Siguiente">${icon("flecha", 14)}</button>
-    <div class="dots">${slides.map((_, k) => `<button data-k="${k}" aria-label="Slide ${k + 1}"></button>`).join("")}</div><button class="btn sm on" data-a="zon">${icon("zonas", 14)} Zonas</button><button class="btn sm" data-a="son">Sonido</button><button class="btn sm" data-a="zonas" hidden>${icon("zonas", 14)} Formatos y zonas</button>${extra}<button class="btn sm ic" data-a="full" aria-label="Pantalla completa">${icon("presentar", 14)}</button></div>`;
+    <div class="dots">${slides.map((_, k) => `<button data-k="${k}" aria-label="Slide ${k + 1}"></button>`).join("")}</div><button class="btn sm" data-a="zonas" hidden>${icon("zonas", 14)} Formatos y zonas</button>${extra}<button class="btn sm ic" data-a="full" aria-label="Pantalla completa">${icon("presentar", 14)}</button></div>`;
   (inline || document.body).append(d);
   const st = d.querySelector(".stagew"), sl = d.querySelector(".slide");
   const escala = () => { const r = st.getBoundingClientRect(); const s = Math.min((r.width - 32) / 1600, (r.height - 32) / 900); sl.style.transform = `translate(-50%, -50%) scale(${Math.max(0.1, s)})`; };
   const ir = (k) => { i = Math.max(0, Math.min(slides.length - 1, k)); sl.innerHTML = slides[i].html; d.querySelector(".pos").textContent = `${i + 1} / ${slides.length}`;
     d.querySelectorAll(".dots button").forEach((b, j) => b.classList.toggle("on", j === i)); d.querySelector('[data-a="zonas"]').hidden = !slides[i].pieza;
     sl.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { sl.querySelectorAll("[data-car]").forEach((e) => { e.hidden = e.dataset.car !== b.dataset.go; if (e.tagName === "VIDEO") e.pause(); }); sl.querySelectorAll("[data-go]").forEach((x2) => x2.classList.toggle("on", x2 === b)); }));
-    sl.classList.toggle("sinzonas", !zonasOn);
-    sl.querySelectorAll("video").forEach((v) => { v.muted = !sonido; v.play().catch(() => {}); v.addEventListener("click", (e) => { e.stopPropagation(); v.muted = !v.muted; }); });
+    d.querySelector('[data-a="zonas"]').hidden = true;
+    slides[i].wire?.(sl.firstElementChild, { ir });
     alCambiar?.(i, slides[i]); };
   const k = (e) => { if (e.target.closest("input,textarea")) return; if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); ir(i + 1); } if (["ArrowLeft", "PageUp"].includes(e.key)) ir(i - 1); if (e.key === "Escape" && !inline && !document.querySelector(".modal")) cerrar(); };
   const cerrar = () => { d.remove(); document.removeEventListener("keydown", k); window.removeEventListener("resize", escala); alCerrar?.(); };
   d.querySelector(".bar").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.k) ir(+b.dataset.k); if (b.dataset.a === "prev") ir(i - 1); if (b.dataset.a === "next") ir(i + 1); if (b.dataset.a === "cerrar") cerrar();
     if (b.dataset.a === "zonas") verZonas(slides[i].pieza);
-    if (b.dataset.a === "zon") { zonasOn = !zonasOn; b.classList.toggle("on", zonasOn); sl.classList.toggle("sinzonas", !zonasOn); }
-    if (b.dataset.a === "son") { sonido = !sonido; b.classList.toggle("on", sonido); sl.querySelectorAll("video").forEach((v) => (v.muted = !sonido)); } if (b.dataset.a === "full") (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen?.()); });
-  st.addEventListener("click", (e) => { if (e.target === st) ir(i + 1); });
+ if (b.dataset.a === "full") (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen?.()); });
+  st.addEventListener("click", (e) => { if (e.target === st) ir(i + 1); });   // solo el fondo avanza: los controles dentro de la slide no
   let x0 = null; st.addEventListener("touchstart", (e) => (x0 = e.touches[0].clientX), { passive: true }); st.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) ir(i + (dx < 0 ? 1 : -1)); x0 = null; });
   document.addEventListener("keydown", k); window.addEventListener("resize", escala); new ResizeObserver(escala).observe(st);
   ir(0); escala();
   return { ir, cerrar, el: d, actual: () => i };
 }
-export function deckPlan(doc, { M }) { abrirDeck(slidesPlan(doc, { M }), { titulo: doc.datos.titulo }); }
+export function deckPlan(doc, { M, api } = {}) { abrirDeck(slidesPlan(doc, { M, api }), { titulo: doc.datos.titulo }); }
 
 // ── Vista pública de gerencia (#/p/<token>) ──
 export async function publica(app, token) {
