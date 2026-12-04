@@ -22,8 +22,8 @@ export function costos({ S, M, filtro, api, render }) {
   // Servicios agrupados por familia (orden del catálogo del ARM) y alfabéticos dentro de cada una.
   const cat = S.datos.catalogo || [], enCat = new Set(cat.map((c) => c.codigo));
   const extra = [...new Set([...M.negocios.map((d) => d.servicio), ...M.campanas.map((c) => c.servicio)].filter((s) => s && !enCat.has(s)))];
-  const filas = [...cat.map((c) => ({ codigo: c.codigo, nombre: c.nombre, familia: c.familia || "Otros" })), ...extra.map((s) => ({ codigo: s, nombre: m.nombreServicio(M, s), familia: "Otros" }))];
-  const familias = [...new Set(filas.map((x) => x.familia))].sort((a, b) => (a === "Otros") - (b === "Otros") || a.localeCompare(b, "es"));
+  const filas = [{ codigo: "_defecto", nombre: "Cualquier servicio sin costo propio", familia: "Por defecto" }, ...cat.map((c) => ({ codigo: c.codigo, nombre: c.nombre, familia: c.familia || "Otros" })), ...extra.map((s) => ({ codigo: s, nombre: m.nombreServicio(M, s), familia: "Otros" }))];
+  const familias = [...new Set(filas.map((x) => x.familia))].sort((a, b) => (b === "Por defecto") - (a === "Por defecto") || (a === "Otros") - (b === "Otros") || a.localeCompare(b, "es"));
   const fila = (x) => {
     const c = B.servicios[x.codigo] || {}, t = tipoDe(c);
     return `<div class="cst" data-s="${x.codigo}"><span class="cn">${esc(x.nombre)}</span>
@@ -51,7 +51,7 @@ export function costos({ S, M, filtro, api, render }) {
       try {
         const rr = await api("/doc/costos/servicios", { method: "PUT", body: { datos: { servicios, unidades: S.costosDoc?.datos?.unidades || {} }, estado: "ok", titulo: "Costos por servicio", version: S.costosDoc?.version } });
         if (rr._status === 409) return aviso("Alguien los editó recién: recarga la página.", true);
-        S.costos = servicios; S.costosDoc = { ...(S.costosDoc || {}), version: rr.version, por: rr.por, actualizado: rr.actualizado, datos: { servicios, unidades: S.costosDoc?.datos?.unidades || {} } };
+        S.costos = servicios; M.costos = servicios; S.costosDoc = { ...(S.costosDoc || {}), version: rr.version, por: rr.por, actualizado: rr.actualizado, datos: { servicios, unidades: S.costosDoc?.datos?.unidades || {} } };
         borrador = null; aviso("Costos guardados"); render();
       } catch (e) { aviso(e.message, true); }
     };

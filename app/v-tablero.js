@@ -4,6 +4,9 @@ import { vistaPrevia, ubicacionesMeta, proporcion, UBIC } from "./afiche.js";
 import { abrirPanel } from "./panel.js";
 import { esc, $, $c, n, pct, x, dec, fecha, fechaHora, icon, info, tabla, conectarTablas, graficoDiario, conectarTips, embudo, kpi, aviso, descargar, csv, debounce, hace } from "./ui.js";
 
+// ROAS real (descuenta el costo de lo vendido); si a una venta le falta costo, se dice
+const falta = (r) => (Array.isArray(r?.faltaCosto) ? r.faltaCosto.length : r?.faltaCosto);
+const roasR = (r) => (r?.roas != null ? x(r.roas) : r?.roasVenta != null && falta(r) ? "falta costo" : x(r?.roas));
 const nomCamp = (c) => (c?.nombre || "").replace(/ \| Leads/, "");
 const thumb = (a) => (a?.img ? `mini/${a.id}.jpg` : "");
 const estadoPill = (s) => (s === "ACTIVE" ? `<span class="pill on">Activa</span>` : `<span class="pill">${s === "PAUSED" ? "Pausada" : s === "CAMPAIGN_PAUSED" ? "Campaña pausada" : s === "ADSET_PAUSED" ? "Conjunto pausado" : esc((s || "").toLowerCase())}</span>`);
@@ -22,7 +25,7 @@ export function panorama({ S, M, filtro, nav }) {
     <div class="acts"><a class="btn" href="#/informes">${icon("informe", 16)} Informes a gerencia</a><a class="btn pri" href="#/planes">${icon("plan", 16)} Planificar campaña</a></div></div>
   <section><div class="secthead"><h2>Del anuncio al negocio</h2><span class="hint">Leads del período y lo que llegaron a ser hasta hoy (cohorte). Costo real = gasto × 1,19.</span></div>
   <div class="kpis k4">${kpi("Costo real", $(mt.costo), `gasto neto ${$(mt.gasto)}`)}${kpi("Leads", n(r.leads), `CPL real ${$(r.cpl)}`)}${kpi("Reuniones hechas", n(et.terminada.llegaron), `${$(r.cTerminada)} c/u`)}${kpi("Pasaron a negocio", n(et.negocio.llegaron), `${$(r.cNegocio)} c/u`)}
-    ${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta), r.sinMonto ? `${r.sinMonto} negocio(s) sin monto` : "neto, desde Zoho")}${kpi("ROAS real", x(r.roas), (r.roasProy == null ? "proyectado: falta probabilidad" : `proyectado ${x(r.roasProy)}`), "big")}${kpi("Margen real", r.margen == null ? "Falta costo" : $c(r.margen), r.margen == null ? `<a href="#/costos">cargar costos</a>` : pct(r.venta ? r.margen / r.venta : null))}</div></section>
+    ${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta), r.sinMonto ? `${r.sinMonto} negocio(s) sin monto` : "neto, desde Zoho")}${kpi("ROAS real", roasR(r), `de venta ${x(r.roasVenta)}`, "big")}${kpi("Margen real", r.margen == null ? "Falta costo" : $c(r.margen), r.margen == null ? `<a href="#/costos">cargar costos</a>` : pct(r.venta ? r.margen / r.venta : null))}</div></section>
   <section><div class="secthead"><h2>Campaña en Meta</h2><span class="hint">Lo que registra Meta, sin IVA (como en Ads Manager).</span></div>
   <div class="kpis k4">${kpi("Gasto", $(mt.gasto))}${kpi("Impresiones", n(mt.imp))}${kpi(`Alcance${mt.alcanceExacto ? "" : " ≈"}`, n(mt.alcance), mt.alcanceExacto ? "personas únicas" : "suma por día (aprox.)")}${kpi("Frecuencia", dec(mt.frec))}${kpi("CPM", $(mt.cpm))}${kpi("CTR enlace", pct(mt.ctr, 2))}${kpi("Visitas", n(mt.lpv), "a la landing")}${kpi("Leads Meta", n(mt.leadsMeta), `CPL ${$(mt.cplMeta)}`)}</div></section>
   <div class="card"><div class="cardhead"><h3>Gasto y leads por día</h3><span class="hint"><span class="leyenda"><span><i style="background:#BFD7FB"></i>Gasto</span><span><i style="background:#056CF2"></i>Leads del ARM</span></span></span></div><div class="chartw">${graficoDiario(m.serieDiaria(M, f))}</div></div>
@@ -38,7 +41,7 @@ export function panorama({ S, M, filtro, nav }) {
       { k: "costo", t: "Costo real", sort: (r) => r.meta.costo, r: (r) => $(r.meta.costo) }, { k: "leads", t: "Leads", r: (r) => n(r.leads) }, { k: "cpl", t: "CPL real", r: (r) => $(r.cpl) },
       { k: "reu", t: "Reuniones hechas", sort: (r) => r.embudo.etapas[3].llegaron, r: (r) => n(r.embudo.etapas[3].llegaron) }, { k: "cTerminada", t: "Costo / reunión", r: (r) => $(r.cTerminada) },
       { k: "neg", t: "Negocios", sort: (r) => r.embudo.etapas[4].llegaron, r: (r) => n(r.embudo.etapas[4].llegaron) }, { k: "ganados", t: "Ganados", r: (r) => (r.ganados ? `<span class="hl">${r.ganados}</span>` : `<span class="zero">0</span>`) },
-      { k: "venta", t: "Venta", r: (r) => $c(r.venta) }, { k: "roas", t: "ROAS real", r: (r) => x(r.roas) }] })}</div>`;
+      { k: "venta", t: "Venta", r: (r) => $c(r.venta) }, { k: "roas", t: "ROAS real", ayuda: "(venta − costo de lo vendido) ÷ costo real de publicidad", r: (r) => roasR(r) }] })}</div>`;
   return { html, crumbs: `<b>Panorama</b>`, wire: (el) => { conectarTablas(el, () => nav(location.hash)); conectarTips(el); } };
 }
 
@@ -119,7 +122,7 @@ export function campanas({ S, M, filtro, nav }) {
       { k: "nombre", t: "Campaña", al: "l", w: "28%", sort: (r) => r.c.nombre, r: (r) => `<div class="nm"><div><b>${esc(nomCamp(r.c))}</b><small>${esc(m.nombreServicio(M, r.c.servicio))} · ${r.c.estado === "ACTIVE" ? "activa" : "pausada"}</small></div></div>` },
       { k: "desde", t: "Período", sort: (r) => r.c.desde, r: (r) => `${fecha(r.c.desde)} → ${fecha(r.c.hasta)}` }, { k: "gasto", t: "Gasto", sort: (r) => r.meta.gasto, r: (r) => $(r.meta.gasto) },
       { k: "imp", t: "Impresiones", sort: (r) => r.meta.imp, r: (r) => n(r.meta.imp) }, { k: "ctr", t: "CTR", sort: (r) => r.meta.ctr, r: (r) => pct(r.meta.ctr, 2) }, { k: "leads", t: "Leads", r: (r) => n(r.leads) },
-      { k: "cpl", t: "CPL real", r: (r) => $(r.cpl) }, { k: "cTerminada", t: "Costo / reunión", r: (r) => $(r.cTerminada) }, { k: "ganados", t: "Ganados", r: (r) => n(r.ganados) }, { k: "roas", t: "ROAS real", r: (r) => x(r.roas) }] })}</div>`,
+      { k: "cpl", t: "CPL real", r: (r) => $(r.cpl) }, { k: "cTerminada", t: "Costo / reunión", r: (r) => $(r.cTerminada) }, { k: "ganados", t: "Ganados", r: (r) => n(r.ganados) }, { k: "roas", t: "ROAS real", ayuda: "(venta − costo de lo vendido) ÷ costo real de publicidad", r: (r) => roasR(r) }] })}</div>`,
     wire: (el) => conectarTablas(el, () => nav(location.hash)) };
 }
 let filtroCr = { q: "", tipo: "", orden: "gasto" };
@@ -133,7 +136,7 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
   let cuerpo = "";
   if (tab === "resumen") {
     cuerpo = `<div class="kpis">${kpi("Costo real", $(mt.costo), `neto ${$(mt.gasto)}`)}${kpi("Impresiones", n(mt.imp), `CPM ${$(mt.cpm)}`)}${kpi(`Alcance${mt.alcanceExacto ? "" : " ≈"}`, n(mt.alcance), `frecuencia ${dec(mt.frec)}`)}${kpi("Clics", n(mt.clics), `CTR ${pct(mt.ctr, 2)}`)}${kpi("Visitas", n(mt.lpv))}${kpi("Leads", n(r.leads), `Meta: ${n(mt.leadsMeta)}`)}</div>
-    <div class="kpis">${kpi("CPL real", $(r.cpl))}${kpi("Costo / reunión hecha", $(r.cTerminada))}${kpi("Costo / negocio", $(r.cNegocio))}${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta))}${kpi("ROAS real", x(r.roas), (r.roasProy == null ? "proyectado: falta probabilidad" : `proyectado ${x(r.roasProy)}`), "big")}</div>
+    <div class="kpis">${kpi("CPL real", $(r.cpl))}${kpi("Costo / reunión hecha", $(r.cTerminada))}${kpi("Costo / negocio", $(r.cNegocio))}${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta))}${kpi("ROAS real", roasR(r), `de venta ${x(r.roasVenta)}`, "big")}</div>
     <div class="card"><div class="cardhead"><h3>Gasto y leads por día</h3></div><div class="chartw">${graficoDiario(m.serieDiaria(M, f))}</div></div>
     <div class="grid2"><div class="card"><div class="cardhead"><h3>Embudo de marketing</h3>${madurezPill(r)}</div>${embudo(r.embudo.etapas, { base: r.leads })}</div>
       <div class="card"><div class="cardhead"><h3>Configuración</h3><span class="hint">desde Meta</span></div><dl class="defs"><dt>Objetivo</dt><dd>${esc(c.objetivo || "—")}</dd><dt>Estado</dt><dd>${estadoPill(c.estado)}</dd><dt>Período</dt><dd>${fecha(c.desde, true)} → ${fecha(c.hasta, true)}</dd><dt>Servicio</dt><dd>${esc(m.nombreServicio(M, c.servicio))}</dd>
@@ -247,7 +250,7 @@ export function definiciones({ S, M }) {
     ["Origen de leads", "Cada lead del período agrupado por campaña, anuncio (UTM o el que registra el ARM), fuente, canal, María que lo atendió, servicio, familia o quién del equipo lo trabajó, con lo que llegó a ser hasta hoy."], ["Cruce lead → negocio", "Por contacto (correo o teléfono) o por código del negocio + empresa; solo negocios creados después del lead. Por nombre de empresa solo daba falsos positivos."],
     ["Monto del negocio", "Precio_Lista de Zoho; si viene vacío, el Sub_Total de la última cotización (neto). Sin ninguno: sin monto, no cero."],
     ["Ganado / Perdido", "Ganada y Preparación NV = ganado. Negocio Perdido = perdido. Standby y UTI = pausa."],
-    ["CPA real", "Costo real ÷ negocios ganados de los leads del período."], ["ROAS real", "Venta ganada ÷ costo real. Proyectado: (venta ganada + pipeline ponderado por la probabilidad de Zoho) ÷ costo real."],
+    ["CPA real", "Costo real ÷ negocios ganados de los leads del período."], ["ROAS real", "(Venta ganada − costo de lo vendido) ÷ costo real de publicidad. El costo de cada venta sale solo (ver Ventas): el escrito a mano, el costo por unidad o por negocio del servicio, el costo de los productos en Zoho o el % del servicio. ROAS de venta: venta ganada ÷ costo real, sin descontar costos."],
     ["Margen real", "Venta ganada − costo directo del servicio (Costos y margen) − costo real de publicidad. Si a un servicio ganado le falta el costo, se muestra falta costo."],
     ["Madurez", `Días desde el primer lead de la cohorte. Bajo ${m.MADUREZ_DIAS} días la cohorte es inmadura: el ciclo B2B es largo y el ROAS es un piso.`],
     ["Inversión por lead", "Gasto real del anuncio de origen ÷ leads del ARM de ese anuncio."], ["Hook rate", "Reproducciones de 3 segundos ÷ impresiones (solo videos)."],
@@ -274,7 +277,7 @@ async function panelCreativo({ S, M, api }, a, f) {
   const PV = vistaPrevia(pieza, ubic, { adId: a.id, api });
   const row = m.porAnuncio(M, f).find((r) => r.a.id === a.id), L = [...(M.leadsPorAd.get(a.id) || [])].sort((p, q) => (q.creado || "").localeCompare(p.creado || ""));
   const kp = (t, v) => `<div><b>${v}</b><span>${t}</span></div>`;
-  const der = `<div class="mini-kpis">${kp("gasto", $c(row?.m.gasto))}${kp("leads", n(row?.leads))}${kp("CPL real", $c(row?.cpl))}${kp("reuniones", n(row?.terminadas))}${kp("negocios", n(row?.negocios))}${kp("ganados", n(row?.ganados))}${kp("CTR", pct(row?.m.ctr, 2))}${kp(a.tipo === "Video" ? "hook rate" : "CPM", a.tipo === "Video" ? pct(row?.m.hookRate, 0) : $c(row?.m.cpm))}${kp("ROAS", x(row?.roas))}</div>
+  const der = `<div class="mini-kpis">${kp("gasto", $c(row?.m.gasto))}${kp("leads", n(row?.leads))}${kp("CPL real", $c(row?.cpl))}${kp("reuniones", n(row?.terminadas))}${kp("negocios", n(row?.negocios))}${kp("ganados", n(row?.ganados))}${kp("CTR", pct(row?.m.ctr, 2))}${kp(a.tipo === "Video" ? "hook rate" : "CPM", a.tipo === "Video" ? pct(row?.m.hookRate, 0) : $c(row?.m.cpm))}${kp("ROAS real", roasR(row))}</div>
     <div class="form" id="ficha"><div class="nota">Cargando la ficha…</div></div>
     <details class="sec"><summary>Textos en Meta</summary><div class="in copy">${(a.bodies || []).map((b) => `<p>${esc(b)}</p>`).join("")}${(a.titles || []).map((b) => `<p><b>${esc(b)}</b></p>`).join("")}${(a.descs || []).map((b) => `<p>${esc(b)}</p>`).join("")}${a.destino ? `<p class="small muted" style="overflow-wrap:anywhere">${esc(a.destino)}</p>` : ""}</div></details>
     <details class="sec"><summary>Versiones · ${medios.length}</summary><div class="in">${medios.map((md, i) => `<div class="vrow"><span>${md.tipo === "video" ? "Video" : "Imagen"}${medios.length > 1 ? " " + (i + 1) : ""}</span><b>${md.w ? `${md.w}×${md.h} · ${proporcion(md.w, md.h)}` : "—"}</b><small>${esc((md.ubicaciones || ["Todas las ubicaciones"]).join(", "))}</small></div>`).join("")}</div></details>

@@ -39,6 +39,13 @@ const M2 = m.prepara(structuredClone(d)), gx = M2.negocios.find((n) => n.grupo =
 const antes = m.negocio(M2, { ...T, campanas: new Set([cx]) }, {}).ganados;
 m.aplicaAjustes(M2, { [gx.id]: { lead_id: String(lx.id), campana_id: cx } }); ok(m.negocio(M2, { ...T, campanas: new Set([cx]) }, {}).ganados === antes + 1, "origen a mano: la venta cuenta en la campaña");
 m.aplicaAjustes(M2, {}); ok(m.negocio(M2, { ...T, campanas: new Set([cx]) }, {}).ganados === antes, "origen a mano: al quitarlo vuelve todo");
+// ROAS real (5-dic): descuenta el costo de lo vendido; los costos salen solos de M.costos; costo por defecto
+const V3 = (await (await fetch(API + "/doc/config/ventas", { headers: { ...H, Authorization: "Bearer " + token } })).json()).doc?.datos?.negocios || {};
+const M3 = m.prepara(structuredClone(d)); M3.costos = { _defecto: { tipo: "pct", valor: 50 } }; m.aplicaAjustes(M3, V3);
+const R3 = m.negocio(M3, T);
+ok(R3.roas != null && Math.abs(R3.roas - (R3.venta - R3.costoServ) / R3.meta.costo) < 1e-9 && R3.roasVenta > R3.roas, "ROAS real = (venta − costo) ÷ publicidad, menor que el de venta");
+ok(m.porAnuncio(M3, T).every((a) => !a.ganados || a.roas != null), "ROAS real por anuncio con costos automáticos (sin pasarlos)");
+ok(m.costoServicio({ _defecto: { tipo: "pct", valor: 50 } }, { servicio: "nuevo", monto: 100 }) === 50, "costo por defecto para servicios sin costo propio");
 const gan = d.negocios.filter((n) => n.grupo === "ganado" && n.lead_ids.length);
 const f = (x) => "$" + Math.round(x || 0).toLocaleString("es-CL");
 console.log(`\nResumen: costo real ${f(N.meta.costo)} · leads ${N.leads} · reuniones hechas ${E[3].llegaron} · negocio ${E[4].llegaron} · ganados ${N.ganados} · venta ${f(N.venta)} · ROAS ${N.roas?.toFixed(2)} · CPA real ${f(N.cpaReal)}`);

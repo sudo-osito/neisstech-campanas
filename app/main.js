@@ -46,35 +46,38 @@ export async function cargar() {
   app.innerHTML = `<div class="arranque"><img src="logo.svg" alt=""></div>`;
   const [d, c, v] = await Promise.all([api("/datos"), api("/doc/costos/servicios"), api("/doc/config/ventas")]);
   S.datos = d; S.costosDoc = c.doc; S.costos = c.doc?.datos?.servicios || {}; S.ventasDoc = v.doc;
-  S.M = m.prepara(d); S.M.ajustes = v.doc?.datos?.negocios || {}; m.aplicaAjustes(S.M, S.M.ajustes, c.doc?.datos?.unidades);
+  S.M = m.prepara(d); S.M.costos = S.costos; S.M.ajustes = v.doc?.datos?.negocios || {}; m.aplicaAjustes(S.M, S.M.ajustes, c.doc?.datos?.unidades);
   pintarShell(); render();
 }
-export async function recargarDatos() { const d = await api("/datos"); S.datos = d; S.M = m.prepara(d); S.M.ajustes = S.ventasDoc?.datos?.negocios || {}; m.aplicaAjustes(S.M, S.M.ajustes, S.costosDoc?.datos?.unidades); }
+export async function recargarDatos() { const d = await api("/datos"); S.datos = d; S.M = m.prepara(d); S.M.costos = S.costos; S.M.ajustes = S.ventasDoc?.datos?.negocios || {}; m.aplicaAjustes(S.M, S.M.ajustes, S.costosDoc?.datos?.unidades); }
 export async function recargarOrg() { const d = await api("/org"); S.org = d; S.O = om.prepara(d); }
 
 // ── Rutas: dos sistemas, cada uno con su barra lateral ──
+// Todas las vistas de Marketing (la barra muestra solo MENU; el resto se alcanza con pestañas dentro de su grupo)
 const RUTAS = [
-  { grp: "Dashboard" },
-  { k: "panorama", t: "Panorama", i: "panorama", v: T.panorama },
-  { k: "embudos", t: "Embudos", i: "embudo", v: T.embudos },
-  { k: "campanas", t: "Campañas", i: "campana", v: T.campanas, sub: true },
-  { k: "leads", t: "Leads", i: "leads", v: T.leads },
-  { k: "origen", t: "Origen de leads", i: "origen", v: RE.origen },
-  { k: "reuniones", t: "Reuniones", i: "reunion", v: RE.reuniones },
-  { k: "remarketing", t: "Remarketing", i: "remarketing", v: T.remarketing },
-  { k: "ventas", t: "Ventas", i: "check", v: VE.ventas },
-  { k: "costos", t: "Costos", i: "costos", v: CO.costos },
-  { k: "definiciones", t: "Definiciones", i: "libro", v: T.definiciones },
-  { grp: "Presentación" },
-  { k: "planes", t: "Planificación", i: "plan", v: PL.lista },
-  { k: "informes", t: "Informes a gerencia", i: "informe", v: IN.lista },
+  { k: "panorama", t: "Panorama", v: T.panorama },
+  { k: "campanas", t: "Campañas", v: T.campanas },
+  { k: "leads", t: "Leads", v: T.leads }, { k: "embudos", t: "Embudos", v: T.embudos }, { k: "origen", t: "Origen", v: RE.origen }, { k: "reuniones", t: "Reuniones", v: RE.reuniones }, { k: "remarketing", t: "Remarketing", v: T.remarketing },
+  { k: "ventas", t: "Ventas", v: VE.ventas }, { k: "costos", t: "Costos", v: CO.costos },
+  { k: "planes", t: "Planes", v: PL.lista }, { k: "informes", t: "Informes a gerencia", v: IN.lista },
+  { k: "definiciones", t: "Cómo se mide", v: T.definiciones },
 ];
+// Barra lateral de Marketing: 5 entradas. Cada una agrupa sus vistas en pestañas.
+const MENU = [
+  { k: "panorama", t: "Panorama", i: "panorama", grupo: ["panorama"] },
+  { k: "campanas", t: "Campañas", i: "campana", grupo: ["campanas", "c"], sub: true },
+  { k: "leads", t: "Leads", i: "leads", grupo: ["leads", "embudos", "origen", "reuniones", "remarketing"] },
+  { k: "ventas", t: "Ventas", i: "check", grupo: ["ventas", "costos"] },
+  { k: "planes", t: "Planificación", i: "plan", grupo: ["planes", "informes", "plan", "informe"] },
+];
+const PESTANAS = { leads: [["leads", "Leads"], ["embudos", "Embudos"], ["origen", "Origen"], ["reuniones", "Reuniones"], ["remarketing", "Remarketing"]], ventas: [["ventas", "Ventas"], ["costos", "Costos"]], planes: [["planes", "Planes"], ["informes", "Informes a gerencia"]] };
+const grupoDe = (k) => Object.keys(PESTANAS).find((g) => PESTANAS[g].some(([x]) => x === k));
 const RUTAS_ORG = [
   { k: "resumen", t: "Resumen", i: "panorama", v: OV.resumen },
   { k: "mensajes", t: "Mensajes", i: "bandeja", v: OV.mensajes, cnt: true },
   { k: "publicaciones", t: "Publicaciones", i: "cuadricula", v: OV.publicaciones },
   { k: "analisis", t: "Análisis", i: "analisis", v: OV.analisis },
-  { k: "cuentas", t: "Cuentas", i: "cuentas", v: OV.cuentas },
+  { k: "cuentas", t: "Cuentas", i: "cuentas", v: OV.cuentas, oculto: true },
 ];
 const ORG_VIEJAS = { panorama: "resumen", bandeja: "mensajes", contenido: "analisis", conexiones: "cuentas", red: "publicaciones", publicacion: "publicaciones" };
 const OTRAS = { c: T.campana, plan: PL.editor, informe: IN.editor };
@@ -92,7 +95,7 @@ function ruta() {
 function pintarShell() {
   app.innerHTML = `<div class="shell"><aside class="side" id="side"><a class="brand" href="#/panorama"><img src="logo.svg" alt="Neisstech"><span id="brandsub">Marketing<br>Neisstech</span></a>
     <div class="sistema" role="tablist" aria-label="Sistema"><a href="#/panorama" id="sis-mkt" role="tab">Marketing</a><a href="#/org/resumen" id="sis-org" role="tab">Orgánico</a></div><nav class="nav" id="nav"></nav>
-    <div class="sidefoot"><div class="row"><span>${esc(S.nombre)}</span><button id="salir">Salir</button></div><div class="row" id="frescura"></div></div></aside>
+    <div class="sidefoot"><div class="row"><span>${esc(S.nombre)}</span><button id="salir">Salir</button></div><div class="row" id="frescura"></div><div class="row"><a id="pielink"></a></div></div></aside>
     <main class="main" id="main"><header class="top"><button class="btn ghost ic menu" id="menu" aria-label="Menú">${icon("menu")}</button><div class="crumbs" id="crumbs"></div><div class="tools" id="tools"></div></header><div class="content" id="content"></div></main></div>`;
   app.querySelector("#salir").onclick = salir;
   app.querySelector("#menu").onclick = () => app.querySelector("#side").classList.toggle("open");
@@ -110,8 +113,7 @@ function pintarNav(k, args) {
   }
   // En la barra solo las campañas encendidas; las pasadas viven en Campañas (y la que estás mirando se muestra aunque esté apagada).
   const cs = S.M.campanas.filter((c) => c.estado === "ACTIVE" || (k === "c" && args[0] === c.id)).sort((a, b) => (b.desde || "").localeCompare(a.desde || ""));
-  document.getElementById("nav").innerHTML = RUTAS.map((r) => r.grp ? `<div class="grp">${r.grp}</div>` :
-    `<a href="#/${r.k}" class="${k === r.k || (r.k === "campanas" && k === "c") || (r.k === "planes" && k === "plan") || (r.k === "informes" && k === "informe") ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.k === "campanas" ? `<span class="cnt">${S.M.campanas.length}</span>` : ""}</a>` +
+  document.getElementById("nav").innerHTML = MENU.map((r) => `<a href="#/${r.k}" class="${r.grupo.includes(k) ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.k === "campanas" ? `<span class="cnt">${S.M.campanas.length}</span>` : ""}</a>` +
     (r.sub ? cs.map((c) => `<a class="sub ${k === "c" && args[0] === c.id ? "on" : ""}" href="#/c/${c.id}/resumen" title="${esc(c.nombre)}"><span class="dot ${c.estado === "ACTIVE" ? "on" : ""}"></span><span class="t">${esc(c.nombre.replace(/ \| Leads/, ""))}</span></a>`).join("") : "")).join("");
 }
 // Filtros globales (período y servicio) para las vistas de medición
@@ -172,6 +174,7 @@ export async function render() {
   const org = k === "org", r = org ? RUTAS_ORG.find((x) => x.k === (args[0] || "resumen")) || RUTAS_ORG[0] : RUTAS.find((x) => x.k === k), v = r?.v || OTRAS[k] || T.panorama;
   document.getElementById("brandsub").innerHTML = org ? "Orgánico<br>Redes" : "Marketing<br>Campañas";
   pintarFrescura(org);
+  const pl = document.getElementById("pielink"); pl.href = org ? "#/org/cuentas" : "#/definiciones"; pl.textContent = org ? "Cuentas conectadas" : "Cómo se mide"; pl.className = (org ? args[0] === "cuentas" : k === "definiciones") ? "on" : "";
   document.title = (org ? "Orgánico" : "Marketing") + " · Neisstech";
   const cont = document.getElementById("content"), tools = document.getElementById("tools"), crumbs = document.getElementById("crumbs");
   await Promise.all([PL.vaciar(), IN.vaciarInforme()]);   // lo que quedó escrito se guarda antes de cambiar de vista
@@ -185,7 +188,8 @@ export async function render() {
     if (yo !== turno) return;   // empezó otra vista mientras esta cargaba
     crumbs.innerHTML = out.crumbs || `<b>${esc(r?.t || "")}</b>`;
     tools.innerHTML = out.tools ?? herramientasFiltro(out.filtro || {}) + (out.toolsExtra || "");
-    cont.innerHTML = out.html;
+    const g = !org && grupoDe(k);
+    cont.innerHTML = (g ? `<nav class="gtabs" aria-label="Secciones">${PESTANAS[g].map(([x, t]) => `<a href="#/${x}" class="${x === k ? "on" : ""}">${t}</a>`).join("")}</nav>` : "") + out.html;
     conectarFiltro(tools);
     out.wire?.(cont, tools, ctx);
     cont.dataset.ruta = location.hash;

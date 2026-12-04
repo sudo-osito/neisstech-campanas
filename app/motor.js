@@ -108,7 +108,7 @@ export const unidadesDe = (n) => n.unidades_manual ?? n.unidades ?? null;
 // (lo que ninguna línea cubre). Si no alcanza para calcularlo, v = null: falta dato, nunca cero.
 export function costoDe(costos, n) {
   if (n.costo_manual != null) return { v: n.costo_manual, fuente: "a mano" };
-  const c = costos?.[n.servicio], hay = c && c.valor !== "" && c.valor != null;
+  const propio = costos?.[n.servicio], c = propio && propio.valor !== "" && propio.valor != null ? propio : costos?._defecto, hay = c && c.valor !== "" && c.valor != null;
   if (hay && c.tipo === "unidad") { const u = unidadesDe(n); return u == null ? { v: null, falta: "unidades" } : { v: +c.valor * u, fuente: `${u} u.` }; }
   if (hay && (c.tipo === "monto" || c.tipo === "negocio")) return { v: +c.valor, fuente: "por negocio" };
   if (n.monto == null) return { v: null, falta: "monto" };
@@ -156,7 +156,10 @@ export function aplicaAjustes(M, ajustes = {}, unidadesViejas = {}) {
 }
 export const aplicaUnidades = (M, manual = {}) => aplicaAjustes(M, M.ajustes || {}, manual);
 // El cruce completo: costo real vs lo que llegaron a ser los leads del período.
-export function negocio(M, f, costos = {}) {
+// ROAS real = (venta ganada − costo de lo vendido) ÷ costo real de publicidad. El de venta (sin descontar costos) va aparte.
+// Los costos salen solos de M.costos (Costos y Ventas): cada venta trae su costo, sin que la vista tenga que pasarlo.
+export function negocio(M, f, costos) {
+  costos ||= M.costos || {};
   const ads = anunciosDe(M, f), mt = meta(M, f, ads), L = leadsDe(M, f), E = embudoMarketing(L), N = negociosDe(M, L);
   const gan = N.filter((n) => n.grupo === "ganado"), abiertos = N.filter((n) => n.grupo === "abierto");
   const venta = gan.reduce((s, n) => s + (n.monto || 0), 0);
@@ -170,18 +173,21 @@ export function negocio(M, f, costos = {}) {
   return { meta: mt, leads: L.length, leadsL: L, embudo: E, negocios: N, ganados: gan.length, perdidos: N.filter((n) => n.grupo === "perdido").length, abiertos: abiertos.length, venta, pipeline, ponderado,
     sinMonto: N.filter((n) => n.monto == null).length,
     cpl: div(mt.costo, L.length), cProgramada: div(mt.costo, et.programada), cTerminada: div(mt.costo, et.terminada), cNegocio: div(mt.costo, et.negocio), cpaReal: div(mt.costo, gan.length),
-    roas: mt.costo ? venta / mt.costo : null, roasProy: mt.costo && ponderado != null ? (venta + ponderado) / mt.costo : null,
+    roas: mt.costo && !faltaCosto.length ? (venta - costoServ) / mt.costo : null, roasVenta: mt.costo ? venta / mt.costo : null, roasProy: mt.costo && ponderado != null ? (venta + ponderado) / mt.costo : null,
     margen: faltaCosto.length ? null : venta - costoServ - mt.costo, faltaCosto: [...new Set(faltaCosto)], costoServ,
     madurez: primer ? dias(primer, hoyISO()) : null, tasaAgenda: div(et.programada, L.length), asistencia: div(et.terminada, et.programada), pasoNegocio: div(et.negocio, et.terminada), winRate: div(gan.length, gan.length + N.filter((n) => n.grupo === "perdido").length) };
 }
 
 // Por anuncio y por campaña (todas las filas con la misma lente que el filtro)
 export function porAnuncio(M, f, costos) {
+  costos ||= M.costos || {};
   return anunciosDe(M, f).map((a) => { const mt = meta(M, f, [a]);
     const L = (M.leadsPorAd.get(a.id) || []).filter((l) => enRango(l.creado, f)); const N = negociosDe(M, L); const gan = N.filter((n) => n.grupo === "ganado"); const venta = gan.reduce((s, n) => s + (n.monto || 0), 0);
+    const cs = gan.map((n) => costoServicio(costos, n)), falta = cs.some((x) => x == null), costoServ = cs.reduce((s, x) => s + (x || 0), 0);
     const ll = (k) => L.filter((l) => l.llego?.[k]).length; const c = mt.costo;
     return { a, campana: M.camp.get(a.campana_id), m: mt, leads: L.length, programadas: ll("programada"), terminadas: ll("terminada"), negocios: ll("negocio"), ganados: gan.length, venta,
-      cpl: L.length ? c / L.length : null, cTerminada: ll("terminada") ? c / ll("terminada") : null, cpaReal: gan.length ? c / gan.length : null, roas: c ? venta / c : null }; });
+      cpl: L.length ? c / L.length : null, cTerminada: ll("terminada") ? c / ll("terminada") : null, cpaReal: gan.length ? c / gan.length : null, costoServ, faltaCosto: falta,
+      roas: c && !falta ? (venta - costoServ) / c : null, roasVenta: c ? venta / c : null, margen: falta ? null : venta - costoServ - c }; });
 }
 export function porCampana(M, f, costos) {
   return M.campanas.filter((c) => campOk(M, c.id, f)).map((c) => ({ c, ...negocio(M, { ...f, campanas: new Set([c.id]) }, costos) }));
