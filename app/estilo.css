@@ -752,3 +752,10 @@ svg.lg { flex: none; display: block; }
 .card > .vg:first-of-type { border-top: 1px solid var(--line-2); }
 .vg { grid-template-columns: minmax(0, 1fr) 150px 90px 96px 96px 112px; } .vg .vn { justify-items: end; } .vg [data-arch] { justify-self: end; }
 @media (max-width: 900px) { .vg { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vg [data-arch] { grid-column: 1 / -1; justify-self: start; } }
+/* Ventas: origen (campaña y lead) y costo con su fuente */
+.vg .vo { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.vg .vo input.ctl { flex: 1; min-width: 220px; max-width: 460px; border-radius: 99px; } .vg .vo .lnk { border: 0; background: none; color: var(--blue); font: 600 12px var(--body); cursor: pointer; }
+.vg .vo select.ctl { max-width: 260px; }
+.vg { grid-template-columns: minmax(0, 1fr) 150px 80px 140px 92px 112px; }
+@media (max-width: 1280px) { .vg { grid-template-columns: minmax(0, 1fr) 130px 70px 124px 82px; } .vg [data-arch] { grid-column: -2 / -1; } }
+@media (max-width: 900px) { .vg { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vg .vo input.ctl { min-width: 100%; } .vg .vin input { width: 100%; min-width: 0; } .vg .vn { justify-items: start; } }

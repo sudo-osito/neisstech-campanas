@@ -29,6 +29,16 @@ ok(m.costoServicio({ safetygate: { tipo: "unidad", valor: 200000 } }, nu) === 2e
 ok(m.costoServicio({ safetygate: { tipo: "unidad", valor: 200000 } }, { ...nu, unidades_manual: 4 }) === 8e5, "costo por unidad: unidades a mano pisan las de Zoho");
 ok(m.costoServicio({ safetygate: { tipo: "unidad", valor: 200000 } }, { ...nu, unidades: null }) === null, "costo por unidad sin unidades: falta dato, no cero");
 ok(d.negocios.some((n) => n.unidades != null), `unidades desde Zoho en ${d.negocios.filter((n) => n.unidades != null).length} negocios`);
+// Costo por venta (5-dic): a mano > por unidad > productos de Zoho > % del servicio
+const base = { servicio: "x", monto: 1000000, lineas: [{ costo_u: 100000, cantidad: 2, total: 400000 }] };
+ok(m.costoServicio({ x: { tipo: "pct", valor: 50 } }, base) === 500000, "costo: productos Zoho + % sobre lo que no cubren (200 mil + 300 mil)");
+ok(m.costoServicio({ x: { tipo: "pct", valor: 50 } }, { ...base, costo_manual: 123 }) === 123, "costo: lo escrito a mano manda");
+ok(m.costoServicio({}, base) === null && m.costoServicio({}, { ...base, monto: 400000 }) === 200000, "costo: sin % solo si Zoho cubre toda la venta");
+// Origen asignado a mano y reversible
+const M2 = m.prepara(structuredClone(d)), gx = M2.negocios.find((n) => n.grupo === "ganado" && !n.lead_ids.length), lx = M2.leads.find((l) => !l.de_campana), cx = M2.campanas[0].id;
+const antes = m.negocio(M2, { ...T, campanas: new Set([cx]) }, {}).ganados;
+m.aplicaAjustes(M2, { [gx.id]: { lead_id: String(lx.id), campana_id: cx } }); ok(m.negocio(M2, { ...T, campanas: new Set([cx]) }, {}).ganados === antes + 1, "origen a mano: la venta cuenta en la campaña");
+m.aplicaAjustes(M2, {}); ok(m.negocio(M2, { ...T, campanas: new Set([cx]) }, {}).ganados === antes, "origen a mano: al quitarlo vuelve todo");
 const gan = d.negocios.filter((n) => n.grupo === "ganado" && n.lead_ids.length);
 const f = (x) => "$" + Math.round(x || 0).toLocaleString("es-CL");
 console.log(`\nResumen: costo real ${f(N.meta.costo)} · leads ${N.leads} · reuniones hechas ${E[3].llegaron} · negocio ${E[4].llegaron} · ganados ${N.ganados} · venta ${f(N.venta)} · ROAS ${N.roas?.toFixed(2)} · CPA real ${f(N.cpaReal)}`);

@@ -103,12 +103,23 @@ export function negociosDe(M, leads) { const s = new Map(); for (const l of lead
 
 // Costo directo de un negocio según cómo se cobra su servicio: por unidad (× unidades de la cotización), por negocio (fijo) o % de la venta.
 export const unidadesDe = (n) => n.unidades_manual ?? n.unidades ?? null;
-export function costoServicio(costos, n) {
-  const c = costos?.[n.servicio]; if (!c || c.valor === "" || c.valor == null) return null;
-  if (c.tipo === "unidad") { const u = unidadesDe(n); return u == null ? null : +c.valor * u; }
-  if (c.tipo === "monto" || c.tipo === "negocio") return +c.valor;
-  return n.monto == null ? null : (n.monto * +c.valor) / 100;
+// Costo directo de una venta y de dónde sale, en este orden: escrito a mano en Ventas → costo por unidad o por negocio
+// del servicio (lo que sabe el equipo) → costo de cada producto en Zoho (línea por línea de la cotización) → % del servicio
+// (lo que ninguna línea cubre). Si no alcanza para calcularlo, v = null: falta dato, nunca cero.
+export function costoDe(costos, n) {
+  if (n.costo_manual != null) return { v: n.costo_manual, fuente: "a mano" };
+  const c = costos?.[n.servicio], hay = c && c.valor !== "" && c.valor != null;
+  if (hay && c.tipo === "unidad") { const u = unidadesDe(n); return u == null ? { v: null, falta: "unidades" } : { v: +c.valor * u, fuente: `${u} u.` }; }
+  if (hay && (c.tipo === "monto" || c.tipo === "negocio")) return { v: +c.valor, fuente: "por negocio" };
+  if (n.monto == null) return { v: null, falta: "monto" };
+  const con = (n.lineas || []).filter((l) => l.costo_u && l.cantidad), prod = con.reduce((s, l) => s + l.costo_u * l.cantidad, 0), venta = con.reduce((s, l) => s + (l.total || 0), 0);
+  const resto = Math.max(0, n.monto - venta);
+  if (con.length && resto < 1) return { v: prod, fuente: "Zoho" };
+  if (!hay) return { v: null, falta: "costo" };
+  const pct = (resto * +c.valor) / 100;
+  return con.length ? { v: prod + pct, fuente: `Zoho + ${c.valor} %` } : { v: pct, fuente: `${c.valor} %` };
 }
+export const costoServicio = (costos, n) => costoDe(costos, n).v;
 // Ajustes del equipo sobre los negocios de Zoho (vista Ventas), solo en este sistema; Zoho no se toca:
 // monto corregido, unidades corregidas y archivado (el negocio se ignora en todas las métricas, y se puede reactivar).
 export function aplicaAjustes(M, ajustes = {}, unidadesViejas = {}) {
@@ -120,11 +131,28 @@ export function aplicaAjustes(M, ajustes = {}, unidadesViejas = {}) {
     n.monto_editado = a.monto != null && a.monto !== "";
     const u = a.unidades ?? unidadesViejas?.[n.id];
     n.unidades_manual = u === "" || u == null ? null : +u;
+    n.costo_manual = a.costo == null || a.costo === "" ? null : +a.costo;
     n.archivado = !!a.archivado; n.nota_ajuste = a.nota || "";
+    n.lead_ids_zoho ||= [...(n.lead_ids || [])];
+    n.lead_ids = a.lead_id ? [String(a.lead_id)] : [...n.lead_ids_zoho]; n.origen_manual = a.lead_id ? { lead_id: String(a.lead_id), campana_id: a.campana_id || null } : null;
+  }
+  // Origen asignado a mano: el lead elegido pasa a tener ese negocio (y la campaña indicada). Siempre se parte de lo original.
+  for (const l of M.leads) {
+    l.base ||= { negocio_ids: [...(l.negocio_ids || [])], de_campana: l.de_campana, campana_id: l.campana_id, llego: l.llego ? { ...l.llego } : null };
+    l.negocio_ids = [...l.base.negocio_ids]; l.de_campana = l.base.de_campana; l.campana_id = l.base.campana_id; if (l.base.llego) l.llego = { ...l.base.llego };
+  }
+  const porId = new Map(M.leads.map((l) => [String(l.id), l]));
+  for (const n of M.negociosTodos) {
+    if (!n.origen_manual) continue; const l = porId.get(n.origen_manual.lead_id); if (!l) continue;
+    for (const x of M.leads) if (x !== l) x.negocio_ids = (x.negocio_ids || []).filter((id) => id !== n.id);
+    if (!l.negocio_ids.includes(n.id)) l.negocio_ids.push(n.id);
+    if (n.origen_manual.campana_id) { l.de_campana = true; l.campana_id = n.origen_manual.campana_id; }
+    if (l.llego) l.llego.negocio = true;
   }
   M.negocios = M.negociosTodos.filter((n) => !n.archivado);
   M.neg = new Map(M.negocios.map((n) => [n.id, n]));
-  for (const l of M.leads) { if (!l.llego) continue; l.llego_zoho ||= { ...l.llego }; l.llego.ganado = (l.negocio_ids || []).some((id) => M.neg.get(id)?.grupo === "ganado"); }
+  for (const l of M.leads) { if (l.llego) l.llego.ganado = (l.negocio_ids || []).some((id) => M.neg.get(id)?.grupo === "ganado"); }
+  M.leadsPorAd = new Map(); for (const l of M.leads) if (l.anuncio_id && l.campana_id) (M.leadsPorAd.get(l.anuncio_id) || M.leadsPorAd.set(l.anuncio_id, []).get(l.anuncio_id)).push(l);
 }
 export const aplicaUnidades = (M, manual = {}) => aplicaAjustes(M, M.ajustes || {}, manual);
 // El cruce completo: costo real vs lo que llegaron a ser los leads del período.
