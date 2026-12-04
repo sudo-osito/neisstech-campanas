@@ -3,7 +3,7 @@
 import * as m from "./motor.js";
 import { esc, icon, fecha, hace, aviso, modal, debounce, $, n, pct, x } from "./ui.js";
 import { ZONAS, ratioDe } from "./zonas.js";
-import { afiche } from "./afiche.js";
+import { escenario } from "./afiche.js";
 import { API, S as ST } from "./main.js";
 import { deckPlan, contextoPrevio } from "./v-presentar.js";
 
@@ -220,7 +220,7 @@ function dimensiones(f) {
 export async function verZonas(p) {
   const medios = await Promise.all((p.medios || []).map(async (md) => ({ tipo: md.tipo?.startsWith("video") ? "video" : "imagen", src: medioURL(md.clave), w: md.w, h: md.h, ratio: md.ratio })));
   const pieza = { anuncio: true, cuenta: "neisstech", medios, texto: p.caption || "", titular: p.nombre || "", cta: "Más información" };
-  const AF = afiche(pieza, ["ig-feed", "ig-stories", "ig-reels", "fb-feed", "fb-stories", "fb-reels", "tt", "yt-shorts", "li-feed", "li-vertical"]);
+  const AF = escenario(pieza, ["ig-reels", "ig-stories", "ig-feed", "fb-reels", "fb-stories", "fb-feed", "tt", "yt-shorts", "li-feed", "li-vertical"]);
   const { el } = modal(`<div class="dhead"><h2>Cómo se ve en cada ubicación</h2><button class="btn ghost ic" data-cerrar aria-label="Cerrar">${icon("cerrar")}</button></div>
     <p class="small muted">${medios.length ? `${medios.length} versión(es) subida(s). Cada ubicación usa la de proporción más parecida; si no hay una nativa, se muestra el recorte.` : "Sube un creativo para verlo en cada ubicación."}</p>${AF.html}`, { ancho: "full" });
   AF.wire(el);

@@ -35,11 +35,11 @@ try {
     await pg.waitForFunction(([s, i]) => document.querySelectorAll(s)[i]?.classList.contains("on"), [sel, h], { timeout: 10000 }).catch(() => {}); }
   await pg.waitForTimeout(1500); await foto("1-editor"); paso("pieza completa");
   // 3. Zonas
-  // 3. Afiche: todas las ubicaciones con zonas de riesgo, y una ampliada
-  await pg.click("#verzonas"); await pg.waitForSelector(".mbox .af-marco"); await pg.waitForTimeout(800); await foto("2-afiche-ubicaciones");
-  await pg.click('.mbox .af-marco[data-k="ig-reels"]'); await pg.waitForSelector(".af-lb .af-marco"); await pg.waitForTimeout(500); await foto("3-afiche-reels-grande");
-  await pg.keyboard.press("ArrowRight"); await pg.waitForTimeout(300); await foto("4-afiche-siguiente");
-  await pg.keyboard.press("Escape"); await pg.waitForTimeout(200); await pg.keyboard.press("Escape"); await pg.waitForTimeout(300); paso("zonas");
+  // 3. Escenario: una ubicación grande, cambiar con un clic, y todas juntas
+  await pg.click("#verzonas"); await pg.waitForSelector(".mbox .fa-big .af-marco"); await pg.waitForTimeout(800); await foto("2-escenario-reels");
+  await pg.click('.mbox [data-u="ig-feed"]'); await pg.waitForTimeout(500); await foto("3-escenario-feed");
+  await pg.click('.mbox [data-u="*"]'); await pg.waitForSelector(".mbox .fa-todas"); await pg.waitForTimeout(500); await foto("4-escenario-todas");
+  await pg.keyboard.press("Escape"); await pg.waitForTimeout(300); paso("zonas");
   // 4. Presentación interna
   await pg.click("#ver"); await pg.waitForSelector(".deck .slide"); await pg.waitForTimeout(900); await foto("5-slide-portada");
   await pg.keyboard.press("ArrowRight"); await pg.waitForTimeout(500); await foto("6-slide-contexto"); await pg.keyboard.press("ArrowRight"); await pg.waitForTimeout(900); await foto("7-slide-pieza"); await pg.keyboard.press("ArrowRight"); await pg.waitForTimeout(400); await foto("8-slide-cierre");

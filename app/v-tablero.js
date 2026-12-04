@@ -124,7 +124,7 @@ export function campanas({ S, M, filtro, nav }) {
 let filtroCr = { q: "", tipo: "", orden: "gasto" };
 export function campana({ S, M, args, filtro, nav, render, api }) {
   const c = M.camp.get(args[0]); if (!c) return { html: `<div class="empty"><h3>Esta campaña no está en los datos</h3><a class="btn" href="#/campanas">Volver</a></div>` };
-  if (args[1] === "afiche") return AFP.anuncio({ S, M, args, filtro }, { panelCreativo, api });
+  if (args[1] === "afiche") return AFP.anuncio({ S, M, args, filtro, api, render }, { recorrido, panelLead });
   const tab = { metricas: "metricas", creativos: "creativos", leads: "leads", resumen: "resumen" }[args[1]] || "resumen";
   const f = { ...filtro(), servicio: "", campanas: new Set([c.id]) }, r = m.negocio(M, f, S.costos), mt = r.meta, ads = m.porAnuncio(M, f, S.costos);
   const plan = null;
@@ -168,29 +168,6 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
       el.querySelectorAll("#crt button").forEach((b) => (b.onclick = () => { filtroCr.tipo = b.dataset.t; render(); }));
       el.querySelector("#cro")?.addEventListener("change", (e) => { filtroCr.orden = e.target.value; render(); });
     } };
-}
-// Panel del creativo: medio + métricas + ficha editable (guardada en /doc/ficha/<id>) + textos de Meta + leads
-async function panelCreativo({ S, M, api }, a, f) {
-  const row = m.porAnuncio(M, f).find((r) => r.a.id === a.id); const L = (M.leadsPorAd.get(a.id) || []);
-  const ov = document.createElement("div"); ov.className = "ov";
-  const media = a.video ? `<video src="vid/${a.video}.mp4" poster="${a.img ? `img/${a.id}.jpg` : ""}" controls playsinline preload="metadata"></video>` : a.img ? `<img src="img/${a.id}.jpg" alt="">` : `<div class="empty">Sin imagen</div>`;
-  ov.innerHTML = `<div class="pn"><div class="pn-top"><h2>${esc(a.nombre)}</h2><div class="right"><button class="btn ic ghost" data-x aria-label="Cerrar">${icon("cerrar")}</button></div></div>
-    <div class="pn-body"><div class="media">${media}<div class="mini-kpis"><div><b>${$c(row?.m.gasto)}</b><span>gasto</span></div><div><b>${n(row?.leads)}</b><span>leads</span></div><div><b>${$c(row?.cpl)}</b><span>CPL real</span></div><div><b>${n(row?.terminadas)}</b><span>reuniones</span></div><div><b>${n(row?.negocios)}</b><span>negocios</span></div><div><b>${n(row?.ganados)}</b><span>ganados</span></div><div><b>${pct(row?.m.ctr, 2)}</b><span>CTR</span></div><div><b>${pct(row?.m.hookRate, 0)}</b><span>hook rate</span></div><div><b>${x(row?.roas)}</b><span>ROAS</span></div></div></div>
-    <div class="form" id="ficha"><div class="nota">Cargando la ficha…</div></div></div></div>`;
-  document.body.append(ov);
-  const cerrar = () => { ov.remove(); document.removeEventListener("keydown", k); }; const k = (e) => e.key === "Escape" && cerrar();
-  ov.addEventListener("mousedown", (e) => e.target === ov && cerrar()); ov.querySelector("[data-x]").onclick = cerrar; document.addEventListener("keydown", k);
-  let doc = null; try { doc = (await api(`/doc/ficha/${a.id}`)).doc; } catch {}
-  const F = { ...a.ficha_base, ...(doc?.datos || {}) }, campos = [["idea", "Idea"], ["angulo", "Ángulo"], ["quien", "A quién le habla"], ["dolor", "Dolor"], ["guion", "Guion"], ["nota", "Nota del equipo"]];
-  const box = ov.querySelector("#ficha");
-  box.innerHTML = `${campos.map(([k2, t]) => `<div class="fl"><label for="f-${k2}">${t}</label><textarea id="f-${k2}" class="${k2 === "guion" ? "guion" : ""}" rows="${k2 === "guion" ? 7 : 2}">${esc(F[k2] || "")}</textarea></div>`).join("")}
-    <details class="sec"><summary>Textos en Meta (${a.bodies.length}/${a.titles.length}/${a.descs.length})</summary><div class="in copy"><h4>Textos principales</h4><ol>${a.bodies.map((b) => `<li>${esc(b)}</li>`).join("")}</ol><h4>Títulos</h4><ol>${a.titles.map((b) => `<li>${esc(b)}</li>`).join("")}</ol>${a.descs.length ? `<h4>Descripciones</h4><ol>${a.descs.map((b) => `<li>${esc(b)}</li>`).join("")}</ol>` : ""}<h4>Destino</h4><p class="small" style="overflow-wrap:anywhere">${esc(a.destino)}</p></div></details>
-    <details class="sec"><summary>Leads de este anuncio (${L.length})</summary><div class="in">${L.length ? L.map((l) => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line-2)"><b style="font-weight:600">${esc(l.nombre)}</b><span class="small muted" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.empresa || "")}</span>${recorrido(l)}</div>`).join("") : `<p class="muted small">Ninguno identificado.</p>`}</div></details>
-    <div class="savebar"><button class="btn pri" id="gf">Guardar ficha</button><span class="st" id="stf">${doc ? `Editada por ${esc(doc.por)} ${hace(doc.actualizado)}` : "Ficha base del informe"}</span></div>`;
-  box.querySelector("#gf").onclick = async () => {
-    const datos = Object.fromEntries(campos.map(([k2]) => [k2, box.querySelector("#f-" + k2).value]));
-    try { const r = await api(`/doc/ficha/${a.id}`, { method: "PUT", body: { datos, estado: "ok", titulo: a.nombre, version: doc?.version } }); if (r._status === 409) return aviso("Alguien la editó recién: cierra y vuelve a abrir.", true); doc = { ...(doc || {}), version: r.version, por: r.por, actualizado: r.actualizado }; box.querySelector("#stf").textContent = `Guardada por ${r.por} recién`; aviso("Ficha guardada"); } catch (e) { aviso(e.message, true); }
-  };
 }
 
 // ════════════════ LEADS ════════════════
