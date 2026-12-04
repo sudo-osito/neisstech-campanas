@@ -1,6 +1,7 @@
 // Vistas de medición: Panorama, Embudos, Campañas (+ panel del creativo), Leads, Remarketing, Costos y margen, Definiciones.
 import * as m from "./motor.js";
-import * as AFP from "./v-afiche.js";
+import { vistaPrevia, ubicacionesMeta, proporcion, UBIC } from "./afiche.js";
+import { abrirPanel } from "./panel.js";
 import { esc, $, $c, n, pct, x, dec, fecha, fechaHora, icon, info, tabla, conectarTablas, graficoDiario, conectarTips, embudo, kpi, aviso, descargar, csv, debounce, hace } from "./ui.js";
 
 const nomCamp = (c) => (c?.nombre || "").replace(/ \| Leads/, "");
@@ -26,7 +27,7 @@ export function panorama({ S, M, filtro, nav }) {
   <div class="kpis k4">${kpi("Gasto", $(mt.gasto))}${kpi("Impresiones", n(mt.imp))}${kpi(`Alcance${mt.alcanceExacto ? "" : " ≈"}`, n(mt.alcance), mt.alcanceExacto ? "personas únicas" : "suma por día (aprox.)")}${kpi("Frecuencia", dec(mt.frec))}${kpi("CPM", $(mt.cpm))}${kpi("CTR enlace", pct(mt.ctr, 2))}${kpi("Visitas", n(mt.lpv), "a la landing")}${kpi("Leads Meta", n(mt.leadsMeta), `CPL ${$(mt.cplMeta)}`)}</div></section>
   <div class="card"><div class="cardhead"><h3>Gasto y leads por día</h3><span class="hint"><span class="leyenda"><span><i style="background:#BFD7FB"></i>Gasto</span><span><i style="background:#056CF2"></i>Leads del ARM</span></span></span></div><div class="chartw">${graficoDiario(m.serieDiaria(M, f))}</div></div>
   <div class="grid2">
-    <div class="card"><div class="cardhead"><h3>Embudo de marketing</h3><span class="hint">azul: llegaron · amarillo: hoy en la etapa</span><div class="right"><a class="btn sm" href="#/embudos/marketing">Ver detalle</a></div></div>${embudo(r.embudo.etapas, { base: r.leads })}</div>
+    <div class="card"><div class="cardhead"><h3>Embudo de marketing</h3><div class="right"><a class="btn sm" href="#/embudos/marketing">Ver detalle</a></div></div>${embudo(r.embudo.etapas, { base: r.leads })}</div>
     <div class="card"><div class="cardhead"><h3>Embudo comercial</h3><span class="hint">negocios de estos leads en Zoho</span><div class="right"><a class="btn sm" href="#/embudos/spot">Spot</a><a class="btn sm" href="#/embudos/proyectos">Proyectos</a></div></div>
       <div class="kpis" style="box-shadow:none;margin:0 var(--s3)">${kpi("Spot", n(spot.total), `${spot.etapas.at(-1).hoyN} cerrados · ${spot.perdidos.n} perdidos`)}${kpi("Proyectos", n(proy.total), `${proy.etapas.at(-1).hoyN} ganados · ${proy.perdidos.n} perdidos`)}${kpi("Pipeline abierto", $c(r.pipeline), (r.ponderado == null ? "sin probabilidad en Zoho" : `ponderado ${$c(r.ponderado)}`))}${kpi("Win rate", pct(r.winRate, 0), "ganados ÷ resueltos")}</div>
       <div style="padding:var(--s4) var(--s5) var(--s5)" class="small muted">Tasa de agendamiento <b>${pct(r.tasaAgenda, 0)}</b> · asistencia a reunión <b>${pct(r.asistencia, 0)}</b> · reunión → negocio <b>${pct(r.pasoNegocio, 0)}</b></div></div>
@@ -53,9 +54,9 @@ export function embudos({ S, M, args, filtro, nav, render }) {
     const costo = origenEmb === "campanas" ? mt.costo : null;
     const sel = etapaSel && [...m.MKT, ...m.MKT_FUERA].find((e) => e.k === etapaSel);
     const lista = sel ? L.filter((l) => sel.hoy.includes(l.columna)) : [];
-    cuerpo = `<div class="card"><div class="cardhead"><h3>Embudo de marketing</h3><span class="hint">${n(E.total)} leads creados en el período · azul: llegaron a la etapa · amarillo: están hoy</span><div class="right">${seg}</div></div>
+    cuerpo = `<div class="card"><div class="cardhead"><h3>Embudo de marketing</h3><span class="hint">${n(E.total)} leads creados en el período</span><div class="right">${seg}</div></div>
       ${embudo(E.etapas.map((e) => ({ ...e, tip: e.d })), { base: E.total })}
-      <div style="padding:0 var(--s5) var(--s5)"><div class="leyenda"><span><i style="background:var(--blue)"></i>Llegaron (alguna vez alcanzaron la etapa)</span><span><i style="background:var(--yellow)"></i>Hoy en la etapa</span></div></div></div>
+</div>
     <div class="grid2">
       <div class="card"><div class="cardhead"><h3>Costo por etapa</h3><span class="hint">${costo == null ? "solo con leads de campañas" : "costo real ÷ llegaron"}</span></div>${tabla({ id: "emb-costo", filas: E.etapas.filter((e) => e.k !== "remarketing"),
         cols: [{ k: "t", t: "Etapa", al: "l", w: "40%" }, { k: "llegaron", t: "Llegaron", r: (e) => n(e.llegaron) }, { k: "c", t: "Costo por etapa", sort: (e) => (costo && e.llegaron ? costo / e.llegaron : null), r: (e) => (costo && e.llegaron ? $(costo / e.llegaron) : "—") }, { k: "hoyN", t: "Hoy", r: (e) => n(e.hoyN) }] })}</div>
@@ -69,7 +70,7 @@ export function embudos({ S, M, args, filtro, nav, render }) {
     const C = m.embudoComercial(base, P);
     const sel = etapaSel && (C.etapas.find((e) => e.k === etapaSel) || (etapaSel === "_perd" ? { t: "Perdidos", negs: C.perdidos.negs } : C.otras.find((o) => "o:" + o.etapa === etapaSel) && { t: etapaSel.slice(2), negs: C.otras.find((o) => "o:" + o.etapa === etapaSel).negs }));
     cuerpo = `<div class="kpis">${kpi("Negocios", n(C.total), origenEmb === "campanas" ? "de leads de campañas" : "creados en el período")}${kpi(P === "Spot" ? "Cerrados" : "Ganados", n(C.etapas.at(-1).hoyN), $c(C.etapas.at(-1).hoyMonto))}${kpi("Perdidos", n(C.perdidos.n), $c(C.perdidos.monto))}${kpi("Win rate", pct(C.winRate, 0), "ganados ÷ resueltos")}${kpi("Ticket promedio", $c(C.ticket))}${kpi("Pipeline abierto", $c(C.abierto), (C.ponderado == null ? "sin probabilidad en Zoho" : `ponderado ${$c(C.ponderado)}`))}</div>
-    <div class="card"><div class="cardhead"><h3>Embudo comercial · ${P}</h3><span class="hint">Zoho · azul: llegaron (por orden del pipeline) · amarillo: hoy</span><div class="right">${seg}</div></div>
+    <div class="card"><div class="cardhead"><h3>Embudo comercial · ${P}</h3><span class="hint">Zoho, por orden del pipeline</span><div class="right">${seg}</div></div>
       ${embudo([...C.etapas.map((e) => ({ ...e, sub: `${n(e.hoyN)} hoy · ${$c(e.hoyMonto)}${e.sub ? " · " + e.sub : ""}` })), { t: "Perdidos", llegaron: C.perdidos.n, hoyN: C.perdidos.n, lost: true, sub: $c(C.perdidos.monto) }], { base: C.total })}
       ${C.sinMonto ? `<div style="padding:0 var(--s5) var(--s4)" class="small muted">${C.sinMonto} negocio(s) sin monto en Zoho (sin precio de lista ni cotización): suman 0 en los montos.</div>` : ""}</div>
     ${C.otras.length ? `<div class="card"><div class="cardhead"><h3>Otras etapas</h3><span class="hint">fuera del orden del embudo</span></div>${tabla({ id: "com-otras-" + P, clic: (o) => { etapaSel = "o:" + o.etapa; render(); }, filas: C.otras, cols: [{ k: "etapa", t: "Etapa", al: "l", w: "50%" }, { k: "n", t: "Negocios", r: (o) => n(o.n) }, { k: "monto", t: "Monto", r: (o) => $c(o.monto) }] })}</div>` : ""}
@@ -124,7 +125,7 @@ export function campanas({ S, M, filtro, nav }) {
 let filtroCr = { q: "", tipo: "", orden: "gasto" };
 export function campana({ S, M, args, filtro, nav, render, api }) {
   const c = M.camp.get(args[0]); if (!c) return { html: `<div class="empty"><h3>Esta campaña no está en los datos</h3><a class="btn" href="#/campanas">Volver</a></div>` };
-  if (args[1] === "afiche") return AFP.anuncio({ S, M, args, filtro, api, render }, { recorrido, panelLead });
+  if (args[1] === "afiche") { history.replaceState(null, "", `#/c/${c.id}/creativos`); const a = M.ad.get(args[2]); if (a) setTimeout(() => panelCreativo({ S, M, api }, a, { ...filtro(), servicio: "", campanas: new Set([c.id]) }), 50); return campana({ S, M, args: [c.id, "creativos"], filtro, nav, render, api }); }
   const tab = { metricas: "metricas", creativos: "creativos", leads: "leads", resumen: "resumen" }[args[1]] || "resumen";
   const f = { ...filtro(), servicio: "", campanas: new Set([c.id]) }, r = m.negocio(M, f, S.costos), mt = r.meta, ads = m.porAnuncio(M, f, S.costos);
   const plan = null;
@@ -147,7 +148,7 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
         <div class="bd"><div class="nm">${esc(a.a.nombre)}</div><div class="cmp">${esc(a.a.ficha_base?.angulo || a.a.conjunto || "")}</div></div><div class="ms"><div><b>${$c(a.m.gasto)}</b><span>gasto</span></div><div><b>${n(a.leads)}</b><span>leads</span></div><div><b>${n(a.terminadas)}</b><span>reuniones</span></div></div></button>`).join("") || `<div class="empty">No hay creativos con ese filtro.</div>`}</div>`;
   } else if (tab === "metricas") {
     const t = ads.reduce((s, a) => ({ g: s.g + a.m.gasto, i: s.i + a.m.imp, c: s.c + a.m.clics, v: s.v + a.m.lpv, l: s.l + a.leads, lm: s.lm + a.m.leadsMeta, p: s.p + a.programadas, r: s.r + a.terminadas, ne: s.ne + a.negocios, ga: s.ga + a.ganados, ve: s.ve + a.venta }), { g: 0, i: 0, c: 0, v: 0, l: 0, lm: 0, p: 0, r: 0, ne: 0, ga: 0, ve: 0 });
-    cuerpo = `<div class="card">${tabla({ id: "met-" + c.id, def: { k: "gasto", dir: -1 }, clic: (a) => nav(`#/c/${c.id}/afiche/${a.a.id}`), filas: ads, cols: [
+    cuerpo = `<div class="card">${tabla({ id: "met-" + c.id, def: { k: "gasto", dir: -1 }, clic: (a) => panelCreativo({ S, M, api }, a.a, f), filas: ads, cols: [
       { k: "nombre", t: "Anuncio", al: "l", w: "22%", sort: (a) => a.a.nombre, r: (a) => `<div class="nm">${a.a.img ? `<img loading="lazy" src="${thumb(a.a)}" alt="">` : `<span class="ph"></span>`}<div><b>${esc(a.a.nombre)}</b><small>${a.a.tipo} · ${a.a.estado === "ACTIVE" ? "activo" : "pausado"}</small></div></div>` },
       { k: "gasto", t: "Gasto", sort: (a) => a.m.gasto, r: (a) => $(a.m.gasto) }, { k: "imp", t: "Impr.", sort: (a) => a.m.imp, r: (a) => n(a.m.imp) }, { k: "cpm", t: "CPM", sort: (a) => a.m.cpm, r: (a) => $(a.m.cpm) },
       { k: "ctr", t: "CTR", sort: (a) => a.m.ctr, r: (a) => pct(a.m.ctr, 2) }, { k: "hook", t: "Hook rate", sort: (a) => a.m.hookRate, r: (a) => pct(a.m.hookRate, 0), ayuda: "Reproducciones de 3 s ÷ impresiones (solo video)" }, { k: "lpv", t: "Visitas", sort: (a) => a.m.lpv, r: (a) => n(a.m.lpv) },
@@ -163,7 +164,7 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
     filtro: { servicio: false },
     wire: (el) => {
       conectarTablas(el, render); conectarTips(el);
-      el.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = () => nav(`#/c/${c.id}/afiche/${b.dataset.ad}`)));
+      el.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = () => panelCreativo({ S, M, api }, M.ad.get(b.dataset.ad), f)));
       el.querySelector("#crq")?.addEventListener("input", debounce((e) => { filtroCr.q = e.target.value; render().then(() => { const i = document.getElementById("crq"); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }); }, 250));
       el.querySelectorAll("#crt button").forEach((b) => (b.onclick = () => { filtroCr.tipo = b.dataset.t; render(); }));
       el.querySelector("#cro")?.addEventListener("change", (e) => { filtroCr.orden = e.target.value; render(); });
@@ -257,4 +258,39 @@ export function definiciones({ S, M }) {
       <dt>Frecuencia</dt><dd>Una vez al día, 07:30, solo lectura en Meta, ARM y Zoho. El historial de etapas de leads y negocios se guarda cada día desde el 3-dic-2026.</dd><dt>Plataformas</dt><dd>Meta Ads conectado. Google Ads, TikTok Ads y LinkedIn Ads entran con el mismo modelo (campaña, anuncio, métrica diaria con <code>plataforma</code>).</dd></dl></div>
     <div class="card"><div class="cardhead"><h3>Métricas y reglas</h3></div><dl class="defs">${D.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join("")}</dl></div>
     <div class="card"><div class="cardhead"><h3>Embudos comerciales (Zoho)</h3></div><dl class="defs">${Object.entries(m.COM).map(([p, P]) => `<dt>${p}</dt><dd>${P.etapas.map((e) => `<b>${esc(e.t)}</b> (${e.e.join(", ")})`).join(" → ")} · más <b>Perdidos</b> (Negocio Perdido)</dd>`).join("")}</dl></div>`, wire: () => {} };
+}
+
+// ════════════════ FICHA DEL CREATIVO (barra lateral) ════════════════
+// Izquierda: la vista previa real de Meta por ubicación (selector de Instagram y de Facebook) con las zonas de riesgo.
+// Derecha: resultado, ficha editable, y textos, versiones y leads plegados.
+const CAMPOS = [["idea", "Idea"], ["angulo", "Ángulo"], ["quien", "A quién le habla"], ["dolor", "Dolor"], ["guion", "Guion"], ["nota", "Nota del equipo"]];
+async function panelCreativo({ S, M, api }, a, f) {
+  if (!a) return;
+  const c = M.camp.get(a.campana_id), conj = (c?.conjuntos || []).find((s) => s.nombre === a.conjunto) || (c?.conjuntos || [])[0];
+  const ubic = ubicacionesMeta(conj);
+  const vers = (a.versiones || []).map((v) => v.tipo === "video" ? { ...v, src: a.video ? `vid/${a.video}.mp4` : null, poster: a.img ? `img/${a.id}.jpg` : "" } : { ...v, src: v.src || (a.img ? `img/${a.id}.jpg` : null) }).filter((v) => v.src);
+  const medios = vers.length ? vers : [a.video ? { tipo: "video", src: `vid/${a.video}.mp4`, poster: a.img ? `img/${a.id}.jpg` : "" } : a.img ? { tipo: "imagen", src: `img/${a.id}.jpg` } : null].filter(Boolean);
+  const pieza = { anuncio: true, cuenta: "neisstech", medios, texto: a.bodies?.[0] || "", titular: a.titles?.[0] || "", cta: "Más información" };
+  const PV = vistaPrevia(pieza, ubic, { adId: a.id, api });
+  const row = m.porAnuncio(M, f).find((r) => r.a.id === a.id), L = [...(M.leadsPorAd.get(a.id) || [])].sort((p, q) => (q.creado || "").localeCompare(p.creado || ""));
+  const kp = (t, v) => `<div><b>${v}</b><span>${t}</span></div>`;
+  const der = `<div class="mini-kpis">${kp("gasto", $c(row?.m.gasto))}${kp("leads", n(row?.leads))}${kp("CPL real", $c(row?.cpl))}${kp("reuniones", n(row?.terminadas))}${kp("negocios", n(row?.negocios))}${kp("ganados", n(row?.ganados))}${kp("CTR", pct(row?.m.ctr, 2))}${kp(a.tipo === "Video" ? "hook rate" : "CPM", a.tipo === "Video" ? pct(row?.m.hookRate, 0) : $c(row?.m.cpm))}${kp("ROAS", x(row?.roas))}</div>
+    <div class="form" id="ficha"><div class="nota">Cargando la ficha…</div></div>
+    <details class="sec"><summary>Textos en Meta</summary><div class="in copy">${(a.bodies || []).map((b) => `<p>${esc(b)}</p>`).join("")}${(a.titles || []).map((b) => `<p><b>${esc(b)}</b></p>`).join("")}${(a.descs || []).map((b) => `<p>${esc(b)}</p>`).join("")}${a.destino ? `<p class="small muted" style="overflow-wrap:anywhere">${esc(a.destino)}</p>` : ""}</div></details>
+    <details class="sec"><summary>Versiones · ${medios.length}</summary><div class="in">${medios.map((md, i) => `<div class="vrow"><span>${md.tipo === "video" ? "Video" : "Imagen"}${medios.length > 1 ? " " + (i + 1) : ""}</span><b>${md.w ? `${md.w}×${md.h} · ${proporcion(md.w, md.h)}` : "—"}</b><small>${esc((md.ubicaciones || ["Todas las ubicaciones"]).join(", "))}</small></div>`).join("")}</div></details>
+    <details class="sec" ${L.length && L.length <= 6 ? "open" : ""}><summary>Leads · ${L.length}</summary><div class="in">${L.length ? L.map((l) => `<button class="lrow" data-l="${esc(l.id)}"><span><b>${esc(l.nombre)}</b><small>${esc(l.empresa || "")} · ${fecha(l.creado)}</small></span>${recorrido(l)}</button>`).join("") : `<p class="muted small">Ninguno identificado.</p>`}</div></details>`;
+  abrirPanel({ titulo: esc(a.nombre), sub: `${a.estado === "ACTIVE" ? `<span class="pill on">Activo</span>` : `<span class="pill">${a.estado === "PAUSED" ? "Pausado" : "Apagado"}</span>`} ${esc(a.tipo)} · ${esc(nomCamp(c))}`, izq: PV.html, der, wire: async (ov) => {
+    PV.wire(ov);
+    ov.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => panelLead(M, L.find((l) => l.id === b.dataset.l))));
+    let doc = null; try { doc = (await api(`/doc/ficha/${a.id}`)).doc; } catch {}
+    const F = { ...a.ficha_base, ...(doc?.datos || {}) }, box = ov.querySelector("#ficha");
+    box.innerHTML = `${CAMPOS.map(([k2, t]) => `<div class="fl"><label for="f-${k2}">${t}</label><textarea id="f-${k2}" rows="${k2 === "guion" ? 6 : 2}">${esc(F[k2] || "")}</textarea></div>`).join("")}
+      <div class="savebar"><button class="btn pri" id="gf" disabled>Guardado</button><span class="st" id="stf">${doc ? `Editada por ${esc(doc.por)} ${hace(doc.actualizado)}` : ""}</span></div>`;
+    const gf = box.querySelector("#gf");
+    box.querySelectorAll("textarea").forEach((t) => t.addEventListener("input", () => { gf.disabled = false; gf.textContent = "Guardar ficha"; }));
+    gf.onclick = async () => {
+      const datos = Object.fromEntries(CAMPOS.map(([k2]) => [k2, box.querySelector("#f-" + k2).value]));
+      try { const r = await api(`/doc/ficha/${a.id}`, { method: "PUT", body: { datos, estado: "ok", titulo: a.nombre, version: doc?.version } }); if (r._status === 409) return aviso("Alguien la editó recién: cierra y vuelve a abrir.", true); doc = { ...(doc || {}), version: r.version, por: r.por, actualizado: r.actualizado }; box.querySelector("#stf").textContent = `Guardada por ${r.por} recién`; gf.disabled = true; gf.textContent = "Guardado"; aviso("Ficha guardada"); } catch (e) { aviso(e.message, true); }
+    };
+  } });
 }

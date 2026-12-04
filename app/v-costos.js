@@ -15,10 +15,8 @@ function faltan(B, gan) {
 }   // { servicios, unidades } mientras se edita
 
 export function costos({ S, M, filtro, api, render }) {
-  if (!borrador) borrador = { servicios: structuredClone(S.costos || {}), unidades: structuredClone(S.costosDoc?.datos?.unidades || {}) };
-  const B = borrador, sucio = JSON.stringify(B.servicios) !== JSON.stringify(S.costos || {}) || JSON.stringify(B.unidades) !== JSON.stringify(S.costosDoc?.datos?.unidades || {});
-  // Se calcula con lo que se está escribiendo, para ver el efecto antes de guardar.
-  m.aplicaUnidades(M, B.unidades);
+  if (!borrador) borrador = { servicios: structuredClone(S.costos || {}) };
+  const B = borrador, sucio = JSON.stringify(B.servicios) !== JSON.stringify(S.costos || {});
   const f = filtro(), r = m.negocio(M, f, B.servicios), gan = r.negocios.filter((d) => d.grupo === "ganado");
 
   // Servicios agrupados por familia (orden del catálogo del ARM) y alfabéticos dentro de cada una.
@@ -34,17 +32,11 @@ export function costos({ S, M, filtro, api, render }) {
   };
   const html = `<div class="hero"><div><h1>Costos</h1><div class="sub">Costo directo de cada servicio (material, instalación, importación). Con él se calcula el margen real.</div></div>
       <div class="acts">${sucio ? `<button class="btn ghost" id="desc">Descartar</button>` : ""}<button class="btn pri" id="gc" ${sucio ? "" : "disabled"}>${sucio ? "Guardar cambios" : "Guardado"}</button></div></div>
-    <div class="kpis k4">${kpi("Venta ganada", $c(r.venta), `${n(gan.length)} negocio(s) de campañas`)}${kpi("Costo de los servicios", r.faltaCosto.length ? "Incompleto" : $c(r.costoServ), r.faltaCosto.length ? faltan(B, gan) : "")}${kpi("Publicidad", $c(r.meta.costo), "con IVA")}${kpi("Margen real", r.margen == null ? "—" : $c(r.margen), r.margen == null ? "completa los costos que faltan" : "venta − servicios − publicidad", r.margen == null ? "" : "big")}</div>
+    <div class="kpis k4">${kpi("Venta ganada", $c(r.venta), `<a href="#/ventas">${n(gan.length)} venta(s) de campañas</a>`)}${kpi("Costo de los servicios", r.faltaCosto.length ? "Incompleto" : $c(r.costoServ), r.faltaCosto.length ? faltan(B, gan) : "")}${kpi("Publicidad", $c(r.meta.costo), "con IVA")}${kpi("Margen real", r.margen == null ? "—" : $c(r.margen), r.margen == null ? "completa los costos que faltan" : "venta − servicios − publicidad", r.margen == null ? "" : "big")}</div>
     <div class="grid-cost">
       <div class="card"><div class="cardhead"><h3>Costo por servicio</h3><span class="hint">${S.costosDoc ? `editado por ${esc(S.costosDoc.por)} ${hace(S.costosDoc.actualizado)}` : "sin costos guardados"}</span></div>
         <div class="cfams">${familias.map((fa) => `<div class="cfam-b"><div class="cfam">${esc(fa)}</div>${filas.filter((x) => x.familia === fa).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).map(fila).join("")}</div>`).join("")}</div></div>
-      <div class="card"><div class="cardhead"><h3>Ventas ganadas</h3><span class="hint">${esc(m.periodo(S.fil.per).t)} · unidades desde la cotización de Zoho</span></div>
-        ${gan.length ? gan.map((d) => { const c = m.costoServicio(B.servicios, d), t = tipoDe(B.servicios[d.servicio]); const u = m.unidadesDe(d);
-          return `<div class="vg" data-n="${d.id}"><div class="vt"><b>${esc(d.nombre)}</b><span>${esc(m.nombreServicio(M, d.servicio))} · ${fecha(d.cierre || d.etapa_desde || d.creado, true)}</span></div>
-            <div class="vn"><span>Venta</span><b>${$c(d.monto)}</b></div>
-            <div class="vn"><span>Unidades</span><input inputmode="numeric" data-uni value="${esc(d.unidades_manual ?? "")}" placeholder="${d.unidades == null ? "—" : n(d.unidades)}" title="${d.unidades == null ? "La cotización no trae unidades de este servicio: escríbelas." : "Según la cotización de Zoho. Escribe otro número para corregirlo."}"></div>
-            <div class="vn"><span>Costo</span><b>${c == null ? `<em class="falta">${!B.servicios[d.servicio]?.valor && B.servicios[d.servicio]?.valor !== 0 ? "falta costo" : t === "unidad" && u == null ? "faltan unidades" : "falta monto"}</em>` : $c(c)}</b></div>
-            <div class="vn"><span>Margen bruto</span><b>${c == null || d.monto == null ? "—" : $c(d.monto - c)}</b></div></div>`; }).join("") : `<div class="empty">Sin ventas ganadas de campañas en el período.</div>`}</div></div>`;
+    </div>`;
   return { html, crumbs: "<b>Costos</b>", filtro: { servicio: false }, wire: (el) => {
     el.querySelectorAll(".cst").forEach((row) => {
       const s = row.dataset.s;
@@ -53,14 +45,13 @@ export function costos({ S, M, filtro, api, render }) {
       inp.addEventListener("input", () => { const v = numero(inp.value), t = tipoDe(B.servicios[s]); if (t !== "pct" && v !== "") inp.value = miles(v); });
       inp.addEventListener("change", () => { const v = numero(inp.value); if (v === "") delete B.servicios[s]; else B.servicios[s] = { tipo: tipoDe(B.servicios[s]), valor: v }; render(); });
     });
-    el.querySelectorAll(".vg [data-uni]").forEach((i) => i.addEventListener("change", () => { const id = i.closest(".vg").dataset.n, v = numero(i.value); if (v === "") delete B.unidades[id]; else B.unidades[id] = v; render(); }));
-    el.querySelector("#desc")?.addEventListener("click", () => { borrador = null; m.aplicaUnidades(M, S.costosDoc?.datos?.unidades); render(); });
+    el.querySelector("#desc")?.addEventListener("click", () => { borrador = null; render(); });
     el.querySelector("#gc").onclick = async () => {
       const servicios = Object.fromEntries(Object.entries(B.servicios).filter(([, c]) => c.valor !== "" && c.valor != null));
       try {
-        const rr = await api("/doc/costos/servicios", { method: "PUT", body: { datos: { servicios, unidades: B.unidades }, estado: "ok", titulo: "Costos por servicio", version: S.costosDoc?.version } });
+        const rr = await api("/doc/costos/servicios", { method: "PUT", body: { datos: { servicios, unidades: S.costosDoc?.datos?.unidades || {} }, estado: "ok", titulo: "Costos por servicio", version: S.costosDoc?.version } });
         if (rr._status === 409) return aviso("Alguien los editó recién: recarga la página.", true);
-        S.costos = servicios; S.costosDoc = { ...(S.costosDoc || {}), version: rr.version, por: rr.por, actualizado: rr.actualizado, datos: { servicios, unidades: { ...B.unidades } } };
+        S.costos = servicios; S.costosDoc = { ...(S.costosDoc || {}), version: rr.version, por: rr.por, actualizado: rr.actualizado, datos: { servicios, unidades: S.costosDoc?.datos?.unidades || {} } };
         borrador = null; aviso("Costos guardados"); render();
       } catch (e) { aviso(e.message, true); }
     };

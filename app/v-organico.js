@@ -3,6 +3,8 @@
 import * as o from "./org-motor.js";
 import * as m from "./motor.js";
 import { logo } from "./logos-redes.js";
+import { vistaPrevia, ubicacionesOrganico } from "./afiche.js";
+import { abrirPanel } from "./panel.js";
 import { esc, n, pct, dec, fecha, fechaHora, hace, icon, tabla, conectarTablas, conectarTips, kpi, aviso, modal, delta, descargar, csv } from "./ui.js";
 
 export const OF = { red: "" };
@@ -211,7 +213,7 @@ export function publicaciones({ S, O, render }) {
   const tipos = [...new Set(O.pubs.filter((p) => !OF.red || p.red === OF.red).map((p) => p.tipo))];
   const extra = `<select class="ctl" id="p-tipo" aria-label="Formato"><option value="">Todos los formatos</option>${tipos.map((t) => `<option value="${t}" ${PV.tipo === t ? "selected" : ""}>${tipoT(t)}</option>`).join("")}</select>`;
   const cuerpo = PV.vista === "grid" ? (P.length ? `<div class="pgrid">${P.map(tarjetaPub).join("")}</div>` : `<div class="card"><div class="empty">Sin publicaciones con este filtro.</div></div>`)
-    : `<div class="card">${tabla({ id: "org-pubs", def: { k: "f", dir: -1 }, filas: P, clic: (p) => { location.hash = `#/org/publicacion/${encodeURIComponent(p.id)}`; }, cols: [
+    : `<div class="card">${tabla({ id: "org-pubs", def: { k: "f", dir: -1 }, filas: P, clic: (p) => panelPublicacion(O, p), cols: [
         { k: "texto", t: "Publicación", al: "l", w: "38%", sort: (p) => p.texto || "", r: (p) => `<div class="nm">${mini(p)}<div><b>${esc(corto(p.texto, 70)) || tipoT(p.tipo)}</b><small>${o.red(p.red).t} · ${tipoT(p.tipo)}</small></div></div>` },
         { k: "f", t: "Fecha", w: "104px", r: (p) => fecha(p.f, true) }, { k: "likes", t: "Me gusta", sort: (p) => p.m?.likes, r: (p) => n(p.m?.likes) },
         { k: "comentarios", t: "Comentarios", sort: (p) => p.m?.comentarios, r: (p) => (p.m?.comentarios == null ? sinDato() : n(p.m.comentarios)) },
@@ -230,7 +232,22 @@ export function publicaciones({ S, O, render }) {
     el.querySelector("#csv").onclick = () => descargar(`neisstech-publicaciones-${f.desde}_${f.hasta}.csv`, csv([["red", "fecha", "formato", "texto", "enlace", "me_gusta", "comentarios", "compartidos", "guardados", "vistas", "alcance", "interacciones"], ...P.map((p) => [p.red, p.f, p.tipo, (p.texto || "").replace(/\s+/g, " "), p.enlace, p.m?.likes, p.m?.comentarios, p.m?.compartidos, p.m?.guardados, p.m?.vistas, p.m?.alcance, p.inter])]));
   } };
 }
-function conectarPubs(el) { el.querySelectorAll("[data-pub]").forEach((b) => b.addEventListener("click", () => { location.hash = `#/org/publicacion/${encodeURIComponent(b.dataset.pub)}`; })); }
+
+function conectarPubs(el, O) { el.querySelectorAll("[data-pub]").forEach((b) => b.addEventListener("click", () => panelPublicacion(O, O.porId.get(b.dataset.pub)))); }
+// Ficha de la publicación (barra lateral): vista por formato de su red con las zonas de riesgo, resultado, comentarios y texto
+function panelPublicacion(O, p) {
+  if (!p) return;
+  const r = o.red(p.red), titulo = String(p.texto || "").split("\n")[0];
+  const PV = vistaPrevia({ anuncio: false, cuenta: r.usuario.replace(/^@/, ""), medios: p.miniatura ? [{ tipo: "imagen", src: p.miniatura }] : [], texto: p.texto || "", titular: titulo }, ubicacionesOrganico(p));
+  const C = o.conversaciones(O).filter((c) => c.pub?.id === p.id), seg = o.seguidores(O, p.red, { desde: "2000-01-01" }).hoy;
+  const v = (k) => (p.m?.[k] == null ? "—" : (k === "vistas" && p.datos?.vistas_aprox ? "≈" : "") + n(p.m[k]));
+  const kp = (t, x) => `<div><b>${x}</b><span>${t}</span></div>`;
+  const der = `<div class="mini-kpis">${kp("me gusta", v("likes"))}${kp("comentarios", v("comentarios"))}${kp("vistas", v("vistas"))}${kp("compartidos", v("compartidos"))}${kp("interacciones", n(p.inter))}${kp("tasa", seg && p.inter != null ? pct(p.inter / seg, 1) : "—")}</div>
+    ${C.length ? `<details class="sec" open><summary>Comentarios · ${C.length}</summary><div class="in">${C.map((c) => `<a class="lrow" href="#/org/mensajes/${encodeURIComponent(c.id)}"><span><b>${esc(autorDe(c))}</b><small>${esc(corto(c.ultimo.texto, 80))}</small></span><em class="${c.estado === "pendiente" ? "tarde" : "muted"}">${c.estado === "pendiente" ? "Sin responder" : c.estado === "respondido" ? "Respondido" : "Archivado"}</em></a>`).join("")}</div></details>` : ""}
+    ${p.texto ? `<details class="sec" open><summary>Texto</summary><div class="in copy"><p>${esc(p.texto)}</p></div></details>` : ""}
+    <a class="btn" href="${esc(p.enlace)}" target="_blank" rel="noopener">${icon("enlace", 15)} Abrir en ${r.t}</a>`;
+  abrirPanel({ titulo: esc(corto(titulo, 80)) || o.TIPOS[p.tipo], sub: `${redTag(p.red)} ${o.TIPOS[p.tipo] || ""} · ${fechaHora(p.fecha)}`, izq: PV.html, der, wire: (ov, cerrar) => { PV.wire(ov); ov.querySelectorAll("a.lrow").forEach((a) => a.addEventListener("click", cerrar)); } });
+}
 // ════════════════ ANÁLISIS ════════════════
 const TABS = [["crecimiento", "Crecimiento"], ["interaccion", "Interacción"], ["formatos", "Formatos"], ["horarios", "Días y horarios"], ["audiencia", "Audiencia"]];
 export function analisis({ S, O, args, render }) {

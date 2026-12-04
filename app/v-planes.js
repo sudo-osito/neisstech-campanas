@@ -3,7 +3,8 @@
 import * as m from "./motor.js";
 import { esc, icon, fecha, hace, aviso, modal, debounce, $, n, pct, x } from "./ui.js";
 import { ZONAS, ratioDe } from "./zonas.js";
-import { escenario } from "./afiche.js";
+import { vistaPrevia } from "./afiche.js";
+import { abrirPanel } from "./panel.js";
 import { API, S as ST } from "./main.js";
 import { deckPlan, contextoPrevio } from "./v-presentar.js";
 
@@ -217,11 +218,8 @@ function dimensiones(f) {
 }
 
 // ════════════════ VISOR DE ZONAS ════════════════
-export async function verZonas(p) {
-  const medios = await Promise.all((p.medios || []).map(async (md) => ({ tipo: md.tipo?.startsWith("video") ? "video" : "imagen", src: medioURL(md.clave), w: md.w, h: md.h, ratio: md.ratio })));
-  const pieza = { anuncio: true, cuenta: "neisstech", medios, texto: p.caption || "", titular: p.nombre || "", cta: "Más información" };
-  const AF = escenario(pieza, ["ig-reels", "ig-stories", "ig-feed", "fb-reels", "fb-stories", "fb-feed", "tt", "yt-shorts", "li-feed", "li-vertical"]);
-  const { el } = modal(`<div class="dhead"><h2>Cómo se ve en cada ubicación</h2><button class="btn ghost ic" data-cerrar aria-label="Cerrar">${icon("cerrar")}</button></div>
-    <p class="small muted">${medios.length ? `${medios.length} versión(es) subida(s). Cada ubicación usa la de proporción más parecida; si no hay una nativa, se muestra el recorte.` : "Sube un creativo para verlo en cada ubicación."}</p>${AF.html}`, { ancho: "full" });
-  AF.wire(el);
+export function verZonas(p) {
+  const medios = (p.medios || []).map((md) => ({ tipo: md.tipo?.startsWith("video") ? "video" : "imagen", src: medioURL(md.clave), w: md.w, h: md.h, ratio: md.ratio }));
+  const PV = vistaPrevia({ anuncio: true, cuenta: "neisstech", medios, texto: p.caption || "", titular: p.nombre || "", cta: "Más información" }, ["ig-reels", "ig-stories", "ig-feed", "fb-reels", "fb-stories", "fb-feed", "tt", "yt-shorts", "li-feed", "li-vertical"]);
+  abrirPanel({ titulo: esc(p.nombre || "Pieza"), sub: medios.length ? `${medios.length} versión(es)` : "Sube un creativo para verlo", izq: PV.html, der: medios.length ? `<details class="sec" open><summary>Versiones</summary><div class="in">${(p.medios || []).map((md) => `<div class="vrow"><span>${esc(md.nombre || md.tipo)}</span><b>${md.w ? `${md.w}×${md.h} · ${esc(md.ratio || "")}` : esc(md.ratio || "—")}</b></div>`).join("")}</div></details>` : "", wire: (ov) => PV.wire(ov) });
 }

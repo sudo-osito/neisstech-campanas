@@ -226,6 +226,15 @@ export default {
         const nombre = txt(b.nombre, 60).trim() || "Equipo", e = Date.now() + 30 * 864e5;
         return json({ token: await firmar(env, { n: nombre, r: "equipo", e }), nombre, e }, 200, o);
       }
+      if (p === "/pedido" && (req.method === "GET" || req.method === "POST")) {
+        if (!igual(req.headers.get("Authorization") || "", "Bearer " + (env.INGEST_TOKEN || "x"))) return json({ error: "No autorizado" }, 401, o);
+        const pe = await env.DB.prepare("SELECT datos FROM docs WHERE tipo = 'config' AND id = 'pedido'").first(); const d = pe ? JSON.parse(pe.datos) : null;
+        if (req.method === "GET") return json({ pendiente: !!(d && d.estado === "esperando") }, 200, o);
+        const b = await cuerpo(); if (!d) return json({ ok: true }, 200, o);
+        const n = { ...d, estado: b?.estado || "corriendo", [b?.estado === "listo" || b?.estado === "error" ? "terminado" : "tomado"]: ahora(), error: b?.error || undefined };
+        await env.DB.prepare("UPDATE docs SET datos = ?, estado = ?, actualizado = ? WHERE tipo = 'config' AND id = 'pedido'").bind(JSON.stringify(n), n.estado, ahora()).run();
+        return json({ ok: true }, 200, o);
+      }
       if (req.method === "POST" && p === "/ingest") {
         if (!igual(req.headers.get("Authorization") || "", "Bearer " + (env.INGEST_TOKEN || "x"))) return json({ error: "No autorizado" }, 401, o);
         const b = await cuerpo(); if (!b) return json({ error: "Formato inválido" }, 400, o);
@@ -270,6 +279,28 @@ export default {
       if (seg[0] === "comentarios" && seg[2] === "resolver" && req.method === "POST") { await env.DB.prepare("UPDATE comentarios SET resuelto = 1 - resuelto WHERE id = ?").bind(seg[1]).run(); return json({ ok: true }, 200, o); }
       if (p === "/sugerencias" && req.method === "GET") return json({ sugerencias: (await env.DB.prepare("SELECT * FROM sugerencias WHERE plan_id = ? ORDER BY en DESC").bind(url.searchParams.get("plan") || "").all()).results }, 200, o);
       if (seg[0] === "sugerencias" && seg[2] === "estado" && req.method === "POST") { const b = await cuerpo(); await env.DB.prepare("UPDATE sugerencias SET estado = ? WHERE id = ?").bind(["usada", "descartada", "nueva"].includes(b?.estado) ? b.estado : "nueva", seg[1]).run(); return json({ ok: true }, 200, o); }
+      // Vista previa oficial de Meta de un anuncio en una ubicación (la interfaz real), guardada 6 horas
+      if (seg[0] === "vista" && seg[1] && req.method === "GET") {
+        const F = { "ig-feed": "INSTAGRAM_STANDARD", "ig-stories": "INSTAGRAM_STORY", "ig-reels": "INSTAGRAM_REELS", "fb-feed": "MOBILE_FEED_STANDARD", "fb-stories": "FACEBOOK_STORY_MOBILE", "fb-reels": "FACEBOOK_REELS_MOBILE" }[url.searchParams.get("u")];
+        if (!F || !/^\d+$/.test(seg[1])) return json({ error: "Ubicación inválida" }, 400, o);
+        const c = await env.DB.prepare("SELECT src, en FROM vista_cache WHERE ad = ? AND formato = ?").bind(seg[1], F).first();
+        if (c && Date.now() - new Date(c.en) < 6 * 36e5) return json({ src: c.src }, 200, o);
+        if (!env.META_ADS_TOKEN) return json({ error: "Falta el token de anuncios en el servidor" }, 503, o);
+        const r = await (await fetch(`https://graph.facebook.com/v24.0/${seg[1]}/previews?ad_format=${F}&access_token=${encodeURIComponent(env.META_ADS_TOKEN)}`)).json();
+        const src = /src="([^"]+)"/.exec(r.data?.[0]?.body || "")?.[1]?.replace(/&amp;/g, "&");
+        if (!src) return json({ error: r.error?.message || "Meta no entregó la vista previa" }, 502, o);
+        await env.DB.prepare("INSERT OR REPLACE INTO vista_cache (ad, formato, src, en) VALUES (?,?,?,?)").bind(seg[1], F, src, ahora()).run();
+        return json({ src }, 200, o);
+      }
+      // Actualizar las métricas a mano: se deja un pedido y el recolector del Mac lo toma (revisa cada 2 minutos)
+      if (p === "/actualizar" && req.method === "POST") {
+        const pe = await env.DB.prepare("SELECT datos FROM docs WHERE tipo = 'config' AND id = 'pedido'").first(), d = pe ? JSON.parse(pe.datos) : null;
+        if (d && !d.terminado && Date.now() - new Date(d.en) < 30 * 60e3) return json({ ok: true, pedido: d }, 200, o);
+        const n = { por, en: ahora(), estado: "esperando" };
+        await env.DB.prepare("INSERT OR REPLACE INTO docs (tipo, id, estado, titulo, datos, version, por, creado, actualizado) VALUES ('config', 'pedido', 'esperando', 'Pedido de actualización', ?, 1, ?, ?, ?)").bind(JSON.stringify(n), por, n.en, n.en).run();
+        return json({ ok: true, pedido: n }, 200, o);
+      }
+      if (p === "/actualizar" && req.method === "GET") { const pe = await env.DB.prepare("SELECT datos FROM docs WHERE tipo = 'config' AND id = 'pedido'").first(); const ing = await env.DB.prepare("SELECT en FROM ingestas ORDER BY id DESC LIMIT 1").first(); return json({ pedido: pe ? JSON.parse(pe.datos) : null, ultima: ing?.en || null }, 200, o); }
       if (p === "/org" && req.method === "GET") return json(await ORG.datos(env), 200, o);
       if (p === "/org/actualizar" && req.method === "POST") {
         const u = await env.DB.prepare("SELECT en FROM org_corridas ORDER BY id DESC LIMIT 1").first();

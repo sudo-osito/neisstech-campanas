@@ -90,7 +90,8 @@ export function conectarTips(raiz) {
 export function embudo(etapas, { base, conHoy = true, monto = false } = {}) {
   // Cada número va sobre su propia barra: amarillo = hoy en la etapa, azul = llegaron (alguna vez). Si son iguales, un solo número.
   const B = Math.max(1, base ?? Math.max(...etapas.map((e) => e.llegaron ?? e.hoyN)));
-  return `<div class="funnel">${etapas.map((e, i) => {
+  const ley = conHoy && etapas.some((e) => !e.lost && !e.side) ? `<div class="fley"><span><i class="a"></i>actual</span><span><i class="t"></i>total</span></div>` : "";
+  return `<div class="funnel">${ley}${etapas.map((e, i) => {
     const ll = e.llegaron ?? e.hoyN, hoy = e.hoyN || 0, w = (ll / B) * 100, wh = (hoy / B) * 100, prev = i ? etapas[i - 1].llegaron : null;
     const conv = prev && e.conv !== false && !e.lost && !e.side ? `<span class="conv">${pct(ll / prev, 0)}</span>` : "";
     const conAmarillo = conHoy && !e.lost && !e.side && hoy > 0, solo = !conAmarillo || hoy === ll;

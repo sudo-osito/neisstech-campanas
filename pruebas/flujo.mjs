@@ -35,10 +35,10 @@ try {
     await pg.waitForFunction(([s, i]) => document.querySelectorAll(s)[i]?.classList.contains("on"), [sel, h], { timeout: 10000 }).catch(() => {}); }
   await pg.waitForTimeout(1500); await foto("1-editor"); paso("pieza completa");
   // 3. Zonas
-  // 3. Escenario: una ubicación grande, cambiar con un clic, y todas juntas
-  await pg.click("#verzonas"); await pg.waitForSelector(".mbox .fa-big .af-marco"); await pg.waitForTimeout(800); await foto("2-escenario-reels");
-  await pg.click('.mbox [data-u="ig-feed"]'); await pg.waitForTimeout(500); await foto("3-escenario-feed");
-  await pg.click('.mbox [data-u="*"]'); await pg.waitForSelector(".mbox .fa-todas"); await pg.waitForTimeout(500); await foto("4-escenario-todas");
+  // 3. Vista por ubicación en la barra lateral: Instagram Reels, cambiar a Stories y a Facebook
+  await pg.click("#verzonas"); await pg.waitForSelector(".pn2 .pv-vista .af-tel"); await pg.waitForTimeout(600); await foto("2-vista-ig");
+  await pg.selectOption('.pn2 select[data-r="instagram"]', "ig-stories"); await pg.waitForTimeout(400); await foto("3-vista-ig-stories");
+  await pg.selectOption('.pn2 select[data-r="facebook"]', "fb-feed"); await pg.waitForTimeout(400); await foto("4-vista-fb-feed");
   await pg.keyboard.press("Escape"); await pg.waitForTimeout(300); paso("zonas");
   // 4. Presentación interna
   await pg.click("#ver"); await pg.waitForSelector(".deck .slide"); await pg.waitForTimeout(900); await foto("5-slide-portada");

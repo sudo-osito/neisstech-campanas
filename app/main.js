@@ -9,7 +9,7 @@ import * as PR from "./v-presentar.js";
 import * as OV from "./v-organico.js";
 import * as RE from "./v-reuniones.js";
 import * as CO from "./v-costos.js";
-import * as AFP from "./v-afiche.js";
+import * as VE from "./v-ventas.js";
 import * as om from "./org-motor.js";
 
 export const API = "https://neisstech-campanas-api.maxpino.workers.dev";
@@ -44,11 +44,12 @@ function entrar(error = "") {
 }
 export async function cargar() {
   app.innerHTML = `<div class="arranque"><img src="logo.svg" alt=""></div>`;
-  const [d, c] = await Promise.all([api("/datos"), api("/doc/costos/servicios")]);
-  S.datos = d; S.M = m.prepara(d); S.costosDoc = c.doc; S.costos = c.doc?.datos?.servicios || {}; m.aplicaUnidades(S.M, c.doc?.datos?.unidades);
+  const [d, c, v] = await Promise.all([api("/datos"), api("/doc/costos/servicios"), api("/doc/config/ventas")]);
+  S.datos = d; S.costosDoc = c.doc; S.costos = c.doc?.datos?.servicios || {}; S.ventasDoc = v.doc;
+  S.M = m.prepara(d); S.M.ajustes = v.doc?.datos?.negocios || {}; m.aplicaAjustes(S.M, S.M.ajustes, c.doc?.datos?.unidades);
   pintarShell(); render();
 }
-export async function recargarDatos() { const d = await api("/datos"); S.datos = d; S.M = m.prepara(d); m.aplicaUnidades(S.M, S.costosDoc?.datos?.unidades); }
+export async function recargarDatos() { const d = await api("/datos"); S.datos = d; S.M = m.prepara(d); S.M.ajustes = S.ventasDoc?.datos?.negocios || {}; m.aplicaAjustes(S.M, S.M.ajustes, S.costosDoc?.datos?.unidades); }
 export async function recargarOrg() { const d = await api("/org"); S.org = d; S.O = om.prepara(d); }
 
 // ── Rutas: dos sistemas, cada uno con su barra lateral ──
@@ -61,6 +62,7 @@ const RUTAS = [
   { k: "origen", t: "Origen de leads", i: "origen", v: RE.origen },
   { k: "reuniones", t: "Reuniones", i: "reunion", v: RE.reuniones },
   { k: "remarketing", t: "Remarketing", i: "remarketing", v: T.remarketing },
+  { k: "ventas", t: "Ventas", i: "check", v: VE.ventas },
   { k: "costos", t: "Costos", i: "costos", v: CO.costos },
   { k: "definiciones", t: "Definiciones", i: "libro", v: T.definiciones },
   { grp: "Presentación" },
@@ -73,9 +75,8 @@ const RUTAS_ORG = [
   { k: "publicaciones", t: "Publicaciones", i: "cuadricula", v: OV.publicaciones },
   { k: "analisis", t: "Análisis", i: "analisis", v: OV.analisis },
   { k: "cuentas", t: "Cuentas", i: "cuentas", v: OV.cuentas },
-  { k: "publicacion", t: "Publicación", v: AFP.publicacion, oculto: true },
 ];
-const ORG_VIEJAS = { panorama: "resumen", bandeja: "mensajes", contenido: "analisis", conexiones: "cuentas", red: "publicaciones" };
+const ORG_VIEJAS = { panorama: "resumen", bandeja: "mensajes", contenido: "analisis", conexiones: "cuentas", red: "publicaciones", publicacion: "publicaciones" };
 const OTRAS = { c: T.campana, plan: PL.editor, informe: IN.editor };
 function ruta() {
   let h = decodeURIComponent(location.hash.slice(1));
@@ -133,6 +134,31 @@ function conectarFiltro(el) {
 }
 
 let ultimo = "", turno = 0;
+// Pie de la barra: cuándo se actualizaron los datos y el botón para actualizar a mano (además de la corrida diaria)
+let esperandoPedido = null;
+function pintarFrescura(org) {
+  const el = document.getElementById("frescura"); if (!el) return;
+  const fr = org ? S.O?.corrida?.en : S.datos.ingesta?.en;
+  el.innerHTML = `<span title="${org ? "Se actualiza solo todos los días a las 07:40" : "Se actualiza solo todos los días a las 07:30"}">${esperandoPedido && !org ? "Actualizando…" : fr ? `Datos ${hace(fr)}` : "Sin datos aún"}</span><button id="refrescar" ${esperandoPedido && !org ? "disabled" : ""}>Actualizar</button>`;
+  el.querySelector("#refrescar").onclick = () => (org ? actualizarOrg() : actualizarMarketing());
+}
+async function actualizarOrg() {
+  const b = document.getElementById("refrescar"); b.disabled = true; b.textContent = "Actualizando…";
+  try { await api("/org/actualizar", { method: "POST" }); await recargarOrg(); aviso("Redes actualizadas"); render(); } catch (e) { aviso(e.message, true); pintarFrescura(true); }
+}
+async function actualizarMarketing() {
+  try { const r = await api("/actualizar", { method: "POST" }); esperandoPedido = r.pedido?.en || new Date().toISOString(); pintarFrescura(false); aviso("Actualizando Meta, ARM, Zoho y Nexor: tarda unos minutos."); vigilarPedido(); } catch (e) { aviso(e.message, true); }
+}
+async function vigilarPedido() {
+  if (!esperandoPedido) return;
+  try {
+    const r = await api("/actualizar");
+    if (r.pedido?.estado === "listo" || (r.ultima && r.ultima > esperandoPedido)) { esperandoPedido = null; await recargarDatos(); aviso("Métricas actualizadas"); render(); return; }
+    if (r.pedido?.estado === "error") { esperandoPedido = null; aviso("La actualización falló: " + (r.pedido.error || ""), true); pintarFrescura(false); return; }
+    if (Date.now() - new Date(esperandoPedido) > 25 * 60e3) { esperandoPedido = null; aviso("La actualización no partió: el Mac del recolector debe estar apagado o sin conexión.", true); pintarFrescura(false); return; }
+  } catch {}
+  setTimeout(vigilarPedido, 20000);
+}
 export async function render() {
   const { k, args } = ruta();
   if (k === "p") return PR.publica(app, args[0]);
@@ -145,8 +171,7 @@ export async function render() {
   document.getElementById("side").classList.remove("open");
   const org = k === "org", r = org ? RUTAS_ORG.find((x) => x.k === (args[0] || "resumen")) || RUTAS_ORG[0] : RUTAS.find((x) => x.k === k), v = r?.v || OTRAS[k] || T.panorama;
   document.getElementById("brandsub").innerHTML = org ? "Orgánico<br>Redes" : "Marketing<br>Campañas";
-  const fr = org ? S.O?.corrida?.en : S.datos.ingesta?.en;
-  document.getElementById("frescura").innerHTML = fr ? `<span title="${org ? "Instagram, Facebook y YouTube se recogen una vez al día (07:40)" : "Meta, ARM y Zoho se recogen una vez al día (07:30)"}">Datos ${hace(fr)}</span><span>${fecha(fr.slice(0, 10))}</span>` : "Sin datos aún";
+  pintarFrescura(org);
   document.title = (org ? "Orgánico" : "Marketing") + " · Neisstech";
   const cont = document.getElementById("content"), tools = document.getElementById("tools"), crumbs = document.getElementById("crumbs");
   await Promise.all([PL.vaciar(), IN.vaciarInforme()]);   // lo que quedó escrito se guarda antes de cambiar de vista

@@ -32,3 +32,5 @@ CREATE TABLE IF NOT EXISTS reuniones (id TEXT PRIMARY KEY, estado TEXT, datos TE
 CREATE TABLE IF NOT EXISTS reunion_hist (reunion_id TEXT NOT NULL, fecha TEXT NOT NULL, estado TEXT, PRIMARY KEY (reunion_id, fecha));
 -- Tokens de conexiones por OAuth (5-dic-2026), cifrados con AES-GCM (clave derivada de SESION_SECRETO)
 CREATE TABLE IF NOT EXISTS org_tokens (red TEXT PRIMARY KEY, datos TEXT NOT NULL, en TEXT);
+-- Vistas previas oficiales de Meta por anuncio y ubicación (5-dic-2026), se renuevan cada 6 horas
+CREATE TABLE IF NOT EXISTS vista_cache (ad TEXT NOT NULL, formato TEXT NOT NULL, src TEXT NOT NULL, en TEXT, PRIMARY KEY (ad, formato));

@@ -109,8 +109,24 @@ export function costoServicio(costos, n) {
   if (c.tipo === "monto" || c.tipo === "negocio") return +c.valor;
   return n.monto == null ? null : (n.monto * +c.valor) / 100;
 }
-// Unidades escritas a mano en Costos (cuando la cotización no las trae o están mal): pisan las de Zoho.
-export function aplicaUnidades(M, manual = {}) { for (const n of M.negocios) { const v = manual?.[n.id]; n.unidades_manual = v === "" || v == null ? null : +v; } }
+// Ajustes del equipo sobre los negocios de Zoho (vista Ventas), solo en este sistema; Zoho no se toca:
+// monto corregido, unidades corregidas y archivado (el negocio se ignora en todas las métricas, y se puede reactivar).
+export function aplicaAjustes(M, ajustes = {}, unidadesViejas = {}) {
+  M.negociosTodos ||= M.negocios;
+  for (const n of M.negociosTodos) {
+    if (!("monto_zoho" in n)) n.monto_zoho = n.monto;
+    const a = ajustes[n.id] || {};
+    n.monto = a.monto != null && a.monto !== "" ? +a.monto : n.monto_zoho;
+    n.monto_editado = a.monto != null && a.monto !== "";
+    const u = a.unidades ?? unidadesViejas?.[n.id];
+    n.unidades_manual = u === "" || u == null ? null : +u;
+    n.archivado = !!a.archivado; n.nota_ajuste = a.nota || "";
+  }
+  M.negocios = M.negociosTodos.filter((n) => !n.archivado);
+  M.neg = new Map(M.negocios.map((n) => [n.id, n]));
+  for (const l of M.leads) { if (!l.llego) continue; l.llego_zoho ||= { ...l.llego }; l.llego.ganado = (l.negocio_ids || []).some((id) => M.neg.get(id)?.grupo === "ganado"); }
+}
+export const aplicaUnidades = (M, manual = {}) => aplicaAjustes(M, M.ajustes || {}, manual);
 // El cruce completo: costo real vs lo que llegaron a ser los leads del período.
 export function negocio(M, f, costos = {}) {
   const ads = anunciosDe(M, f), mt = meta(M, f, ads), L = leadsDe(M, f), E = embudoMarketing(L), N = negociosDe(M, L);
