@@ -18,6 +18,22 @@ export const medioURL = (c) => `${API}/m/${c}`;
 const uid = () => Math.random().toString(36).slice(2, 10);
 const CAMPOS = [["estrategia", "Estrategia general del creativo", "Qué tiene que lograr esta pieza y por qué este enfoque."], ["angulo", "Ángulo", "Desde dónde se cuenta: el dolor, la escena o la comparación."],
   ["cargo", "Cargo al que se dirige", "Ej.: Jefe de bodega"], ["area", "Área", "Ej.: Operaciones / Logística"], ["caption", "Caption", "Texto que acompaña la publicación."], ["guion", "Guion del video", "Escena por escena: lo que se ve y lo que se escucha."]];
+// Lo que dice el estático (su «guion»): se pide solo cuando la pieza no es video
+CAMPOS.push(["en_eyebrow", "Eyebrow", "Texto chico sobre el título. Ej.: Manejo de cargas"], ["en_titulo", "Título en la pieza", "El texto grande del creativo"], ["en_bajada", "Bajada", "La frase de apoyo bajo el título"], ["en_cta", "Botón (CTA)", "Ej.: Evalúa con nosotros"]);
+// Dónde se publica la campaña: la presentación solo muestra estas ubicaciones
+export const UBI_OPC = [["ig-reels", "Instagram Reels"], ["ig-stories", "Instagram Stories"], ["ig-feed", "Instagram Feed"], ["fb-reels", "Facebook Reels"], ["fb-stories", "Facebook Stories"], ["fb-feed", "Facebook Feed"], ["tt", "TikTok"], ["yt-shorts", "YouTube Shorts"], ["li-feed", "LinkedIn"]];
+export function ubicacionesPlan(P) {
+  const t = P.tecnica || {};
+  if (Array.isArray(t.ubic) && t.ubic.length) return t.ubic;
+  const s = String(t.ubicaciones || ""), out = [];
+  const red = (nombre, pre) => { const m = new RegExp(nombre + "[^·]*", "i").exec(s); if (!m) return; for (const [k, w] of [["reels", "reels"], ["stories", "stories"], ["feed", "feed"]]) if (new RegExp(w, "i").test(m[0])) out.push(`${pre}-${k}`); };
+  red("Instagram", "ig"); red("Facebook", "fb");
+  if (/tiktok/i.test(s)) out.push("tt"); if (/youtube/i.test(s)) out.push("yt-shorts"); if (/linkedin/i.test(s)) out.push("li-feed");
+  if (/Reels \+ Stories \+ Feed IG/i.test(s)) out.push("ig-reels", "ig-stories", "ig-feed");
+  if (out.length) return [...new Set(out)];
+  return (P.plataforma || "meta") === "meta" ? ["ig-reels", "ig-stories", "ig-feed", "fb-reels", "fb-stories", "fb-feed"] : UBI_OPC.map(([k]) => k);
+}
+
 export const estadoPill = (e) => `<span class="pill ${PILL[e] || ""}">${ETQ[e] || e}</span>`;
 
 // Revisión antes de enviar: completo y sin texto de IA sin editar
@@ -28,7 +44,7 @@ export function revisar(plan) {
   for (const [i, p] of (plan.piezas || []).entries()) {
     const nm = `Pieza ${i + 1}${p.nombre ? ` (${p.nombre})` : ""}`, f = [];
     if (!(p.medios || []).length) f.push("creativo");
-    for (const [k, t] of CAMPOS) { if (k === "guion" && p.formato !== "video") continue; if (!String(p[k] || "").trim()) f.push(t.toLowerCase()); }
+    for (const [k, t] of CAMPOS) { if ((k === "guion" && p.formato !== "video") || k.startsWith("en_")) continue; if (!String(p[k] || "").trim()) f.push(t.toLowerCase()); }
     if (topHooks(p).length < 3) f.push("3 hooks"); else if (topHooks(p).some((h) => puntaje(h) == null)) f.push("ponderar los hooks");
     if (f.length) faltas.push(`${nm}: falta ${f.join(", ")}.`);
     const ia = [...CAMPOS.map(([k]) => k).filter((k) => p.autor?.[k]?.ia && String(p[k] || "").trim() === p.autor[k].ia.trim()), ...(p.hooks || []).filter((h) => h.ia && h.texto.trim() === h.ia.trim()).map(() => "un hook")];
@@ -81,9 +97,9 @@ export async function editor({ S, M, args, api, nav, render }) {
 
   const htmlPieza = (p) => {
     const sug = (campo) => pend.filter((s) => s.pieza_id === p.id && s.campo === campo).map((s) => `<div class="sug" data-sug="${s.id}"><div class="hd">${icon("ia", 13)} Sugerencia de la IA<span class="r"><button class="btn sm" data-usar="${s.id}">Usar y editar</button><button class="btn sm ghost" data-desc="${s.id}">Descartar</button></span></div><div>${esc(s.texto)}</div>${s.fuente && s.fuente !== "Claude" ? `<div class="small muted">${esc(s.fuente)}</div>` : ""}</div>`).join("");
-    const campo = ([k, t, ph]) => { if (k === "guion" && p.formato !== "video") return ""; const a = p.autor?.[k] || {}; const iaSin = a.ia && String(p[k] || "").trim() === a.ia.trim();
+    const campo = ([k, t, ph]) => { if (k === "guion" && p.formato !== "video") return ""; if (k.startsWith("en_") && p.formato === "video") return ""; const a = p.autor?.[k] || {}; const iaSin = a.ia && String(p[k] || "").trim() === a.ia.trim();
       return `<div class="fl ${iaSin ? "ia" : ""}"><label for="c-${k}">${t}${iaSin ? `<span class="iaflag">IA sin editar</span>` : ""}<span class="who">${a.por ? `${esc(a.por)} · ${hace(a.en)}` : ""}</span></label>
-        <textarea id="c-${k}" data-campo="${k}" rows="${k === "guion" ? 8 : k === "caption" ? 4 : 2}" class="${k === "guion" ? "guion" : ""}" placeholder="${esc(ph)}">${esc(p[k] || "")}</textarea>${sug(k)}</div>`; };
+        <textarea id="c-${k}" data-campo="${k}" rows="${k === "guion" ? 8 : k === "caption" ? 4 : k.startsWith("en_") ? 1 : 2}" class="${k === "guion" ? "guion" : ""}" placeholder="${esc(ph)}">${esc(p[k] || "")}</textarea>${sug(k)}</div>`; };
     const hooks = [...(p.hooks || [])].map((h) => ({ h, s: puntaje(h) })).sort((a, b) => (b.s ?? -1) - (a.s ?? -1));
     const top = new Set(topHooks(p).map((h) => h.id));
     const hk = hooks.map(({ h, s }, i) => `<div class="hook ${top.has(h.id) ? "top" : ""}" data-hook="${h.id}"><div class="hd"><span class="rk">${i + 1}</span><span class="small muted">${h.ia && h.texto.trim() === h.ia.trim() ? `<span class="iaflag">IA sin editar</span>` : esc(h.por || "")}</span><span class="sc" title="Puntaje ponderado 0–100">${s ?? "—"}</span><button class="btn sm ghost ic" data-delhook="${h.id}" aria-label="Quitar hook">${icon("basura", 14)}</button></div>
@@ -113,10 +129,13 @@ export async function editor({ S, M, args, api, nav, render }) {
   };
   const tecnica = () => { const t = P.tecnica || {}; const vinc = t.meta_campana_id && M.camp.get(t.meta_campana_id);
     const f = (k, l, tipo = "text", ph = "", opts) => `<div class="fl"><label for="t-${k}">${l}</label>${opts ? `<select id="t-${k}" data-tec="${k}">${opts.map((o) => `<option ${String(t[k] ?? "") === o ? "selected" : ""}>${o}</option>`).join("")}</select>` : tipo === "area" ? `<textarea id="t-${k}" data-tec="${k}" rows="3" placeholder="${esc(ph)}">${esc(t[k] || "")}</textarea>` : `<input id="t-${k}" data-tec="${k}" type="${tipo}" value="${esc(t[k] ?? "")}" placeholder="${esc(ph)}">`}</div>`;
-    return `<div class="nota">Esto no aparece en los slides de gerencia. Es la configuración para crear la campaña en Meta tal como se aprobó.</div>
+    const opcPortada = P.piezas.flatMap((pz) => (pz.medios || []).map((md) => ({ ...md, de: pz.nombre })));
+    const portadaHTML = `<div class="card pad portada-ed"><div class="fl"><label>Portada de la presentación</label><div class="port-opc">${opcPortada.map((md) => `<button type="button" data-portada="${md.clave}" data-ptipo="${md.tipo}" class="${P.portada?.clave === md.clave ? "on" : ""}" title="${esc(md.de || "")}">${md.tipo === "video" ? `<video src="${medioURL(md.clave)}#t=1" muted playsinline preload="metadata"></video>` : `<img src="${medioURL(md.clave)}" alt="">`}</button>`).join("")}<label class="port-sub">${icon("mas", 16)} Subir otra<input type="file" id="portfile" accept="image/*,video/*" hidden></label></div><small class="muted">${P.portada ? "Elegida. Clic de nuevo para quitarla." : "Sin elegir: se usa el primer creativo."}</small></div></div>`;
+    return `${portadaHTML}<div class="nota">Esto no aparece en los slides de gerencia. Es la configuración para crear la campaña en Meta tal como se aprobó.</div>
     <div class="card pad"><div class="form"><div class="row3">${f("nombre_meta", "Nombre en Meta", "text", P.titulo)}${f("objetivo_meta", "Objetivo en Meta", "", "", ["", "Clientes potenciales", "Tráfico", "Interacción", "Reconocimiento", "Ventas"])}${f("destino", "Destino", "", "", ["", "Landing (sitio web)", "Formulario instantáneo", "WhatsApp"])}</div>
       <div class="row3">${f("url", "URL de destino", "url", "https://soluciones.neisstech.com/…")}${f("presupuesto", "Presupuesto diario (CLP)", "number", "15000")}${f("inicio", "Inicio", "date")}</div>
-      <div class="row3">${f("ubicaciones", "Ubicaciones", "", "", ["", "Advantage+ (automáticas)", "Manual: Reels + Stories + Feed IG", "Manual: otra"])}${f("edad_min", "Edad mínima", "number", "25")}${f("geo", "Ubicación", "text", "Chile")}</div>
+      <div class="row3">${f("edad_min", "Edad mínima", "number", "25")}${f("geo", "Ubicación", "text", "Chile")}<div></div></div>
+      <div class="fl"><label>Dónde se publica <small class="muted">(la presentación muestra solo estas ubicaciones)</small></label><div class="ubi-chk">${(() => { const on = new Set(ubicacionesPlan(P)); return UBI_OPC.map(([k, l]) => `<label class="${on.has(k) ? "on" : ""}"><input type="checkbox" data-ubi="${k}" ${on.has(k) ? "checked" : ""}>${l}</label>`).join(""); })()}</div></div>
       <div class="row2">${f("evento", "Evento de conversión", "", "", ["", "Lead (píxel + CAPI)", "Formulario instantáneo", "Conversación"])}${f("advantage", "Público Advantage+", "", "", ["true", "false"])}</div>
       ${f("utm", "Parámetros UTM", "text")}${f("conjuntos", "Conjuntos y públicos", "area", "Un conjunto por línea: nombre, público, exclusiones")}${f("notas_tec", "Notas técnicas", "area")}
       <div class="row2">${f("meta_campana_id", "ID de la campaña en Meta (al crearla)", "text", "120…")}<div class="fl"><label>Vínculo</label><div style="padding-top:8px">${vinc ? `<a class="pill on" href="#/c/${vinc.id}/resumen">Conectada: ${esc(vinc.nombre)}</a>` : t.meta_campana_id ? `<span class="pill warn">Ese ID aún no llega en los datos (se recogen a las 07:30)</span>` : `<span class="small muted">Sin vincular</span>`}</div></div></div>
@@ -157,6 +176,9 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelectorAll("[data-tab]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); tabPlan = a.dataset.tab; render(); }));
     el.querySelectorAll("[data-plan]").forEach((i) => i.addEventListener("input", () => { P[i.dataset.plan] = i.value; cambio(); }));
     el.querySelectorAll("[data-tec]").forEach((i) => i.addEventListener("input", () => { P.tecnica ||= {}; P.tecnica[i.dataset.tec] = i.value; cambio(); }));
+    el.querySelectorAll("[data-ubi]").forEach((c) => c.addEventListener("change", () => { P.tecnica ||= {}; P.tecnica.ubic = [...el.querySelectorAll("[data-ubi]:checked")].map((x) => x.dataset.ubi); c.parentElement.classList.toggle("on", c.checked); cambio(); }));
+    el.querySelectorAll("[data-portada]").forEach((b) => (b.onclick = async () => { P.portada = P.portada?.clave === b.dataset.portada ? null : { clave: b.dataset.portada, tipo: b.dataset.ptipo }; await guardar(); render(); }));
+    el.querySelector("#portfile")?.addEventListener("change", async (e) => { const fl = e.target.files[0]; if (!fl) return; try { const r = await api("/medios", { method: "POST", raw: fl, headers: { "Content-Type": fl.type, "X-Nombre": encodeURIComponent(fl.name) } }); P.portada = { clave: r.clave, tipo: r.tipo }; await guardar(); render(); } catch (er) { aviso(er.message, true); } });
     el.querySelectorAll("[data-pz]").forEach((b) => (b.onclick = async () => { if (sucio) await guardar(); piezaSel = b.dataset.pz; render(); }));
     el.querySelector("#addpz")?.addEventListener("click", async () => { const p = { id: uid(), formato: "video", medios: [], hooks: [{ id: uid(), texto: "", notas: {} }, { id: uid(), texto: "", notas: {} }, { id: uid(), texto: "", notas: {} }], autor: {} }; P.piezas.push(p); piezaSel = p.id; await guardar(); render(); });
     if (pz && tabPlan === "narrativa") {

@@ -146,7 +146,7 @@ const FLUJO_DE = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pint
 function slideMaria(P, piezas, api, M) {
   const est = { pieza: 0, flujo: null, flujos: null, enviando: false, res: null };
   const html = `<div class="sl maria">${hdr(P.titulo, "Prueba del recorrido")}<div class="mr"><div class="k">Antes de lanzar</div><h2>Que María te llame como un lead nuevo</h2>
-    <p class="lead">Elige el anuncio por el que “llegaste”. María recibe los mismos datos que manda la landing y te llama al tiro. Antes se archiva tu historial en Nexor, para que no te reconozca.</p><div class="mr-cuerpo"></div></div></div>`;
+    <p class="lead">Elige el anuncio por el que “llegaste”. María recibe los mismos datos que manda la landing y te llama al tiro. Usa siempre tu mismo contacto en Nexor (no crea leads nuevos, que se cobran): le cambia los datos y lo hace partir de cero en el flujo.</p><div class="mr-cuerpo"></div></div></div>`;
   const wire = async (sl) => {
     const c = sl.querySelector(".mr-cuerpo");
     const pinta = () => {
@@ -156,7 +156,7 @@ function slideMaria(P, piezas, api, M) {
         <div class="mr-r"><label><b>Flujo de María</b><select class="mr-sel">${est.flujos ? fl.map((f) => `<option value="${f.id}" ${f.id === est.flujo ? "selected" : ""}>${esc(f.nombre)}${f.activo === false ? " (apagado)" : ""}</option>`).join("") : `<option>Cargando…</option>`}</select></label>
           <div class="mr-tel"><span>Llama a</span><b>+56 9 9802 9260</b></div>
           <button class="mr-go" ${est.enviando || !est.flujo ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : "Llamarme ahora"}</button>
-          ${est.res ? `<div class="mr-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? `Listo: María te está llamando.${est.res.archivados ? ` Se archivó tu lead anterior (${est.res.archivados}).` : ""}` : esc(est.res.error)}</div>` : ""}</div>`;
+          ${est.res ? `<div class="mr-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? `Listo: María te está llamando.${est.res.creado ? " Se creó tu contacto en Nexor (solo esta vez)." : ""}` : esc(est.res.error)}</div>` : ""}</div>`;
       c.querySelectorAll("[data-p]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.pieza = +b.dataset.p; est.res = null; pinta(); }));
       c.querySelector(".mr-sel").onchange = (e) => { est.flujo = e.target.value; };
       c.querySelector(".mr-sel").onclick = (e) => e.stopPropagation();
@@ -170,7 +170,7 @@ function slideMaria(P, piezas, api, M) {
       };
     };
     pinta();
-    if (!est.flujos) { try { const r = await api("/maria/flujos"); est.flujos = r.flujos || []; const pref = est.flujos.find((f) => f.nombre === FLUJO_DE[P.servicio]) || est.flujos.find((f) => f.activo); est.flujo = pref?.id || est.flujos[0]?.id || null; } catch (e) { est.flujos = []; est.res = { error: e.message }; } pinta(); }
+    if (!est.flujos) { try { const r = await api("/maria/flujos"); est.flujos = r.flujos || []; const pref = est.flujos.find((f) => f.general) || est.flujos.find((f) => f.nombre === "Directo a " + FLUJO_DE[P.servicio]) || est.flujos.find((f) => f.activo); est.flujo = pref?.id || est.flujos[0]?.id || null; } catch (e) { est.flujos = []; est.res = { error: e.message }; } pinta(); }
   };
   return { html, wire };
 }

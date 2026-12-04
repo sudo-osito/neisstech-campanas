@@ -1,8 +1,9 @@
 // Prueba de María: llama a Max como si fuera un lead nuevo que llegó desde un anuncio elegido.
-// Hace lo mismo que la landing (functions/api/llamada.ts de neisstech-landings): crea el lead en Nexor con los datos
-// del anuncio y lo asigna al flujo del producto con force_touchpoint (llamada inmediata, fuera de horario incluso).
-// «Como si nunca me hubiera llamado»: antes se archivan (no se borran: es reversible) los leads con ese teléfono,
-// así María parte sin historial. El número está fijo aquí: esta ruta no puede llamar a nadie más.
+// Cada lead NUEVO en Nexor cuesta (≈ US$1), así que la prueba NUNCA crea ni archiva leads: usa siempre el mismo contacto de Max.
+// Lo «nuevo» se logra así: se reemplaza su metadata por la que manda la landing (las claves viejas, incluido el contexto que
+// arma la función de entrada, se vacían) y se reasigna a la María general con restart (corrida nueva desde el primer paso,
+// sin las variables de la corrida anterior) y force_touchpoint. Es el mismo camino de la landing (llamada.ts).
+// Solo si Max no existe aún en Nexor se crea una vez. El número está fijo: esta ruta no puede llamar a nadie más.
 const NEXOR = "https://api.getnexor.ai/api/public";
 const TEL_PRUEBA = "+56998029260";
 const SERVICIOS = { hovmand: "Manipuladores de bobinas Hovmand", safetygate: "Sistema anticolisión en altura Safetygate", pintura: "Demarcación industrial con pintura", hologramas: "Demarcación virtual de pisos (proyectores)" };
@@ -16,8 +17,12 @@ async function nx(env, ruta, metodo = "GET", cuerpo) {
 export async function flujos(env) {
   if (!env.NEXOR_API_KEY) return { error: "Falta la clave de Nexor en el servidor" };
   const r = await nx(env, "/workflows");
-  const lista = (r.d.workflows || r.d || []).filter((w) => /^María .+ - Prospección$/.test(w.name)).map((w) => ({ id: w.id, nombre: w.name.replace(/^María /, "").replace(/ - Prospección$/, ""), activo: w.is_active ?? w.active ?? null }));
-  return { flujos: lista.sort((a, b) => a.nombre.localeCompare(b.nombre)) };
+  const todos = r.d.workflows || r.d || [];
+  // Primero la María general: es la que recibe a la landing (llamada.ts). Su función de entrada carga el contexto, deja al lead
+  // en «llamada_ahora» y la llamada sale sola; si el lead es de otro producto, lo mueve a su flujo. Es el recorrido real.
+  const general = todos.filter((w) => w.name === "María - Prospección").map((w) => ({ id: w.id, nombre: "Como llega desde la landing (María general)", activo: w.is_active ?? null, general: true }));
+  const lista = todos.filter((w) => /^María .+ - Prospección$/.test(w.name)).map((w) => ({ id: w.id, nombre: "Directo a " + w.name.replace(/^María /, "").replace(/ - Prospección$/, ""), activo: w.is_active ?? w.active ?? null }));
+  return { flujos: [...general, ...lista.sort((a, b) => a.nombre.localeCompare(b.nombre))] };
 }
 
 export async function probar(env, b, por) {
@@ -26,26 +31,32 @@ export async function probar(env, b, por) {
   if (!/^[0-9a-f-]{36}$/i.test(flujo || "")) return { error: "Elige el flujo de María" };
   const fl = (await flujos(env)).flujos || [];
   if (!fl.some((f) => f.id === flujo)) return { error: "Ese flujo no es una María de prospección" };
-  // 1. Archivar los leads anteriores de este teléfono (reversible)
-  const prev = await nx(env, `/leads?search=${encodeURIComponent(TEL_PRUEBA.slice(3))}`);
-  const archivados = [];
-  for (const l of prev.d.leads || []) { if (String(l.phone || "").replace(/\D/g, "") !== TEL_PRUEBA.slice(1)) continue; const a = await nx(env, `/leads/${l.id}`, "DELETE"); if (a.ok) archivados.push(l.id); }
-  // 2. Lead nuevo con lo mismo que manda la landing
-  const lead = await nx(env, "/leads", "POST", {
-    first_name: "Max", last_name: "Prueba", phone: TEL_PRUEBA, company: "Neisstech (prueba de campaña)", title: "Jefe de mantención",
-    source: `landing-${servicio || "neisstech"}`,
-    metadata: { servicio, servicio_nombre: SERVICIOS[servicio] || servicio, canal_origen: "formulario_web", solicitud: "llamada_inmediata", landing_url: landing,
-      utm_source: "meta", utm_medium: "paid_social", utm_campaign: campana, utm_content: anuncio, utm_term: conjunto, prueba_sistema: `Prueba de ${por} desde la presentación` },
-  });
-  const id = lead.d?.lead?.id;
-  if (!lead.ok || !id) return { error: `Nexor no creó el lead (${lead.status})`, detalle: lead.d };
-  const nuevo = !archivados.includes(id);
-  if (ensayo) return { ok: true, ensayo: true, lead: id, nuevo, archivados: archivados.length };
-  // 3. Asignar al flujo y pedir la llamada ya
-  const as = await nx(env, `/leads/${id}/assign-workflow`, "POST", { workflow_id: flujo, force_touchpoint: true, ...(nuevo ? {} : { restart: true }) });
+  const meta = { servicio, servicio_nombre: SERVICIOS[servicio] || servicio, canal_origen: "formulario_web", solicitud: "llamada_inmediata", landing_url: landing,
+    utm_source: "meta", utm_medium: "paid_social", utm_campaign: campana, utm_content: anuncio, utm_term: conjunto, prueba_sistema: `Prueba de ${por} desde la presentación` };
+  // 1. El contacto de Max (siempre el mismo)
+  const prev = await nx(env, `/leads?search=${encodeURIComponent(TEL_PRUEBA.slice(4))}`);
+  const mio = (prev.d.leads || []).filter((l) => String(l.phone || "").replace(/\D/g, "") === TEL_PRUEBA.slice(1)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))[0];
+  let id = mio?.id, creado = false;
+  if (id) {
+    const actual = await nx(env, `/leads/${id}`); const viejo = actual.d?.lead?.metadata || {};
+    const limpio = Object.fromEntries(Object.keys(viejo).filter((k) => !(k in meta)).map((k) => [k, ""]));
+    const up = await nx(env, `/leads/${id}`, "PATCH", { first_name: "Max", last_name: "Prueba", company: "Neisstech (prueba de campaña)", source: `landing-${servicio || "neisstech"}`, metadata: { ...limpio, ...meta } });
+    if (!up.ok) return { error: `Nexor no actualizó el contacto (${up.status})`, detalle: up.d };
+  } else {
+    if (ensayo) return { ok: true, ensayo: true, crearia: true };
+    const lead = await nx(env, "/leads", "POST", { first_name: "Max", last_name: "Prueba", phone: TEL_PRUEBA, company: "Neisstech (prueba de campaña)", title: "Jefe de mantención", source: `landing-${servicio || "neisstech"}`, metadata: meta });
+    id = lead.d?.lead?.id; creado = true;
+    if (!lead.ok || !id) return { error: `Nexor no creó el contacto (${lead.status})`, detalle: lead.d };
+  }
+  if (ensayo) return { ok: true, ensayo: true, lead: id, creado };
+  // 2. Corrida nueva en el flujo y llamada ya
+  const as = await nx(env, `/leads/${id}/assign-workflow`, "POST", { workflow_id: flujo, force_touchpoint: true, restart: true });
   const t = as.d?.force_touchpoint || {};
-  if (!as.ok || t.applied !== true) return { error: `María no pudo llamar: ${t.code || t.reason || t.error || as.status}`, lead: id };
-  return { ok: true, lead: id, nuevo, archivados: archivados.length };
+  if (as.ok && t.applied === true) return { ok: true, lead: id, creado };
+  // Sin llamada forzada, la María general igual llama sola desde su función de entrada (así funciona la landing): se espera y se revisa.
+  if (as.ok) for (let k = 0; k < 6; k++) { await new Promise((r) => setTimeout(r, 4000)); const h = await nx(env, `/leads/${id}/history?limit=8&order_by=desc`); const ev = (h.d.history || []).filter((x) => Date.now() - Date.parse(x.timestamp) < 90000).map((x) => `${x.activity_type || ""} ${x.type || ""} ${JSON.stringify(x.metadata || {})}`).join(" ");
+    if (/llamada_ahora|call/.test(ev)) return { ok: true, lead: id, creado, via: "funcion" }; }
+  return { error: `María no llamó (${t.code || t.reason || t.error || as.status}). Tu contacto quedó en el flujo; revisa Nexor.`, lead: id };
 }
 
 // Destino de la campaña para la presentación: la landing tal como es, pero sin medir nada. El Worker trae el HTML y antes de
