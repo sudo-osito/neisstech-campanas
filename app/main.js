@@ -8,6 +8,7 @@ import * as IN from "./v-informes.js";
 import * as PR from "./v-presentar.js";
 import * as OV from "./v-organico.js";
 import * as RE from "./v-reuniones.js";
+import * as CO from "./v-costos.js";
 import * as om from "./org-motor.js";
 
 export const API = "https://neisstech-campanas-api.maxpino.workers.dev";
@@ -43,10 +44,10 @@ function entrar(error = "") {
 export async function cargar() {
   app.innerHTML = `<div class="arranque"><img src="logo.svg" alt=""></div>`;
   const [d, c] = await Promise.all([api("/datos"), api("/doc/costos/servicios")]);
-  S.datos = d; S.M = m.prepara(d); S.costosDoc = c.doc; S.costos = c.doc?.datos?.servicios || {};
+  S.datos = d; S.M = m.prepara(d); S.costosDoc = c.doc; S.costos = c.doc?.datos?.servicios || {}; m.aplicaUnidades(S.M, c.doc?.datos?.unidades);
   pintarShell(); render();
 }
-export async function recargarDatos() { const d = await api("/datos"); S.datos = d; S.M = m.prepara(d); }
+export async function recargarDatos() { const d = await api("/datos"); S.datos = d; S.M = m.prepara(d); m.aplicaUnidades(S.M, S.costosDoc?.datos?.unidades); }
 export async function recargarOrg() { const d = await api("/org"); S.org = d; S.O = om.prepara(d); }
 
 // ── Rutas: dos sistemas, cada uno con su barra lateral ──
@@ -59,22 +60,20 @@ const RUTAS = [
   { k: "origen", t: "Origen de leads", i: "origen", v: RE.origen },
   { k: "reuniones", t: "Reuniones", i: "reunion", v: RE.reuniones },
   { k: "remarketing", t: "Remarketing", i: "remarketing", v: T.remarketing },
-  { k: "costos", t: "Costos y margen", i: "costos", v: T.costos },
+  { k: "costos", t: "Costos", i: "costos", v: CO.costos },
   { k: "definiciones", t: "Definiciones", i: "libro", v: T.definiciones },
   { grp: "Presentación" },
   { k: "planes", t: "Planificación", i: "plan", v: PL.lista },
   { k: "informes", t: "Informes a gerencia", i: "informe", v: IN.lista },
 ];
 const RUTAS_ORG = [
-  { grp: "Redes" },
-  { k: "panorama", t: "Panorama", i: "panorama", v: OV.panorama },
-  { k: "bandeja", t: "Bandeja", i: "coment", v: OV.bandeja, cnt: true },
-  { k: "publicaciones", t: "Publicaciones", i: "plan", v: OV.publicaciones },
-  { k: "contenido", t: "Qué funciona", i: "ia", v: OV.contenido },
-  { grp: "Por red", redes: true },
-  { grp: "Sistema" },
-  { k: "conexiones", t: "Conexiones", i: "ajustes", v: OV.conexiones },
+  { k: "resumen", t: "Resumen", i: "panorama", v: OV.resumen },
+  { k: "mensajes", t: "Mensajes", i: "bandeja", v: OV.mensajes, cnt: true },
+  { k: "publicaciones", t: "Publicaciones", i: "cuadricula", v: OV.publicaciones },
+  { k: "analisis", t: "Análisis", i: "analisis", v: OV.analisis },
+  { k: "cuentas", t: "Cuentas", i: "cuentas", v: OV.cuentas },
 ];
+const ORG_VIEJAS = { panorama: "resumen", bandeja: "mensajes", contenido: "analisis", conexiones: "cuentas", red: "publicaciones" };
 const OTRAS = { c: T.campana, plan: PL.editor, informe: IN.editor };
 function ruta() {
   let h = decodeURIComponent(location.hash.slice(1));
@@ -84,7 +83,7 @@ function ruta() {
 }
 function pintarShell() {
   app.innerHTML = `<div class="shell"><aside class="side" id="side"><a class="brand" href="#/panorama"><img src="logo.svg" alt="Neisstech"><span id="brandsub">Marketing<br>Neisstech</span></a>
-    <div class="sistema" role="tablist" aria-label="Sistema"><a href="#/panorama" id="sis-mkt" role="tab">Marketing</a><a href="#/org/panorama" id="sis-org" role="tab">Orgánico</a></div><nav class="nav" id="nav"></nav>
+    <div class="sistema" role="tablist" aria-label="Sistema"><a href="#/panorama" id="sis-mkt" role="tab">Marketing</a><a href="#/org/resumen" id="sis-org" role="tab">Orgánico</a></div><nav class="nav" id="nav"></nav>
     <div class="sidefoot"><div class="row"><span>${esc(S.nombre)}</span><button id="salir">Salir</button></div><div class="row" id="frescura"></div></div></aside>
     <main class="main" id="main"><header class="top"><button class="btn ghost ic menu" id="menu" aria-label="Menú">${icon("menu")}</button><div class="crumbs" id="crumbs"></div><div class="tools" id="tools"></div></header><div class="content" id="content"></div></main></div>`;
   app.querySelector("#salir").onclick = salir;
@@ -93,18 +92,18 @@ function pintarShell() {
   app.querySelector("#frescura").innerHTML = ing ? `<span title="Meta, ARM y Zoho se recogen una vez al día (07:30)">Datos ${hace(ing.en)}</span><span>${fecha(ing.en.slice(0, 10))}</span>` : "Sin datos aún";
 }
 function pintarNav(k, args) {
-  const org = k === "org", v = args[0] || "panorama";
+  const org = k === "org", v = args[0] || "resumen";
   document.getElementById("sis-mkt").className = org ? "" : "on"; document.getElementById("sis-org").className = org ? "on" : "";
   document.getElementById("sis-mkt").setAttribute("aria-selected", !org); document.getElementById("sis-org").setAttribute("aria-selected", org);
   if (org) {
-    const pend = S.O ? S.O.msjs.filter((x) => !x.de_marca && x.estado === "pendiente").length : 0;
-    document.getElementById("nav").innerHTML = RUTAS_ORG.map((r) => r.grp ? `<div class="grp">${r.grp}</div>` + (r.redes ? om.REDES.map((z) => `<a class="${v === "red" && (args[1] || "instagram") === z.k ? "on" : ""}" href="#/org/red/${z.k}"><span class="rdot" style="--rc:${z.c}"></span><span class="t">${z.t}</span>${z.sinConectar ? `<span class="cnt">sin conectar</span>` : ""}</a>`).join("") : "") :
-      `<a href="#/org/${r.k}" class="${v === r.k ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.cnt && pend ? `<span class="badge">${pend}</span>` : ""}</a>`).join("");
+    const pend = S.O ? om.conversaciones(S.O).filter((c) => c.estado === "pendiente").length : 0;
+    document.getElementById("nav").innerHTML = RUTAS_ORG.map((r) => `<a href="#/org/${r.k}" class="${v === r.k ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.cnt && pend ? `<span class="badge">${pend}</span>` : ""}</a>`).join("");
     return;
   }
-  const cs = [...S.M.campanas].sort((a, b) => (b.desde || "").localeCompare(a.desde || ""));
+  // En la barra solo las campañas encendidas; las pasadas viven en Campañas (y la que estás mirando se muestra aunque esté apagada).
+  const cs = S.M.campanas.filter((c) => c.estado === "ACTIVE" || (k === "c" && args[0] === c.id)).sort((a, b) => (b.desde || "").localeCompare(a.desde || ""));
   document.getElementById("nav").innerHTML = RUTAS.map((r) => r.grp ? `<div class="grp">${r.grp}</div>` :
-    `<a href="#/${r.k}" class="${k === r.k || (r.k === "campanas" && k === "c") || (r.k === "planes" && k === "plan") || (r.k === "informes" && k === "informe") ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.k === "campanas" ? `<span class="cnt">${cs.length}</span>` : ""}</a>` +
+    `<a href="#/${r.k}" class="${k === r.k || (r.k === "campanas" && k === "c") || (r.k === "planes" && k === "plan") || (r.k === "informes" && k === "informe") ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.k === "campanas" ? `<span class="cnt">${S.M.campanas.length}</span>` : ""}</a>` +
     (r.sub ? cs.map((c) => `<a class="sub ${k === "c" && args[0] === c.id ? "on" : ""}" href="#/c/${c.id}/resumen" title="${esc(c.nombre)}"><span class="dot ${c.estado === "ACTIVE" ? "on" : ""}"></span><span class="t">${esc(c.nombre.replace(/ \| Leads/, ""))}</span></a>`).join("") : "")).join("");
 }
 // Filtros globales (período y servicio) para las vistas de medición
@@ -126,37 +125,38 @@ function conectarFiltro(el) {
   el.querySelector("#f-red")?.addEventListener("change", (e) => { OV.OF.red = e.target.value; render(); });
 }
 
-let ultimo = "";
+let ultimo = "", turno = 0;
 export async function render() {
   const { k, args } = ruta();
   if (k === "p") return PR.publica(app, args[0]);
   if (!S.token) return entrar();
   if (!S.datos) return cargar().catch((e) => entrar(e.message));
+  if (k === "org" && ORG_VIEJAS[args[0]]) { history.replaceState(null, "", "#/org/" + ORG_VIEJAS[args[0]]); return render(); }
   if (k === "org" && !S.O) { try { await recargarOrg(); } catch (e) { aviso(e.message, true); } }
   if (!document.getElementById("content")) pintarShell();
   pintarNav(k, args);
   document.getElementById("side").classList.remove("open");
-  const org = k === "org", r = org ? RUTAS_ORG.find((x) => x.k === (args[0] || "panorama")) || (args[0] === "red" ? { t: "Por red", v: OV.porRed } : RUTAS_ORG[1]) : RUTAS.find((x) => x.k === k), v = r?.v || OTRAS[k] || T.panorama;
+  const org = k === "org", r = org ? RUTAS_ORG.find((x) => x.k === (args[0] || "resumen")) || RUTAS_ORG[0] : RUTAS.find((x) => x.k === k), v = r?.v || OTRAS[k] || T.panorama;
   document.getElementById("brandsub").innerHTML = org ? "Orgánico<br>Redes" : "Marketing<br>Campañas";
   const fr = org ? S.O?.corrida?.en : S.datos.ingesta?.en;
   document.getElementById("frescura").innerHTML = fr ? `<span title="${org ? "Instagram, Facebook y YouTube se recogen una vez al día (07:40)" : "Meta, ARM y Zoho se recogen una vez al día (07:30)"}">Datos ${hace(fr)}</span><span>${fecha(fr.slice(0, 10))}</span>` : "Sin datos aún";
   document.title = (org ? "Orgánico" : "Marketing") + " · Neisstech";
   const cont = document.getElementById("content"), tools = document.getElementById("tools"), crumbs = document.getElementById("crumbs");
   await Promise.all([PL.vaciar(), IN.vaciarInforme()]);   // lo que quedó escrito se guarda antes de cambiar de vista
-  const clave = location.hash;
+  const clave = location.hash, yo = ++turno;
   const cambia = ultimo !== k + args.join("/");
   const espera = cambia ? setTimeout(() => { cont.innerHTML = `<div class="empty"><div class="arranque" style="min-height:40vh"><img src="logo.svg" alt="Cargando"></div></div>`; cont.removeAttribute("data-ruta"); }, 150) : null;
   try {
     const ctx = { S, M: S.M, O: S.O, args: org ? args.slice(1) : args, api, nav, filtro, render, recargarOrg };
     const out = await v(ctx);
     clearTimeout(espera);
-    if (clave !== location.hash) return;   // el usuario ya navegó a otra parte
+    if (yo !== turno) return;   // empezó otra vista mientras esta cargaba
     crumbs.innerHTML = out.crumbs || `<b>${esc(r?.t || "")}</b>`;
     tools.innerHTML = out.tools ?? herramientasFiltro(out.filtro || {}) + (out.toolsExtra || "");
     cont.innerHTML = out.html;
     conectarFiltro(tools);
     out.wire?.(cont, tools, ctx);
-    cont.dataset.ruta = clave;
+    cont.dataset.ruta = location.hash;
     if (cambia) document.getElementById("main").scrollTo({ top: 0 });
     ultimo = k + args.join("/");
   } catch (e) { clearTimeout(espera); console.error(e); crumbs.innerHTML = `<b>${esc(r?.t || "")}</b>`; tools.innerHTML = ""; cont.dataset.ruta = clave; cont.innerHTML = `<div class="empty"><h3>No se pudo cargar esta vista</h3><p>${esc(e.message)}</p></div>`; }

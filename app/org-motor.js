@@ -108,3 +108,45 @@ export function semanal(O, f, r = "") {
 // Leads que el ARM atribuye a redes orgánicas (códigos de origen /o/ del ARM con canal orgánico, o fuente de una red).
 export const ORG_RE = /organico|org[aá]nico|instagram|facebook|youtube|linkedin|tiktok|redes/i;
 export const leadsOrganicos = (leads, f) => (leads || []).filter((l) => (l.creado || "").slice(0, 10) >= f.desde && (l.creado || "").slice(0, 10) <= f.hasta && !l.de_campana && ORG_RE.test(`${l.fuente || ""} ${l.canal || ""}`));
+
+// ── Período anterior del mismo largo (para comparar); con «todo el historial» no hay comparación ──
+export function anterior(f) {
+  if (f.desde <= "2000-01-01") return null;
+  const d = new Date(f.desde + "T12:00:00Z"), h = new Date(f.hasta + "T12:00:00Z"), largo = Math.round((h - d) / 864e5) + 1;
+  const ph = new Date(d); ph.setUTCDate(ph.getUTCDate() - 1); const pd = new Date(ph); pd.setUTCDate(pd.getUTCDate() - largo + 1);
+  return { desde: pd.toISOString().slice(0, 10), hasta: ph.toISOString().slice(0, 10) };
+}
+// Totales de las redes elegidas en un período (para el resumen y su comparación)
+export function totales(O, f, redes) {
+  const R = redes.map((k) => resumenRed(O, k, f)), s = (k) => { const v = R.map((x) => x[k]).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+  const seg = R.reduce((a, x) => a + (x.seg.hoy || 0), 0), pubs = s("pubs"), inter = s("inter");
+  return { seguidores: seg, nuevos: R.every((x) => x.seg.delta != null) ? R.reduce((a, x) => a + x.seg.delta, 0) : null, pubs, inter, vistas: s("vistas"), tasa: pubs && inter != null && seg ? inter / pubs / seg : null };
+}
+// Constancia: días con publicación por red en las últimas N semanas
+export function constancia(O, redes, semanas = 12, hoy = new Date()) {
+  const fin = enChile(hoy.toISOString()).f, ini = new Date(semana(fin) + "T12:00:00Z"); ini.setUTCDate(ini.getUTCDate() - 7 * (semanas - 1));
+  const desde = ini.toISOString().slice(0, 10), dias = {};
+  for (const p of O.pubs) if (!p.ruido && redes.includes(p.red) && p.f >= desde && p.f <= fin) (dias[p.f] ||= []).push(p.red);
+  const cols = [];
+  for (let w = 0; w < semanas; w++) { const c = []; for (let d = 0; d < 7; d++) { const x = new Date(ini); x.setUTCDate(x.getUTCDate() + w * 7 + d); const f = x.toISOString().slice(0, 10); c.push({ f, redes: dias[f] || [], futuro: f > fin }); } cols.push(c); }
+  const ultima = {}; for (const p of O.pubs) if (!p.ruido && (!ultima[p.red] || p.f > ultima[p.red])) ultima[p.red] = p.f;
+  return { cols, ultima, total: Object.values(dias).reduce((a, x) => a + x.length, 0) };
+}
+// ── Conversaciones de la bandeja: un comentario con sus respuestas, o un hilo de mensajes privados ──
+export function conversaciones(O) {
+  const hilos = new Map();
+  for (const x of O.msjs) {
+    if (x.padre) continue;
+    const k = x.tipo === "mensaje" ? "h:" + (x.hilo || x.id) : x.id;
+    if (!hilos.has(k)) hilos.set(k, []);
+    hilos.get(k).push(x);
+  }
+  return [...hilos.entries()].map(([k, xs]) => {
+    xs.sort((a, b) => a.en.localeCompare(b.en));
+    const suyos = xs.filter((x) => !x.de_marca), ult = suyos.at(-1) || xs.at(-1), primero = suyos[0] || xs[0];
+    const msgs = xs.flatMap((x) => [x, ...x.respuestas]).sort((a, b) => a.en.localeCompare(b.en));
+    const estado = suyos.some((x) => x.estado === "pendiente") ? "pendiente" : suyos.every((x) => x.estado === "archivado") ? "archivado" : "respondido";
+    return { id: ult.id, k, red: ult.red, tipo: ult.tipo, autor: suyos.find((x) => x.autor)?.autor || null, ultimo: ult, primero, msgs, items: suyos, estado, en: ult.en, pub: primero.pub, asignado: ult.asignado || null, nota: ult.nota || "", sugerencia: ult.sugerencia, f: ult.f,
+      espera: estado === "pendiente" ? (Date.now() - new Date(primero.en)) / 36e5 : null };
+  }).filter((c) => c.items.length);
+}

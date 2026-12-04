@@ -45,7 +45,9 @@ export async function recoger(env, por = "cron") {
   const pub = (p) => { resumen.pubs++; st.push(db.prepare("INSERT OR REPLACE INTO org_pubs (id, red, fecha, tipo, texto, enlace, miniatura, datos) VALUES (?,?,?,?,?,?,?,?)").bind(p.id, p.red, p.fecha, p.tipo, txt(p.texto, 4000), p.enlace || "", p.miniatura || "", JSON.stringify(p.extra || {}))); };
   const pubDia = (id, m) => st.push(db.prepare("INSERT OR REPLACE INTO org_pub_dia (pub_id, fecha, likes, comentarios, compartidos, guardados, vistas, alcance, interacciones) VALUES (?,?,?,?,?,?,?,?,?)").bind(id, f, m.likes ?? null, m.comentarios ?? null, m.compartidos ?? null, m.guardados ?? null, m.vistas ?? null, m.alcance ?? null, m.interacciones ?? null));
   // Un mensaje nuevo entra como pendiente; uno que ya existe solo actualiza su texto y sus datos (nunca pisa la gestión del equipo).
-  const msj = (x) => { resumen.msjs++; st.push(db.prepare(`INSERT INTO org_msjs (id, red, tipo, pub_id, hilo, padre, autor, autor_id, texto, en, de_marca, estado, datos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+  // Sin el permiso de comentarios Meta no dice quién comentó: un comentario con los datos de contacto de Neisstech es de la marca.
+  const DE_MARCA = /sac@neisstech\.com|www\.neisstech\.com/i;
+  const msj = (x) => { resumen.msjs++; if (DE_MARCA.test(x.texto || "")) x.de_marca = true; st.push(db.prepare(`INSERT INTO org_msjs (id, red, tipo, pub_id, hilo, padre, autor, autor_id, texto, en, de_marca, estado, datos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET texto = excluded.texto, autor = COALESCE(excluded.autor, org_msjs.autor), datos = excluded.datos, de_marca = MAX(org_msjs.de_marca, excluded.de_marca)`).bind(x.id, x.red, x.tipo, x.pub_id || null, x.hilo || null, x.padre || null, x.autor || null, x.autor_id || null, txt(x.texto, 8000), x.en, x.de_marca ? 1 : 0, x.de_marca ? "marca" : "pendiente", JSON.stringify(x.extra || {}))); };
 
   // Instagram

@@ -101,10 +101,16 @@ export function embudoMarketing(leads) {
 // Negocios únicos ligados a un grupo de leads
 export function negociosDe(M, leads) { const s = new Map(); for (const l of leads) for (const id of l.negocio_ids || []) { const n = M.neg.get(id); if (n) s.set(id, n); } return [...s.values()]; }
 
+// Costo directo de un negocio según cómo se cobra su servicio: por unidad (× unidades de la cotización), por negocio (fijo) o % de la venta.
+export const unidadesDe = (n) => n.unidades_manual ?? n.unidades ?? null;
 export function costoServicio(costos, n) {
-  const c = costos?.[n.servicio]; if (!c || c.valor === "" || c.valor == null || n.monto == null) return null;
-  return c.tipo === "monto" ? +c.valor : (n.monto * +c.valor) / 100;
+  const c = costos?.[n.servicio]; if (!c || c.valor === "" || c.valor == null) return null;
+  if (c.tipo === "unidad") { const u = unidadesDe(n); return u == null ? null : +c.valor * u; }
+  if (c.tipo === "monto" || c.tipo === "negocio") return +c.valor;
+  return n.monto == null ? null : (n.monto * +c.valor) / 100;
 }
+// Unidades escritas a mano en Costos (cuando la cotización no las trae o están mal): pisan las de Zoho.
+export function aplicaUnidades(M, manual = {}) { for (const n of M.negocios) { const v = manual?.[n.id]; n.unidades_manual = v === "" || v == null ? null : +v; } }
 // El cruce completo: costo real vs lo que llegaron a ser los leads del período.
 export function negocio(M, f, costos = {}) {
   const ads = anunciosDe(M, f), mt = meta(M, f, ads), L = leadsDe(M, f), E = embudoMarketing(L), N = negociosDe(M, L);

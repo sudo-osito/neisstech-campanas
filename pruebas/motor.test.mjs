@@ -23,6 +23,12 @@ ok(R.length === d.reuniones.length, `reuniones: todas en el período abierto (${
 ok(new Set(d.reuniones.map((r) => r.id)).size === d.reuniones.length && !d.reuniones.some((r) => r.origen === "nexor" && d.reuniones.some((x) => x.id === "arm_n:" + r.id.slice(3))), "reuniones: sin duplicados Nexor/ARM");
 ok(m.agrupaReuniones(M, R, (r) => r.anfitrion).reduce((s, g) => s + g.total, 0) === R.length, "reuniones: Σ anfitriones = total");
 for (const dim of Object.keys(m.ORIGENES)) ok(m.porOrigen(M, T, dim).reduce((s, x) => s + x.leads, 0) === m.leadsDe(M, T, { soloCampana: false }).length, `origen por ${dim}: Σ = total de leads`);
+// Costos (5-dic): por unidad usa las unidades de la cotización, y las escritas a mano las pisan
+const nu = { servicio: "safetygate", monto: 5e6, unidades: 10 };
+ok(m.costoServicio({ safetygate: { tipo: "unidad", valor: 200000 } }, nu) === 2e6, "costo por unidad: 10 × $200.000");
+ok(m.costoServicio({ safetygate: { tipo: "unidad", valor: 200000 } }, { ...nu, unidades_manual: 4 }) === 8e5, "costo por unidad: unidades a mano pisan las de Zoho");
+ok(m.costoServicio({ safetygate: { tipo: "unidad", valor: 200000 } }, { ...nu, unidades: null }) === null, "costo por unidad sin unidades: falta dato, no cero");
+ok(d.negocios.some((n) => n.unidades != null), `unidades desde Zoho en ${d.negocios.filter((n) => n.unidades != null).length} negocios`);
 const gan = d.negocios.filter((n) => n.grupo === "ganado" && n.lead_ids.length);
 const f = (x) => "$" + Math.round(x || 0).toLocaleString("es-CL");
 console.log(`\nResumen: costo real ${f(N.meta.costo)} · leads ${N.leads} · reuniones hechas ${E[3].llegaron} · negocio ${E[4].llegaron} · ganados ${N.ganados} · venta ${f(N.venta)} · ROAS ${N.roas?.toFixed(2)} · CPA real ${f(N.cpaReal)}`);
