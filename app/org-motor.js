@@ -1,10 +1,10 @@
 // Motor del Sistema Orgánico: funciones puras sobre lo que entrega GET /org. Sin red ni DOM (lo prueba pruebas/organico.test.mjs).
 export const REDES = [
-  { k: "instagram", t: "Instagram", c: "#C13584", usuario: "@neisstech", url: "https://instagram.com/neisstech/" },
-  { k: "facebook", t: "Facebook", c: "#1877F2", usuario: "Neisstech.Chile", url: "https://facebook.com/Neisstech.Chile/" },
-  { k: "youtube", t: "YouTube", c: "#E62117", usuario: "@neisstech", url: "https://youtube.com/@neisstech" },
-  { k: "linkedin", t: "LinkedIn", c: "#0A66C2", usuario: "neisstech-spa", url: "https://linkedin.com/company/neisstech-spa", sinConectar: true },
-  { k: "tiktok", t: "TikTok", c: "#111111", usuario: "@neisstechspa", url: "https://tiktok.com/@neisstechspa", sinConectar: true },
+  { k: "instagram", t: "Instagram", c: "#E4405F", usuario: "@neisstech", url: "https://instagram.com/neisstech/" },
+  { k: "facebook", t: "Facebook", c: "#0866FF", usuario: "Neisstech.Chile", url: "https://facebook.com/Neisstech.Chile/" },
+  { k: "youtube", t: "YouTube", c: "#FF0000", usuario: "@neisstech", url: "https://youtube.com/@neisstech" },
+  { k: "linkedin", t: "LinkedIn", c: "#0A66C2", usuario: "neisstech-spa", url: "https://linkedin.com/company/neisstech-spa" },
+  { k: "tiktok", t: "TikTok", c: "#000000", usuario: "@neisstechspa", url: "https://tiktok.com/@neisstechspa" },
 ];
 export const red = (k) => REDES.find((r) => r.k === k) || { k, t: k, c: "#6B7685" };
 export const TIPOS = { reel: "Reel", video: "Video", short: "Short", carrusel: "Carrusel", imagen: "Imagen", texto: "Texto" };

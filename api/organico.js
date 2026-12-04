@@ -40,7 +40,7 @@ async function intento(permisos, clave, fn) {
 
 // ── Recolección ───────────────────────────────────────────────────────────────
 export async function recoger(env, por = "cron") {
-  const db = env.DB, f = hoyCL(), st = [], permisos = {}, resumen = { pubs: 0, msjs: 0 };
+  const db = env.DB, f = hoyCL(), st = [], permisos = {}, resumen = { pubs: 0, msjs: 0 }, vigentes = {};
   const cuenta = (red, d) => st.push(db.prepare("INSERT OR REPLACE INTO org_cuentas (red, fecha, seguidores, siguiendo, publicaciones, datos) VALUES (?,?,?,?,?,?)").bind(red, f, d.seguidores ?? null, d.siguiendo ?? null, d.publicaciones ?? null, JSON.stringify(d.extra || {})));
   const pub = (p) => { resumen.pubs++; st.push(db.prepare("INSERT OR REPLACE INTO org_pubs (id, red, fecha, tipo, texto, enlace, miniatura, datos) VALUES (?,?,?,?,?,?,?,?)").bind(p.id, p.red, p.fecha, p.tipo, txt(p.texto, 4000), p.enlace || "", p.miniatura || "", JSON.stringify(p.extra || {}))); };
   const pubDia = (id, m) => st.push(db.prepare("INSERT OR REPLACE INTO org_pub_dia (pub_id, fecha, likes, comentarios, compartidos, guardados, vistas, alcance, interacciones) VALUES (?,?,?,?,?,?,?,?,?)").bind(id, f, m.likes ?? null, m.comentarios ?? null, m.compartidos ?? null, m.guardados ?? null, m.vistas ?? null, m.alcance ?? null, m.interacciones ?? null));
@@ -55,6 +55,7 @@ export async function recoger(env, por = "cron") {
   const perfil = await intento(permisos, "ig_perfil", () => graph(env, IG, { fields: "username,followers_count,follows_count,media_count,profile_picture_url" }));
   if (perfil) cuenta("instagram", { seguidores: perfil.followers_count, siguiendo: perfil.follows_count, publicaciones: perfil.media_count, extra: { usuario: perfil.username, foto: perfil.profile_picture_url } });
   const medios = await intento(permisos, "ig_publicaciones", () => todasLasPaginas(env, `${IG}/media`, { fields: "id,caption,media_type,media_product_type,timestamp,like_count,comments_count,permalink,thumbnail_url,media_url", limit: "100" }));
+  if (medios) vigentes.instagram = medios.map((m) => "ig_" + m.id);
   for (const m of medios || []) {
     const tipo = m.media_product_type === "REELS" ? "reel" : m.media_type === "CAROUSEL_ALBUM" ? "carrusel" : m.media_type === "VIDEO" ? "video" : "imagen";
     pub({ id: "ig_" + m.id, red: "instagram", fecha: m.timestamp, tipo, texto: m.caption, enlace: m.permalink, miniatura: m.thumbnail_url || (m.media_type !== "VIDEO" ? m.media_url : ""), extra: { media_id: m.id } });
@@ -96,6 +97,7 @@ export async function recoger(env, por = "cron") {
   const pag = await intento(permisos, "fb_pagina", () => graph(env, PG, { fields: "name,fan_count,followers_count,link" }));
   if (pag) cuenta("facebook", { seguidores: pag.followers_count ?? pag.fan_count, extra: { nombre: pag.name, me_gusta: pag.fan_count, enlace: pag.link } });
   const posts = await intento(permisos, "fb_publicaciones", () => todasLasPaginas(env, `${PG}/published_posts`, { fields: "id,created_time,message,story,full_picture,permalink_url,status_type", limit: "100" }));
+  if (posts) vigentes.facebook = posts.map((p) => "fb_" + p.id);
   for (const p of posts || []) pub({ id: "fb_" + p.id, red: "facebook", fecha: p.created_time, tipo: /video/.test(p.status_type || "") ? "video" : /photo/.test(p.status_type || "") ? "imagen" : "texto", texto: p.message || p.story, enlace: p.permalink_url, miniatura: p.full_picture, extra: { post_id: p.id, status: p.status_type, es_cambio_perfil: !p.message && /updated their (cover|profile)/.test(p.story || "") } });
   await intento(permisos, "fb_metricas_pub", async () => {
     for (const p of posts || []) {
@@ -127,16 +129,29 @@ export async function recoger(env, por = "cron") {
   // YouTube conectado por OAuth: todo el canal, comentarios y métricas. Si no, el feed público.
   const ytOk = await intento(permisos, "yt_oauth", async () => { if (!(await recogerYoutube(env, { pub, pubDia, cuenta, msj, st, f }))) throw new FaltaPermiso("YouTube sin conectar"); return true; });
   if (!ytOk) {
-  // YouTube: el feed público (últimos 15 videos, vistas y me gusta) y los suscriptores de la página del canal.
-  // Comentarios, minutos vistos y responder necesitan conectar la cuenta de Google del canal (OAuth).
+  // YouTube sin credenciales: TODOS los videos y shorts del canal (listado de la página), con fecha exacta desde «player»
+  // una sola vez por video. El feed RSS (últimos 15) solo aporta los me gusta, que el listado no trae.
   await intento(permisos, "yt_videos", async () => {
-    const x = await (await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${CUENTAS.youtube}`)).text();
-    for (const e of x.split("<entry>").slice(1)) {
-      const g = (re) => re.exec(e)?.[1];
-      const id = g(/<yt:videoId>([^<]+)/), corto = /\/shorts\//.test(g(/<link rel="alternate" href="([^"]+)/) || "");
-      pub({ id: "yt_" + id, red: "youtube", fecha: g(/<published>([^<]+)/), tipo: corto ? "short" : "video", texto: [g(/<title>([^<]*)/), g(/<media:description>([\s\S]*?)<\/media:description>/)].filter(Boolean).join("\n\n").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"), enlace: g(/<link rel="alternate" href="([^"]+)/), miniatura: g(/<media:thumbnail url="([^"]+)/), extra: { video_id: id } });
-      pubDia("yt_" + id, { vistas: +(g(/views="(\d+)"/) ?? 0), likes: g(/<media:starRating count="(\d+)"/) != null ? +g(/<media:starRating count="(\d+)"/) : null });
+    const L = await listarYoutube(), conocidos = new Map((await db.prepare("SELECT id, fecha, tipo, texto, miniatura, datos FROM org_pubs WHERE red = 'youtube'").all()).results.map((r) => [r.id, r]));
+    const megusta = {}, fechaRss = {}, vistasRss = {};   // el feed trae los últimos 15: todo video nuevo pasa por aquí con su fecha exacta
+    try { const x = await (await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${CUENTAS.youtube}`)).text(); for (const e of x.split("<entry>").slice(1)) { const id = /<yt:videoId>([^<]+)/.exec(e)?.[1], c = /<media:starRating count="(\d+)"/.exec(e)?.[1]; if (id && c != null) megusta[id] = +c; if (id) { fechaRss[id] = /<published>([^<]+)/.exec(e)?.[1]; const vw = /<media:statistics views="(\d+)"/.exec(e)?.[1]; if (vw != null) vistasRss[id] = +vw; } } } catch {}
+    let llamadas = 0;
+    const previas = new Map((await db.prepare("SELECT pub_id, vistas FROM org_pub_dia WHERE pub_id LIKE 'yt_%' AND vistas IS NOT NULL ORDER BY fecha").all()).results.map((r) => [r.pub_id, r.vistas]));
+    const player = async (id) => { for (let i = 0; i < 3; i++) { const x = await playerYoutube(L.key, L.ver, id).catch(() => null); if (x) return x; await new Promise((r) => setTimeout(r, 400)); } return null; };
+    for (const v of L.videos) {
+      const k = "yt_" + v.id, ya = conocidos.get(k), d = ya ? JSON.parse(ya.datos || "{}") : {};
+      let info = null;
+      if ((!ya?.fecha || !d.segundos || v.vistas == null) && llamadas < 25) { llamadas++; info = await player(v.id); if (!info) (resumen.yt_sin_detalle ||= []).push(v.id); }
+      const seg = info?.segundos || d.segundos || null;
+      const exactas = info?.vistas ?? v.vistas ?? vistasRss[v.id] ?? null, aprox = exactas == null && v.aprox != null;
+      pub({ id: k, red: "youtube", fecha: ya?.fecha || info?.fecha || fechaRss[v.id] || null, tipo: v.corto ? "short" : "video",
+        texto: info ? [info.titulo, info.descripcion].filter(Boolean).join("\n\n") : ya?.texto || v.titulo, enlace: v.corto ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`,
+        miniatura: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, extra: { video_id: v.id, segundos: seg, vistas_aprox: aprox || undefined } });
+      // Vistas: exactas (player, listado o RSS); si YouTube no responde, la cifra pública redondeada (marcada) o la última conocida
+      pubDia(k, { vistas: exactas ?? (aprox ? v.aprox : previas.get(k) ?? null), likes: megusta[v.id] ?? null });
     }
+    vigentes.youtube = L.videos.map((v) => "yt_" + v.id);
+    resumen.youtube = { videos: L.videos.length, consultas: llamadas };
   });
   await intento(permisos, "yt_canal", async () => {
     const h = await (await fetch(`https://www.youtube.com/channel/${CUENTAS.youtube}`, { headers: { "User-Agent": "Mozilla/5.0 (Macintosh)", "Accept-Language": "es", Cookie: "CONSENT=YES+1" } })).text();
@@ -146,9 +161,28 @@ export async function recoger(env, por = "cron") {
     cuenta("youtube", { seguidores: nn, extra: { canal: CUENTAS.yt_handle } });
   });
   } else { permisos.yt_videos = { ok: true }; permisos.yt_canal = { ok: true }; }
-  permisos.linkedin = { ok: false, falta: true, nota: "LinkedIn necesita la Community Management API aprobada para la página de Neisstech." };
-  permisos.tiktok = { ok: false, falta: true, nota: "TikTok necesita conectar la cuenta @neisstechspa con TikTok for Developers (Display API)." };
+  // LinkedIn (página pública): seguidores y publicaciones recientes. No se borra lo que ya no aparece: la vista pública muestra solo las últimas.
+  await intento(permisos, "li_publico", async () => {
+    const L = await leerLinkedIn();
+    if (L.seguidores != null) cuenta("linkedin", { seguidores: L.seguidores, extra: { pagina: "neisstech-spa" } });
+    for (const p of L.pubs) {
+      pub({ id: "li_" + p.id, red: "linkedin", fecha: p.fecha, tipo: p.video ? "video" : p.miniatura ? "imagen" : "texto", texto: p.texto, enlace: `https://www.linkedin.com/feed/update/urn:li:activity:${p.id}/`, miniatura: p.miniatura, extra: { activity: p.id } });
+      pubDia("li_" + p.id, { likes: p.reacciones, comentarios: p.comentarios });
+    }
+    resumen.linkedin = L.pubs.length;
+  });
+  // TikTok (perfil público): todos los videos con reproducciones.
+  await intento(permisos, "tt_publico", async () => {
+    const T = await leerTikTok();
+    cuenta("tiktok", { seguidores: null, publicaciones: T.videos.length, extra: { usuario: "@neisstechspa", nota: "TikTok oculta los seguidores en lo público" } });
+    for (const v of T.videos) { pub({ id: "tt_" + v.id, red: "tiktok", fecha: v.fecha, tipo: "video", texto: v.texto, enlace: `https://www.tiktok.com/@neisstechspa/video/${v.id}`, miniatura: v.miniatura, extra: { video_id: v.id } }); pubDia("tt_" + v.id, { vistas: v.vistas }); }
+    vigentes.tiktok = T.videos.map((v) => "tt_" + v.id);
+    resumen.tiktok = T.videos.length;
+  });
+  permisos.linkedin = { ok: false, falta: true, nota: "Historial completo, impresiones, comentarios y responder necesitan la Community Management API." };
+  permisos.tiktok = { ok: false, falta: true, nota: "Seguidores, me gusta, comentarios y audiencia necesitan la Display API de TikTok." };
 
+  for (const [red, ids] of Object.entries(vigentes)) if (ids.length) st.push(db.prepare("DELETE FROM org_pubs WHERE red = ? AND id NOT IN (SELECT value FROM json_each(?))").bind(red, JSON.stringify(ids)));
   st.push(db.prepare("INSERT INTO org_corridas (en, por, resumen, permisos) VALUES (?,?,?,?)").bind(ahora(), por, JSON.stringify(resumen), JSON.stringify(permisos)));
   await lote(db, st);
   // Un comentario nuestro (respondido desde la red) cierra el pendiente al que responde.
@@ -362,4 +396,66 @@ export async function webhookMeta(env, req, ctx) {
   const u = await env.DB.prepare("SELECT en FROM org_corridas ORDER BY id DESC LIMIT 1").first();
   if (!u || Date.now() - new Date(u.en) > 2 * 60e3) ctx.waitUntil(recoger(env, "tiempo real"));
   return new Response("ok", { status: 200 });
+}
+
+// ── YouTube sin credenciales: el listado completo del canal (videos y shorts) como lo carga la página de YouTube ──
+// El feed RSS trae solo los últimos 15. La fecha exacta, la duración y las vistas exactas salen de «player», una vez por video nuevo.
+const YT_H = { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36", "Accept-Language": "es-CL,es;q=0.9", Cookie: "CONSENT=YES+1" };
+const vistasAprox = (t) => { const m = /^([\d.,]+)\s*(K|M|mil)/i.exec(String(t || "").trim()); if (!m) return null; return Math.round(parseFloat(m[1].replace(",", ".")) * (/M/i.test(m[2]) ? 1e6 : 1e3)); };
+const vistasTxt = (t) => { const s = String(t || ""); if (/sin vistas|no views/i.test(s)) return 0; const m = /^([\d.,]+)\s*(K|M|mil)?/i.exec(s.trim()); if (!m) return null; return m[2] ? null : +m[1].replace(/[.,]/g, ""); };   // abreviado (1,4 K) = no exacto
+export async function listarYoutube(handle = CUENTAS.yt_handle) {
+  const out = new Map(); let key, ver;
+  const walk = (o, corto, sig) => {
+    if (!o || typeof o !== "object") return;
+    if (o.lockupViewModel?.contentId) { const l = o.lockupViewModel, md = l.metadata?.lockupMetadataViewModel; const filas = md?.metadata?.contentMetadataViewModel?.metadataRows || [];
+      const vt = filas[0]?.metadataParts?.[0]?.text?.content; out.set(l.contentId, { id: l.contentId, titulo: md?.title?.content || "", vistas: vistasTxt(vt), aprox: vistasAprox(vt), corto: false }); }
+    if (o.shortsLockupViewModel) { const s = o.shortsLockupViewModel, id = s.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId; const vt = s.overlayMetadata?.secondaryText?.content; if (id) out.set(id, { id, titulo: s.overlayMetadata?.primaryText?.content || "", vistas: vistasTxt(vt), aprox: vistasAprox(vt), corto: true }); }
+    if (o.continuationItemRenderer) sig.push(o.continuationItemRenderer.continuationEndpoint?.continuationCommand?.token);
+    for (const k in o) if (k !== "continuationItemRenderer") walk(o[k], corto, sig);
+  };
+  for (const tab of ["videos", "shorts"]) {
+    const html = await (await fetch(`https://www.youtube.com/${handle}/${tab}`, { headers: YT_H })).text();
+    const m = /var ytInitialData = (\{.*?\});<\/script>/s.exec(html); if (!m) throw new Error("YouTube cambió su página: no se pudo leer el listado");
+    key ||= /"INNERTUBE_API_KEY":"([^"]+)"/.exec(html)?.[1]; ver ||= /"INNERTUBE_CLIENT_VERSION":"([^"]+)"/.exec(html)?.[1];
+    let sig = []; walk(JSON.parse(m[1]), tab === "shorts", sig);
+    for (let pagina = 0; sig[0] && pagina < 20; pagina++) {
+      const c = sig[0]; sig = [];
+      const r = await (await fetch(`https://www.youtube.com/youtubei/v1/browse?key=${key}`, { method: "POST", headers: { ...YT_H, "Content-Type": "application/json" }, body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: ver, hl: "es", gl: "CL" } }, continuation: c }) })).json();
+      walk(r, tab === "shorts", sig);
+    }
+  }
+  return { videos: [...out.values()], key, ver };
+}
+export async function playerYoutube(key, ver, id) {
+  const r = await (await fetch(`https://www.youtube.com/youtubei/v1/player?key=${key}`, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0" }, body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: ver } }, videoId: id }) })).json();   // con hl/gl YouTube no entrega el detalle a Cloudflare
+  const mf = r.microformat?.playerMicroformatRenderer, vd = r.videoDetails;
+  if (!vd) return null;
+  return { fecha: mf?.publishDate || mf?.uploadDate || null, vistas: vd.viewCount != null ? +vd.viewCount : null, segundos: +vd.lengthSeconds || null, titulo: vd.title, descripcion: vd.shortDescription || "", miniatura: vd.thumbnail?.thumbnails?.at(-1)?.url };
+}
+
+// ── LinkedIn y TikTok sin credenciales: lo que muestran sus páginas públicas ──
+// LinkedIn: seguidores y publicaciones recientes de la página (la vista pública muestra solo las últimas; el historial se acumula día a día).
+// TikTok: el perfil para insertar trae todos los videos con reproducciones. TikTok oculta los seguidores en lo público: quedan sin dato, nunca en 0.
+const NAV = { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36", "Accept-Language": "es-CL,es;q=0.9" };
+const desHtml = (s) => String(s || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/[ \t]+/g, " ").replace(/\n\s+/g, "\n").trim();
+export async function leerLinkedIn(slug = "neisstech-spa") {
+  const r = await fetch(`https://www.linkedin.com/company/${slug}`, { headers: NAV, redirect: "follow" });
+  const h = await r.text();
+  if (!r.ok || !/data-activity-urn/.test(h)) throw new Error(`LinkedIn no mostró la página pública (${r.status})`);
+  const seg = /([\d.,]+)\s*(?:seguidores|followers)/.exec(h)?.[1];
+  const pubs = [], vistos = new Set();
+  for (const [, urn, a] of h.matchAll(/<article[^>]*data-activity-urn="urn:li:activity:(\d+)"[^>]*>([\s\S]*?)<\/article>/g)) {
+    const texto = desHtml(/data-test-id="main-feed-activity-card__commentary"[^>]*>([\s\S]*?)<\/p>/.exec(a)?.[1]);
+    const fecha = new Date(Number(BigInt(urn) >> 22n)).toISOString(), clave = fecha.slice(0, 10) + texto.slice(0, 80);
+    if (vistos.has(clave)) continue; vistos.add(clave);   // la misma publicación compartida dos veces
+    const img = /<img[^>]+(?:data-delayed-url|src)="(https:\/\/media\.licdn\.com\/dms\/image\/[^"]+feedshare[^"]+)"/.exec(a)?.[1]?.replace(/&amp;/g, "&");
+    pubs.push({ id: urn, fecha, texto, reacciones: /data-num-reactions="(\d+)"/.exec(a) ? +/data-num-reactions="(\d+)"/.exec(a)[1] : 0, comentarios: /data-num-comments="(\d+)"/.exec(a) ? +/data-num-comments="(\d+)"/.exec(a)[1] : null, miniatura: img || "", video: /<video/.test(a) });
+  }
+  return { seguidores: seg ? +seg.replace(/[.,]/g, "") : null, pubs };
+}
+export async function leerTikTok(usuario = "neisstechspa") {
+  const h = await (await fetch(`https://www.tiktok.com/embed/@${usuario}`, { headers: NAV })).text();
+  const m = /<script id="__FRONTITY_CONNECT_STATE__"[^>]*>([\s\S]*?)<\/script>/.exec(h); if (!m) throw new Error("TikTok no mostró el perfil público");
+  const e = JSON.parse(m[1]).source?.data?.[`/embed/@${usuario}`]; if (!e?.videoList) throw new Error("TikTok no entregó la lista de videos");
+  return { videos: e.videoList.filter((v) => !v.privateItem).map((v) => ({ id: v.id, fecha: new Date(Number(BigInt(v.id) >> 32n) * 1000).toISOString(), texto: v.desc || "", miniatura: v.originCoverUrl || v.coverUrl || "", vistas: v.playCount ?? null })) };
 }

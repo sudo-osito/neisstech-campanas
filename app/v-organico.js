@@ -2,6 +2,7 @@
 // Un solo filtro de red arriba en todas las vistas. Mensajes es una bandeja de 3 paneles (lista · conversación · contexto).
 import * as o from "./org-motor.js";
 import * as m from "./motor.js";
+import { logo } from "./logos-redes.js";
 import { esc, n, pct, dec, fecha, fechaHora, hace, icon, tabla, conectarTablas, conectarTips, kpi, aviso, modal, delta, descargar, csv } from "./ui.js";
 
 export const OF = { red: "" };
@@ -10,11 +11,13 @@ const redesSel = () => (OF.red ? [OF.red] : conectadas());
 const tipoT = (t) => o.TIPOS[t] || t || "—";
 const corto = (s, k = 90) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > k ? t.slice(0, k - 1) + "…" : t; };
 const mini = (p, cls = "") => (p?.miniatura ? `<img class="${cls}" src="${esc(p.miniatura)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph ${cls}'}))">` : `<span class="ph ${cls}"></span>`);
-const redTag = (k) => { const r = o.red(k); return `<span class="rtag" style="--rc:${r.c}"><i></i>${esc(r.t)}</span>`; };
+const redTag = (k) => { const r = o.red(k); return `<span class="rtag">${logo(k, 14)}${esc(r.t)}</span>`; };
+const avatar = (c) => `<span class="av" style="--rc:${o.red(c.red).c}">${inicial(c)}<span class="avr">${logo(c.red, 12)}</span></span>`;
 const espera = (h) => (h == null ? "" : h < 1 ? "menos de 1 h" : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} días`);
 const horas = (h) => (h == null ? "—" : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`);
 const sinDato = (t = "—") => `<span class="sd" title="La red todavía no entrega este dato. Ver Cuentas.">${t}</span>`;
 const fl = (S) => m.periodo(S.fil.per);
+const vistas = (p) => (p.m?.vistas == null ? "—" : (p.datos?.vistas_aprox ? "≈" : "") + n(p.m.vistas));
 const autorDe = (c) => c.autor || `Usuario de ${o.red(c.red).t}`;
 const inicial = (c) => esc((c.autor || "?").replace(/^@/, "")[0].toUpperCase());
 
@@ -24,7 +27,7 @@ function barra(S, { periodo = true, extra = "" } = {}) {
   const custom = /_/.test(S.fil.per);
   const per = periodo ? `<select class="ctl" id="f-per" aria-label="Período">${P.map(([k, t]) => `<option value="${k}" ${S.fil.per === k ? "selected" : ""}>${t}</option>`).join("")}<option value="custom" ${custom ? "selected" : ""}>Rango…</option></select>
     ${custom ? `<input class="ctl" type="date" id="f-d" value="${S.fil.per.split("_")[0]}"><input class="ctl" type="date" id="f-h" value="${S.fil.per.split("_")[1]}">` : ""}` : "";
-  const chips = `<div class="seg redseg" role="group" aria-label="Red"><button data-red="" class="${OF.red ? "" : "on"}">Todas</button>${o.REDES.filter((r) => !r.sinConectar).map((r) => `<button data-red="${r.k}" class="${OF.red === r.k ? "on" : ""}"><i style="background:${r.c}"></i>${r.t}</button>`).join("")}</div>`;
+  const chips = `<div class="seg redseg" role="group" aria-label="Red"><button data-red="" class="${OF.red ? "" : "on"}">Todas</button>${o.REDES.map((r) => `<button data-red="${r.k}" class="${OF.red === r.k ? "on" : ""}" title="${r.t}">${logo(r.k, 15)}<span class="rn">${r.t}</span></button>`).join("")}</div>`;
   return chips + extra + per;
 }
 function conectarBarra(tl, render) { tl.querySelectorAll("[data-red]").forEach((b) => (b.onclick = () => { OF.red = b.dataset.red; render(); })); }
@@ -68,7 +71,7 @@ export function resumen({ S, O, nav }) {
   const html = `<div class="hero"><div><h1>Resumen</h1><div class="sub">${esc(f.t)} · ${OF.red ? o.red(OF.red).t : "todas las redes"}</div></div></div>
     <div class="card espera ${pend.length ? "" : "ok"}">
       <div class="cardhead"><h3>${pend.length ? `${pend.length} ${pend.length === 1 ? "mensaje espera" : "mensajes esperan"} respuesta` : "Todo respondido"}</h3>${pend.length ? `<span class="hint">el más antiguo primero</span>` : ""}<div class="right"><a class="btn sm ${pend.length ? "pri" : ""}" href="#/org/mensajes">Abrir mensajes</a></div></div>
-      ${pend.length ? `<div class="esp">${pend.slice(0, 5).map((c) => `<a class="espi" href="#/org/mensajes/${encodeURIComponent(c.id)}"><span class="av" style="--rc:${o.red(c.red).c}">${inicial(c)}</span><span class="et"><b>${esc(autorDe(c))}</b><span>${esc(corto(c.ultimo.texto, 110)) || "(sin texto)"}</span></span>${redTag(c.red)}<span class="ew ${c.espera > 24 ? "tarde" : ""}">${espera(c.espera)}</span></a>`).join("")}</div>`
+      ${pend.length ? `<div class="esp">${pend.slice(0, 5).map((c) => `<a class="espi" href="#/org/mensajes/${encodeURIComponent(c.id)}">${avatar(c)}<span class="et"><b>${esc(autorDe(c))}</b><span>${esc(corto(c.ultimo.texto, 110)) || "(sin texto)"}</span></span>${redTag(c.red)}<span class="ew ${c.espera > 24 ? "tarde" : ""}">${espera(c.espera)}</span></a>`).join("")}</div>`
         : `<p class="muted small" style="padding:0 var(--s5) var(--s5)">No hay comentarios ni mensajes privados esperando.</p>`}</div>
     <div class="kpis k3">${kpi("Seguidores", n(T.seguidores), T.nuevos != null ? `${T.nuevos >= 0 ? "+" : ""}${n(T.nuevos)} en el período` : "historial desde el 4 dic")}${kpi("Publicaciones", `${n(T.pubs)} ${d("pubs")}`, vsAnt)}${kpi("Interacciones", `${n(T.inter)} ${d("inter")}`, "me gusta, comentarios, compartidos y guardados")}
       ${kpi("Tasa de interacción", `${pct(T.tasa, 1)} ${d("tasa")}`, "por publicación ÷ seguidores")}${kpi("Vistas de video", `${n(T.vistas)} ${d("vistas")}`, "YouTube e Instagram")}${kpi("Tiempo de respuesta", horas(A.medianaH), A.tasa != null ? `${pct(A.tasa, 0)} respondido` : "sin respuestas todavía")}</div>
@@ -121,7 +124,7 @@ export function mensajes(ctx) {
   if (!sel && L.length && ancho) { history.replaceState(null, "", `#/org/mensajes/${encodeURIComponent(L[0].id)}`); return mensajes({ ...ctx, args: [L[0].id] }); }
   const equipo = [...new Set([S.nombre, ...O.msjs.map((x) => x.asignado), ...O.respuestas.map((r) => r.por)].filter(Boolean))];
   const item = (c) => `<a class="ci ${c.id === sel?.id ? "on" : ""} ${c.estado}" href="#/org/mensajes/${encodeURIComponent(c.id)}">
-      <span class="av" style="--rc:${o.red(c.red).c}">${inicial(c)}</span>
+      ${avatar(c)}
       <span class="cb"><span class="c1"><b>${esc(autorDe(c))}</b><time>${hace(c.en).replace("hace ", "")}</time></span>
       <span class="c2">${esc(corto(c.ultimo.texto, 70)) || "(sin texto)"}</span>
       <span class="c3">${redTag(c.red)}<span>${c.tipo === "mensaje" ? "Privado" : "Comentario"}</span>${c.asignado ? `<span>· ${esc(c.asignado.split(" ")[0])}</span>` : ""}${c.espera != null && c.espera > 24 ? `<span class="ew tarde">espera ${espera(c.espera)}</span>` : ""}</span></span></a>`;
@@ -135,7 +138,7 @@ export function mensajes(ctx) {
     const pr = puedeResponder(O, sel), url = sel.pub?.enlace || o.red(sel.red).url;
     const burbujas = sel.msgs.map((x) => `<div class="msg ${x.de_marca ? "nos" : ""}"><div class="mtx">${esc(x.texto) || "<i>(sin texto: puede ser un sticker o una imagen)</i>"}</div><div class="mm">${x.de_marca ? esc(x.autor || "Neisstech") : esc(x.autor || autorDe(sel))} · ${fechaHora(x.en)}</div></div>`).join("");
     const respondidoPor = sel.items.find((x) => x.respondido_por);
-    centro = `<div class="ithread"><div class="thead">${ancho ? "" : `<a class="btn ghost ic" href="#/org/mensajes" aria-label="Volver">${icon("atras")}</a>`}<span class="av" style="--rc:${o.red(sel.red).c}">${inicial(sel)}</span>
+    centro = `<div class="ithread"><div class="thead">${ancho ? "" : `<a class="btn ghost ic" href="#/org/mensajes" aria-label="Volver">${icon("atras")}</a>`}${avatar(sel)}
         <div class="tt"><b>${esc(autorDe(sel))}</b><span>${redTag(sel.red)} ${sel.tipo === "mensaje" ? "Mensaje privado" : "Comentario"} · ${fechaHora(sel.primero.en)}</span></div>
         <div class="ta"><select class="ctl sm" id="asig" aria-label="Asignar a"><option value="">Sin asignar</option>${equipo.map((p) => `<option ${sel.asignado === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
           ${sel.estado === "archivado" ? `<button class="btn sm" data-est="pendiente">Sacar de archivados</button>` : `<button class="btn sm ghost" data-est="archivado" title="Archivar (E)">${icon("archivar", 15)} Archivar</button>`}
@@ -201,7 +204,7 @@ const ORDEN = { recientes: ["Más recientes", (p) => p.f], inter: ["Más interac
 function tarjetaPub(p) {
   return `<button class="pc" data-pub="${esc(p.id)}"><span class="pimg">${mini(p)}<span class="pb">${redTag(p.red)}</span>${["reel", "video", "short"].includes(p.tipo) ? `<span class="pv">${icon("play", 12)}</span>` : ""}</span>
     <span class="pt">${esc(corto(p.texto, 80)) || tipoT(p.tipo)}</span>
-    <span class="pm"><span title="Me gusta">${icon("corazon", 13)} ${n(p.m?.likes)}</span><span title="Comentarios">${icon("coment", 13)} ${p.m?.comentarios == null ? "—" : n(p.m.comentarios)}</span>${p.m?.vistas != null ? `<span title="Vistas">${icon("ojo", 13)} ${n(p.m.vistas)}</span>` : ""}<time>${fecha(p.f)}</time></span></button>`;
+    <span class="pm"><span title="Me gusta">${icon("corazon", 13)} ${n(p.m?.likes)}</span><span title="Comentarios">${icon("coment", 13)} ${p.m?.comentarios == null ? "—" : n(p.m.comentarios)}</span>${p.m?.vistas != null ? `<span title="Vistas${p.datos?.vistas_aprox ? " (cifra pública redondeada de YouTube)" : ""}">${icon("ojo", 13)} ${vistas(p)}</span>` : ""}<time>${fecha(p.f)}</time></span></button>`;
 }
 export function publicaciones({ S, O, render }) {
   const f = fl(S), P = o.pubsDe(O, f, { red: OF.red, tipo: PV.tipo }).sort((a, b) => { const v = ORDEN[PV.orden][1]; const A = v(a), B = v(b); return typeof A === "string" ? B.localeCompare(A) : B - A; });
@@ -212,7 +215,7 @@ export function publicaciones({ S, O, render }) {
         { k: "texto", t: "Publicación", al: "l", w: "38%", sort: (p) => p.texto || "", r: (p) => `<div class="nm">${mini(p)}<div><b>${esc(corto(p.texto, 70)) || tipoT(p.tipo)}</b><small>${o.red(p.red).t} · ${tipoT(p.tipo)}</small></div></div>` },
         { k: "f", t: "Fecha", w: "104px", r: (p) => fecha(p.f, true) }, { k: "likes", t: "Me gusta", sort: (p) => p.m?.likes, r: (p) => n(p.m?.likes) },
         { k: "comentarios", t: "Comentarios", sort: (p) => p.m?.comentarios, r: (p) => (p.m?.comentarios == null ? sinDato() : n(p.m.comentarios)) },
-        { k: "vistas", t: "Vistas", sort: (p) => p.m?.vistas, r: (p) => (p.m?.vistas == null ? "—" : n(p.m.vistas)) },
+        { k: "vistas", t: "Vistas", sort: (p) => p.m?.vistas, r: (p) => vistas(p) },
         { k: "alcance", t: "Alcance", sort: (p) => p.m?.alcance, r: (p) => (p.m?.alcance == null ? sinDato() : n(p.m.alcance)) },
         { k: "inter", t: "Interacciones", r: (p) => (p.inter ? `<b>${n(p.inter)}</b>` : p.inter === 0 ? `<span class="zero">0</span>` : "—") }] })}</div>`;
   const html = `<div class="hero"><div><h1>Publicaciones</h1><div class="sub">${n(P.length)} publicaciones · ${esc(f.t)} · números acumulados hasta hoy</div></div>
@@ -235,7 +238,7 @@ function detallePub(O, p) {
   const met = (ic, t, v) => `<div><span>${icon(ic, 14)} ${t}</span><b>${v}</b></div>`;
   modal(`<div class="dhead"><div>${redTag(p.red)} <span class="muted small">${tipoT(p.tipo)} · ${fechaHora(p.fecha)}</span></div><button class="btn ghost ic" data-cerrar aria-label="Cerrar">${icon("cerrar")}</button></div>
     ${p.miniatura ? `<img class="dimg" src="${esc(p.miniatura)}" alt="" referrerpolicy="no-referrer">` : ""}
-    <div class="dmet">${met("corazon", "Me gusta", n(p.m?.likes))}${met("coment", "Comentarios", p.m?.comentarios == null ? sinDato() : n(p.m.comentarios))}${met("compartir", "Compartidos", p.m?.compartidos == null ? sinDato() : n(p.m.compartidos))}${met("guardar", "Guardados", p.m?.guardados == null ? sinDato() : n(p.m.guardados))}${met("ojo", "Vistas", p.m?.vistas == null ? sinDato() : n(p.m.vistas))}${met("persona", "Alcance", p.m?.alcance == null ? sinDato() : n(p.m.alcance))}</div>
+    <div class="dmet">${met("corazon", "Me gusta", n(p.m?.likes))}${met("coment", "Comentarios", p.m?.comentarios == null ? sinDato() : n(p.m.comentarios))}${met("compartir", "Compartidos", p.m?.compartidos == null ? sinDato() : n(p.m.compartidos))}${met("guardar", "Guardados", p.m?.guardados == null ? sinDato() : n(p.m.guardados))}${met("ojo", "Vistas", p.m?.vistas == null ? sinDato() : vistas(p))}${met("persona", "Alcance", p.m?.alcance == null ? sinDato() : n(p.m.alcance))}</div>
     <div class="dsum">${n(p.inter)} interacciones${seg && p.inter != null ? ` · ${pct(p.inter / seg, 1)} de los seguidores` : ""} · <a href="${esc(p.enlace)}" target="_blank" rel="noopener">Abrir en ${o.red(p.red).t}</a></div>
     ${p.texto ? `<p class="ptx">${esc(p.texto)}</p>` : ""}
     ${C.length ? `<h4>Comentarios</h4>${C.map((c) => `<a class="dcom" href="#/org/mensajes/${encodeURIComponent(c.id)}" data-cerrar><b>${esc(autorDe(c))}</b><span>${esc(corto(c.ultimo.texto, 120))}</span><em class="${c.estado}">${c.estado === "pendiente" ? "Sin responder" : c.estado === "respondido" ? "Respondido" : "Archivado"}</em></a>`).join("")}` : ""}`, { ancho: "drawer" });
@@ -278,8 +281,8 @@ export const CAPS = {
   instagram: [["ig_perfil", "Seguidores y publicaciones"], ["ig_publicaciones", "Me gusta y comentarios por publicación"], ["ig_comentarios", "Texto de los comentarios"], ["ig_usuario_comentario", "Quién comentó y responder comentarios", "instagram_manage_comments"], ["ig_metricas_pub", "Alcance, guardados, compartidos y vistas", "instagram_manage_insights"], ["ig_metricas_cuenta", "Alcance diario, visitas al perfil y audiencia", "instagram_manage_insights"], ["ig_mensajes", "Mensajes privados (Direct) y responderlos", "instagram_manage_messages"]],
   facebook: [["fb_pagina", "Seguidores de la página"], ["fb_publicaciones", "Lista de publicaciones"], ["fb_metricas_pub", "Reacciones, comentarios y compartidos", "pages_read_user_content"], ["fb_comentarios", "Comentarios y responderlos", "pages_manage_engagement"], ["fb_mensajes", "Messenger y responderlo", "pages_messaging"]],
   youtube: [["yt_videos", "Últimos 15 videos con vistas y me gusta"], ["yt_canal", "Suscriptores"], ["yt_oauth", "Comentarios, responder, minutos vistos y audiencia", "cuenta de Google del canal"]],
-  linkedin: [["linkedin", "Seguidores, publicaciones, impresiones y comentarios", "Community Management API"]],
-  tiktok: [["tiktok", "Seguidores, me gusta y vistas por video", "TikTok Display API"]],
+  linkedin: [["li_publico", "Seguidores y publicaciones recientes con reacciones (página pública)"], ["linkedin", "Historial completo, impresiones, comentarios y responder", "Community Management API"]],
+  tiktok: [["tt_publico", "Todos los videos con reproducciones (perfil público)"], ["tiktok", "Seguidores, me gusta, comentarios y audiencia", "TikTok Display API"]],
 };
 export const PASOS = {
   meta: ["Business Manager → Configuración del negocio → Usuarios del sistema → el usuario de OptimizoAPP.", "Verificar que tenga la página Neisstech y la cuenta de Instagram @neisstech con control total.", "Generar un token nuevo para OptimizoAPP marcando también los permisos que faltan (abajo).", "Guardarlo en el llavero del Mac como neisstech-meta-token y correr herramientas/conectar-meta.sh: revisa los permisos y carga el token de la página en el servidor.", "Para que los mensajes lleguen al instante: en developers.facebook.com → OptimizoAPP → Webhooks, suscribir Página (feed, messages) e Instagram (comments, messages) a https://neisstech-campanas-api.maxpino.workers.dev/org/webhook/meta, y pasar el secreto de la app y un token de verificación (META_APP_SECRET y META_WEBHOOK_TOKEN)."],
@@ -294,7 +297,7 @@ export function cuentas({ O, api, render, recargarOrg }) {
   const estadoRed = (k) => { const caps = CAPS[k]; const ok = caps.filter(([id]) => O.permisos[id]?.ok).length; return ok === caps.length ? ["Conectada", "ok"] : ok ? ["Parcial", "yellow"] : ["Sin conectar", ""]; };
   const html = `<div class="hero"><div><h1>Cuentas</h1><div class="sub">${c ? `Última sincronización ${hace(c.en)} · automática todos los días a las 07:40` : "Todavía no se sincroniza"}</div></div><div class="acts"><button class="btn" id="sync">${icon("remarketing", 15)} Sincronizar ahora</button></div></div>
     <div class="cuentas">${o.REDES.map((r) => { const [et, cls] = estadoRed(r.k); const faltan = CAPS[r.k].filter(([id, , p]) => p && !O.permisos[id]?.ok); const meta = ["instagram", "facebook"].includes(r.k);
-      return `<div class="card cta" style="--rc:${r.c}"><div class="ch"><span class="cl">${r.t[0]}</span><div><b>${r.t}</b><a href="${r.url}" target="_blank" rel="noopener">${esc(r.usuario)}</a></div><span class="pill ${cls}">${et}</span></div>
+      return `<div class="card cta" style="--rc:${r.c}"><div class="ch"><span class="cl">${logo(r.k, 22, { blanco: r.k !== "instagram" })}</span><div><b>${r.t}</b><a href="${r.url}" target="_blank" rel="noopener">${esc(r.usuario)}</a></div><span class="pill ${cls}">${et}</span></div>
         ${r.k === "youtube" ? botonYt : ""}<ul class="cc">${CAPS[r.k].map(([id, t, p]) => `<li class="${O.permisos[id]?.ok ? "si" : "no"}"><span>${O.permisos[id]?.ok ? icon("check", 13) : ""}</span><span>${esc(t)}${!O.permisos[id]?.ok && p ? ` <code>${esc(p)}</code>` : ""}</span></li>`).join("")}</ul>
         ${faltan.length ? `<details><summary>Cómo conectar lo que falta</summary><ol>${PASOS[meta ? "meta" : r.k].map((p) => `<li>${esc(p)}</li>`).join("")}</ol>${meta ? `<p class="small muted">Permisos que faltan: ${[...new Set(faltan.map(([, , p]) => p))].map((p) => `<code>${esc(p)}</code>`).join(" ")}</p>` : ""}</details>` : ""}</div>`; }).join("")}</div>
     <div class="card pad medida"><h3>Cómo se mide</h3>

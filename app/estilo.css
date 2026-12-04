@@ -612,3 +612,13 @@ details.sec .in { padding: 0 var(--s4) var(--s4); }
 }
 .medida { display: grid; gap: var(--s2); font-size: 13px; line-height: 1.5; color: var(--ink-2); } .medida p { margin: 0; } .medida h3 { font-size: 15px; margin-bottom: var(--s2); }
 .cuentas .cbtn { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+/* Logos de redes (5-dic) */
+svg.lg { flex: none; display: block; }
+.rtag svg.lg { margin-right: 1px; }
+.redseg button { gap: 6px; } .redseg button svg.lg { opacity: .9; } .redseg button:not(.on) svg.lg { filter: grayscale(.15); }
+.av { position: relative; } .av .avr { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 99px; background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(16,24,40,.18); }
+.cuentas .cl { background: var(--rc); } .cuentas .cta[style*="E4405F"] .cl { background: #fff; border: 1px solid var(--line); }
+.pc .pb .rtag { gap: 5px; }
+@media (max-width: 1280px) { .redseg .rn { display: none; } .redseg button { padding: 0 10px; } }
+.pgrid .pc { width: 100%; } .pc .pimg { overflow: hidden; } .pc .pt { overflow-wrap: anywhere; word-break: break-word; }
+.pc .pm { flex-wrap: wrap; row-gap: 4px; min-width: 0; }
