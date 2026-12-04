@@ -1,7 +1,7 @@
 // Presentaciones estilo slide (lienzo 1600×900 escalado): planificación de campaña e informes, para el equipo y para gerencia (enlace sin clave).
 import * as m from "./motor.js";
 import { esc, icon, fecha, $, $c, n, pct, x, aviso, hace } from "./ui.js";
-import { medioURL, topHooks, puntaje, verZonas } from "./v-planes.js";
+import { medioURL, topHooks, puntaje, verZonas, ubicacionesPlan } from "./v-planes.js";
 import { slidesInforme } from "./v-informes.js";
 import { simulado, zonasHTML, medioHTML, conectarVideos, UBIC } from "./afiche.js";
 import { logo } from "./logos-redes.js";
@@ -14,7 +14,7 @@ const hdr = (t, r = "") => `<div class="hdr"><img src="logo.svg" alt="Neisstech"
 export function slidesPlan(doc, { M, api } = {}) {
   const P = doc.datos, piezas = P.piezas || [];
   const out = [];
-  out.push({ html: `<div class="sl cover">${hdr("Planificación de campaña", P.lanzamiento ? "Lanzamiento " + fecha(P.lanzamiento, true) : "")}<div class="ttl"><div class="k">${esc(P.servicio ? nombreServ(M, P) : "Campaña")}</div><h1>${esc(P.titulo || "")}</h1>${P.objetivo ? `<p>${esc(P.objetivo)}</p>` : ""}</div><div class="foot"><span>${piezas.length} pieza${piezas.length === 1 ? "" : "s"} · ${[...new Set(piezas.map((p) => FMT[p.formato]))].join(", ")}</span><span>Neisstech · Marketing</span></div></div>` });
+  out.push(portada(P, piezas, M));
   // Contexto: lo escribe una persona; los números de la campaña anterior del mismo servicio salen del sistema
   const ctxNums = M ? contextoPrevio(M, P) : P.contexto_prev || null;
   if (P.contexto || ctxNums) out.push({ html: `<div class="sl">${hdr(P.titulo, "Contexto")}<div class="bodyy"><h2 class="st">Por qué esta campaña ahora</h2>${P.contexto ? `<p class="lead">${esc(P.contexto)}</p>` : ""}
@@ -51,48 +51,65 @@ function slidePiezas(piezas, P) {
         <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><span>${FMT[p.formato] || ""} · ${[...new Set((p.medios || []).map((x) => x.ratio))].join(" y ") || "sin versión"}</span></figcaption></figure>`; }).join("")}</div></div>
     <div class="foot"><span>Neisstech · Marketing</span><span>Clic en una pieza para verla</span></div></div>`;
 }
-// La pieza, interactiva: se elige la versión (9:16 o 4:5) y la ubicación, se prenden o apagan las zonas de riesgo y la
-// interfaz de la red, y el video se reproduce con su línea de tiempo. Si la pieza ya está publicada, se puede ver la vista real de Meta.
-const UBIC_DE = { "9:16": ["ig-reels", "ig-stories", "fb-reels", "fb-stories", "tt", "yt-shorts"], "4:5": ["ig-feed", "fb-feed", "li-feed"], "1:1": ["ig-feed", "fb-feed", "li-feed"] };
+// Portada de revista: la foto (o un cuadro del video) a sangre a la derecha y el título a la izquierda.
+// La imagen es la portada elegida en Configuración técnica o, si no hay, el primer creativo.
+function portada(P, piezas, M) {
+  const T = P.tecnica || {}, md = P.portada?.clave ? { tipo: P.portada.tipo, src: medioURL(P.portada.clave) } : (() => { const todos = piezas.flatMap((p) => mediosDe(p)); return todos.find((x) => x.tipo !== "video" && x.ratio === "9:16") || todos.find((x) => x.tipo !== "video") || todos[0]; })();
+  const img = md ? (md.tipo === "video" ? `<video src="${md.src}#t=2" muted playsinline preload="auto"></video>` : `<img src="${md.src}" alt="">`) : "";
+  const partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
+  const redes = [...new Set(ubicacionesPlan(P).map((k) => UBIC[k]?.red).filter(Boolean))];
+  const datos = [["Lanzamiento", P.lanzamiento ? fecha(P.lanzamiento, true) : "—"], ["Dónde", redes.map((r) => ({ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[r])).join(" y ") || "—"],
+    ["Piezas", `${piezas.length} · ${[...new Set(piezas.map((p) => FMT[p.formato]))].join(", ").toLowerCase()}`], ["Inversión diaria", T.presupuesto ? $c(+T.presupuesto) : "—"]];
+  return { html: `<div class="sl cov2"><div class="cv-txt"><div class="cv-top"><img src="logo.svg" alt="Neisstech"><span>Planificación de campaña</span></div>
+    <div class="cv-mid"><div class="cv-k">${esc(partes.slice(1).join(" · ") || (P.servicio ? nombreServ(M, P) : "Campaña"))}</div><h1>${esc(partes[0] || "")}</h1>${P.objetivo ? `<p>${esc(P.objetivo)}</p>` : ""}</div>
+    <dl class="cv-datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
+    <div class="cv-img">${img}</div></div>` };
+}
+
+// La pieza, interactiva: el creativo grande al centro y, a la derecha, la columna para configurarlo: versión, ubicación
+// (solo donde se publica la campaña) y qué se ve encima. El video se reproduce con su línea de tiempo.
 const NOMBRE_UBIC = (k) => `${{ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[UBIC[k].red]} · ${UBIC[k].t}`;
+const VERT = ["ig-reels", "ig-stories", "fb-reels", "fb-stories", "tt", "yt-shorts"], CUAD = ["ig-feed", "fb-feed", "li-feed"];
 function slidePieza(p, i, total, P, api) {
-  const med = mediosDe(p), hk = topHooks(p), adId = p.meta?.ad_id;
+  const med = mediosDe(p), adId = p.meta?.ad_id, plan = ubicacionesPlan(P);
   const est = { v: 0, u: null, zonas: true, ui: true, real: false };
-  const html = `<div class="sl pieza3"><div class="izq"><div class="pc-ctl"></div><div class="pc-esc"></div></div>
-    <div class="der"><div class="k">Pieza ${i + 1} de ${total}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
-      <div class="chips"><span>${FMT[p.formato] || ""}</span>${p.cargo ? `<span>${esc(p.cargo)}</span>` : ""}${p.area ? `<span>${esc(p.area)}</span>` : ""}</div>
-      <div class="blk"><b>Estrategia</b><p>${esc(p.estrategia || "—")}</p></div><div class="blk"><b>Ángulo</b><p>${esc(p.angulo || "—")}</p></div>
-      <div class="blk"><b>Hooks${hk.some((h) => puntaje(h) != null) ? " · ponderados" : ""}</b><div class="hk">${hk.map((h, k) => `<div><i>${k + 1}</i><span>${esc(h.texto)}</span><em>${puntaje(h) ?? "sin nota"}</em></div>`).join("") || "<p>—</p>"}</div></div>
-      <div class="blk"><b>Texto principal</b><p>${esc(p.caption || "—")}</p></div></div></div>`;
+  const html = `<div class="sl pz5"><div class="pz-esc"></div><aside class="pz-lado">
+      <div class="pz-k">Pieza ${i + 1} de ${total} · ${FMT[p.formato] || ""}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
+      ${p.cargo || p.area ? `<div class="pz-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}
+      <div class="pz-ctl"></div>
+      ${p.estrategia ? `<div class="pz-estr"><span>Estrategia</span><p>${esc(p.estrategia)}</p></div>` : ""}</aside></div>`;
   const wire = (sl) => {
-    const ctl = sl.querySelector(".pc-ctl"), esc2 = sl.querySelector(".pc-esc");
+    const ctl = sl.querySelector(".pz-ctl"), esc2 = sl.querySelector(".pz-esc");
     if (!med.length) { esc2.innerHTML = `<div class="vacio">Creativo pendiente</div>`; return; }
     const pinta = async () => {
-      const md = med[est.v], lista = UBIC_DE[md.ratio] || UBIC_DE["4:5"]; if (!lista.includes(est.u)) est.u = lista[0];
+      const md = med[est.v], base = md.ratio === "9:16" ? VERT : CUAD;
+      let lista = base.filter((k) => plan.includes(k)); if (!lista.length) lista = base.filter((k) => UBIC[k].red === "instagram" || UBIC[k].red === "facebook");
+      if (!lista.includes(est.u)) est.u = lista[0];
       const u = UBIC[est.u], puedeReal = !!(adId && api && u.meta);
-      ctl.innerHTML = `<div class="pc-fila">${med.map((x, k) => `<button data-v="${k}" class="${k === est.v ? "on" : ""}">${esc(x.ratio)} <small>${x.w ? `${x.w}×${x.h}` : ""}</small></button>`).join("")}</div>
-        <div class="pc-fila">${lista.map((k) => `<button data-u="${k}" class="${k === est.u ? "on" : ""}" title="${NOMBRE_UBIC(k)}">${logo(UBIC[k].red, 16)}<span>${esc(UBIC[k].t)}</span></button>`).join("")}</div>
-        <div class="pc-fila">${u.zona ? `<button data-t="zonas" class="${est.zonas ? "on" : ""}">Zonas de riesgo</button>` : `<span class="pc-nota">Sin zonas: la interfaz va fuera del creativo</span>`}<button data-t="ui" class="${est.ui && !est.real ? "on" : ""}">Interfaz dibujada</button>${puedeReal ? `<button data-t="real" class="${est.real ? "on" : ""}">Vista real de Meta</button>` : ""}</div>`;
-      const pieza = { anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || hk[0]?.texto || p.nombre || "", cta: "Más información" };
-      const ancho = u.marco === "9:16" ? 340 : 400;
+      const grupo = (t, cuerpo) => `<div class="pz-g"><span>${t}</span>${cuerpo}</div>`;
+      ctl.innerHTML = (med.length > 1 ? grupo("Versión", `<div class="pz-seg">${med.map((x, k) => `<button data-v="${k}" class="${k === est.v ? "on" : ""}"><b>${esc(x.ratio)}</b><small>${x.w ? `${x.w}×${x.h}` : ""}</small></button>`).join("")}</div>`) : "")
+        + grupo("Ubicación", `<div class="pz-lista">${lista.map((k) => `<button data-u="${k}" class="${k === est.u ? "on" : ""}">${logo(UBIC[k].red, 18)}<span>${NOMBRE_UBIC(k)}</span></button>`).join("")}</div>`)
+        + grupo("Ver", `<div class="pz-sw">${u.zona ? `<button data-t="zonas" class="${est.zonas ? "on" : ""}"><i></i>Zonas de riesgo</button>` : ""}<button data-t="ui" class="${est.ui && !est.real ? "on" : ""}"><i></i>Interfaz de la red</button>${puedeReal ? `<button data-t="real" class="${est.real ? "on" : ""}"><i></i>Vista real de Meta</button>` : ""}</div>${u.zona ? "" : `<small class="pz-nota">En el Feed la interfaz va fuera del creativo.</small>`}`);
+      const pieza = { anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || topHooks(p)[0]?.texto || p.nombre || "", cta: "Más información" };
       if (est.real && puedeReal) {
-        const [w, h] = u.meta; const esc3 = Math.min(1.25, 640 / h);
-        esc2.innerHTML = `<div class="pc-real" style="width:${w * esc3}px;height:${h * esc3}px"><div style="transform:scale(${esc3});transform-origin:0 0;width:${w}px;height:${h}px"><div class="pv-carga">Cargando la vista de Meta…</div></div></div>`;
+        const [w, h] = u.meta; const k = Math.min(1.4, 800 / h);
+        esc2.innerHTML = `<div class="pc-real" style="width:${w * k}px;height:${h * k}px"><div style="transform:scale(${k});transform-origin:0 0;width:${w}px;height:${h}px"><div class="pv-carga">Cargando la vista de Meta…</div></div></div>`;
         try { const r = await api(`/vista/${adId}?u=${est.u}`); esc2.querySelector(".pc-real > div").innerHTML = `<iframe src="${esc(r.src)}" width="${w}" height="${h}" scrolling="no" title="Vista previa de Meta"></iframe>${est.zonas && u.marco === "9:16" ? zonasHTML(u.zona) : ""}`; }
         catch { esc2.querySelector(".pc-real > div").innerHTML = `<div class="pv-carga">Meta no entregó la vista</div>`; }
       } else {
         const marco = est.ui ? simulado(pieza, est.u) : `<div class="af-tel"><div class="${u.marco === "9:16" ? "af-full" : "af-media"}" style="aspect-ratio:${md.ratio === "9:16" && u.marco !== "9:16" ? "4/5" : u.marco.replace(":", "/")}">${medioHTML(md)}${zonasHTML(u.zona)}</div></div>`;
-        esc2.innerHTML = `<div class="pc-tel ${est.zonas ? "" : "sinzonas"}" style="width:${ancho}px">${marco}</div>`;
+        esc2.innerHTML = `<div class="pc-tel ${est.zonas ? "" : "sinzonas"} ${u.marco === "9:16" ? "v" : "c"}">${marco}</div>`;
         conectarVideos(esc2);
       }
       ctl.querySelectorAll("[data-v]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.v = +b.dataset.v; pinta(); }));
       ctl.querySelectorAll("[data-u]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.u = b.dataset.u; pinta(); }));
-      ctl.querySelectorAll("[data-t]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const t = b.dataset.t; if (t === "real") { est.real = !est.real; } else if (t === "ui") { est.ui = est.real ? true : !est.ui; est.real = false; } else est.zonas = !est.zonas; pinta(); }));
+      ctl.querySelectorAll("[data-t]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const t = b.dataset.t; if (t === "real") est.real = !est.real; else if (t === "ui") { est.ui = est.real ? true : !est.ui; est.real = false; } else est.zonas = !est.zonas; pinta(); }));
     };
     pinta();
   };
   return { html, wire };
 }
+
 // A dónde llega la gente: la landing real (o el formulario instantáneo, o WhatsApp), cargada sin medir nada.
 // El HTML lo trae el Worker (/destino) con un guardia que apaga el píxel, las visitas y el envío del formulario;
 // el iframe va aislado (sin allow-same-origin): la página no puede leer nada del sistema.
@@ -100,13 +117,9 @@ const UTM = (P, p) => `utm_source=meta&utm_medium=paid_social&utm_campaign=${enc
 function slideDestino(P, piezas, api) {
   const T = P.tecnica || {}, tipo = T.destino || "Landing (sitio web)", url = T.url || "";
   const est = { disp: "cel" };
-  const html = `<div class="sl destino">${hdr(P.titulo, "Destino")}<div class="dst"><div class="dst-izq">
-      <div class="k">A dónde llega quien hace clic</div><h2>${esc(tipo)}</h2>
-      ${url ? `<a class="dst-url" href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ""))}</a>` : ""}
-      ${T.evento ? `<div class="blk"><b>Conversión que se mide</b><p>${esc(T.evento)}</p></div>` : ""}
-      ${T.utm ? `<div class="blk"><b>Parámetros</b><p class="mono">${esc(T.utm)}</p></div>` : ""}
-      <p class="dst-nota">Vista de prueba: aquí no se registra la visita, no corre el píxel y el formulario no se envía.</p></div>
-    <div class="dst-der"><div class="pc-fila dst-ctl"></div><div class="dst-esc"></div></div></div></div>`;
+  const html = `<div class="sl destino2"><div class="dt-bar"><div class="dt-t"><span>Destino</span><b>${esc(tipo)}</b></div>
+      ${url ? `<a class="dt-url" href="${esc(url)}" target="_blank" rel="noopener" title="Abrir la página real (esta sí cuenta la visita)">${esc(url.replace(/^https?:\/\//, ""))} ↗</a>` : ""}<div class="pc-fila dst-ctl"></div></div>
+    <div class="dst-esc"></div></div>`;
   const wire = async (sl) => {
     const ctl = sl.querySelector(".dst-ctl"), esc2 = sl.querySelector(".dst-esc");
     const esForm = /formulario/i.test(tipo), esWa = /whatsapp/i.test(tipo);
@@ -176,15 +189,23 @@ function slideMaria(P, piezas, api, M) {
 }
 
 // Textos que corre la pieza (5/5/5 de Meta) y el guion, si es video
+// Texto escrito como copy: cada frase en su línea, respetando los saltos que escribió la persona.
+const frases = (t) => String(t || "").split(/\n\s*\n/).map((bl) => bl.split(/\n/).flatMap((l) => l.split(/(?<=[.!?…])\s+(?=[¿¡"“A-ZÁÉÍÓÚÑ0-9])/)).map((x) => x.trim()).filter(Boolean)).filter((bl) => bl.length);
+const copyHTML = (t) => frases(t).map((bl) => `<div class="cp-bl">${bl.map((f) => `<p>${esc(f)}</p>`).join("")}</div>`).join("");
 function slideTextos(p, i, total, P) {
-  const t = p.meta || {}, cuerpos = t.textos_principales || [], tit = t.titulos || [], des = t.descripciones || [];
-  if (!cuerpos.length && !(p.formato === "video" && p.guion)) return null;
-  return `<div class="sl">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}<div class="bodyy txts ${p.formato === "video" && p.guion ? "conguion" : ""}">
-    <h2 class="st">${esc(p.nombre || "")}</h2>
-    ${p.formato === "video" && p.guion ? `<div class="gui"><b>Guion</b><p>${esc(p.guion)}</p></div>` : ""}
-    ${cuerpos.length ? `<div class="tx"><b>Textos principales</b><ol>${cuerpos.map((c) => `<li>${esc(c)}</li>`).join("")}</ol></div>` : ""}
-    ${tit.length ? `<div class="tx2"><div><b>Titulares</b>${tit.map((c) => `<span>${esc(c)}</span>`).join("")}</div>${des.length ? `<div><b>Descripciones</b>${des.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div>` : ""}</div>
-    <div class="foot"><span>Neisstech · Marketing</span><span>Meta combina estos textos (5/5/5) y muestra el que mejor funciona</span></div></div>`;
+  const t = p.meta || {}, cuerpos = t.textos_principales || (p.caption ? [p.caption] : []), tit = t.titulos || [], des = t.descripciones || [], hk = topHooks(p);
+  const esVideo = p.formato === "video";
+  const enPieza = [["Eyebrow", p.en_eyebrow], ["Título", p.en_titulo], ["Bajada", p.en_bajada], ["Botón", p.en_cta]].filter(([, v]) => String(v || "").trim());
+  if (!cuerpos.length && !(esVideo && p.guion) && !enPieza.length && !hk.length) return null;
+  const izq = esVideo && p.guion ? `<div class="tx-k">Guion</div><div class="cp">${copyHTML(p.guion)}</div>`
+    : enPieza.length ? `<div class="tx-k">Lo que dice la pieza</div><div class="enp">${enPieza.map(([k, v]) => `<div class="enp-${k === "Título" ? "t" : k === "Botón" ? "c" : k === "Eyebrow" ? "e" : "b"}"><span>${k}</span><p>${esc(v)}</p></div>`).join("")}</div>`
+    : `<div class="tx-k">Guion</div><p class="tx-falta">Falta escribir lo que dice la pieza.</p>`;
+  return `<div class="sl tx3">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}<div class="tx3-g"><div class="tx3-izq"><h2>${esc(p.nombre || "")}</h2>${izq}</div>
+    <div class="tx3-der">${hk.length ? `<div class="tx-k">Hooks${hk.some((h) => puntaje(h) != null) ? " · ponderados" : ""}</div><ol class="tx-hk">${hk.map((h) => `<li><span>${esc(h.texto)}</span>${puntaje(h) != null ? `<em>${puntaje(h)}</em>` : ""}</li>`).join("")}</ol>` : ""}
+      ${cuerpos.length ? `<div class="tx-k">Texto principal${cuerpos.length > 1 ? `<span class="tx-vs">${cuerpos.map((_, k) => `<button data-go="tp${i}-${k}" class="${k ? "" : "on"}">${k + 1}</button>`).join("")}</span>` : ""}</div><div class="tx-cu">${cuerpos.map((c, k) => `<div class="cp" data-car="tp${i}-${k}" ${k ? "hidden" : ""}>${copyHTML(c)}</div>`).join("")}</div>` : ""}
+      ${tit.length ? `<div class="tx-k">Titulares</div><div class="tx-ch">${tit.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
+      ${des.length ? `<div class="tx-k">Descripciones</div><div class="tx-ch">${des.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div></div>
+    ${cuerpos.length > 1 ? `<div class="foot"><span>Neisstech · Marketing</span><span>Meta combina los textos y muestra el que mejor funciona</span></div>` : ""}</div>`;
 }
 
 // ── Motor del deck ──
