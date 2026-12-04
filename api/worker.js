@@ -66,8 +66,16 @@ async function ingestar(env, b) {
       if (prev.get(String(n.id)) !== (n.etapa || "")) st.push(db.prepare("INSERT OR REPLACE INTO negocio_hist (negocio_id, fecha, etapa) VALUES (?, ?, ?)").bind(String(n.id), f, n.etapa || ""));
     }
   }
+  if (b.reuniones) {   // reuniones de Nexor + calendario del ARM; el estado se guarda en el historial solo cuando cambia
+    const prev = new Map((await db.prepare("SELECT id, estado FROM reuniones").all()).results.map((r) => [r.id, r.estado]));
+    st.push(db.prepare("DELETE FROM reuniones"));
+    for (const r of b.reuniones) {
+      st.push(db.prepare("INSERT OR REPLACE INTO reuniones (id, estado, datos) VALUES (?, ?, ?)").bind(String(r.id), r.estado || "", JSON.stringify(r)));
+      if (prev.get(String(r.id)) !== (r.estado || "")) st.push(db.prepare("INSERT OR REPLACE INTO reunion_hist (reunion_id, fecha, estado) VALUES (?, ?, ?)").bind(String(r.id), f, r.estado || ""));
+    }
+  }
   if (b.catalogo) st.push(db.prepare("INSERT OR REPLACE INTO docs (tipo, id, estado, titulo, datos, version, por, creado, actualizado) VALUES ('config', 'catalogo', 'ok', 'Catálogo de servicios (ARM)', ?, 1, 'recolector', ?, ?)").bind(JSON.stringify(b.catalogo), ahora(), ahora()));
-  const resumen = { campanas: (b.campanas || []).length, anuncios: (b.anuncios || []).length, metricas: (b.metricas || []).length, leads: (b.leads || []).length, negocios: (b.negocios || []).length, fuente: b.fuente || {} };
+  const resumen = { campanas: (b.campanas || []).length, anuncios: (b.anuncios || []).length, metricas: (b.metricas || []).length, leads: (b.leads || []).length, negocios: (b.negocios || []).length, reuniones: (b.reuniones || []).length, fuente: b.fuente || {} };
   st.push(db.prepare("INSERT INTO ingestas (en, resumen) VALUES (?, ?)").bind(ahora(), JSON.stringify(resumen)));
   await lote(db, st);
   // Fichas antiguas del KV → documentos (una sola vez)
@@ -81,16 +89,17 @@ async function ingestar(env, b) {
 
 async function todo(env) {
   const db = env.DB;
-  const [c, a, m, al, l, n, lh, nh, ing, cat] = await db.batch([
+  const [c, a, m, al, l, n, lh, nh, ing, cat, re] = await db.batch([
     db.prepare("SELECT datos FROM campanas"), db.prepare("SELECT datos FROM anuncios"),
     db.prepare("SELECT fecha f, anuncio_id a, gasto g, imp i, alcance r, clics c, lpv v, leads l, v3s h, thru t FROM metricas_dia ORDER BY fecha"),
     db.prepare("SELECT * FROM alcance_periodo"), db.prepare("SELECT datos FROM leads"), db.prepare("SELECT datos FROM negocios"),
     db.prepare("SELECT lead_id l, fecha f, columna c FROM lead_hist ORDER BY fecha"), db.prepare("SELECT negocio_id n, fecha f, etapa e FROM negocio_hist ORDER BY fecha"),
     db.prepare("SELECT en, resumen FROM ingestas ORDER BY id DESC LIMIT 1"), db.prepare("SELECT datos FROM docs WHERE tipo = 'config' AND id = 'catalogo'"),
+    db.prepare("SELECT datos FROM reuniones"),
   ]);
   const p = (r) => r.results.map((x) => JSON.parse(x.datos));
   return { campanas: p(c), anuncios: p(a), metricas: m.results, alcance: al.results, leads: p(l), negocios: p(n), lead_hist: lh.results, negocio_hist: nh.results,
-    ingesta: ing.results[0] ? { en: ing.results[0].en, ...JSON.parse(ing.results[0].resumen) } : null, catalogo: cat.results[0] ? JSON.parse(cat.results[0].datos) : [] };
+    ingesta: ing.results[0] ? { en: ing.results[0].en, ...JSON.parse(ing.results[0].resumen) } : null, catalogo: cat.results[0] ? JSON.parse(cat.results[0].datos) : [], reuniones: p(re) };
 }
 
 // ── Documentos ────────────────────────────────────────────────────────────────

@@ -17,6 +17,12 @@ ok(N.leads === d.leads.filter((l) => l.de_campana && l.campana_id).length, `lead
 const E = N.embudo.etapas;
 ok(E.every((e, i) => i === 0 || i === 5 || e.llegaron <= E[i - 1].llegaron), "embudo monótono: " + E.map((e) => e.llegaron).join(" → "));
 for (const p of ["Spot", "Proyectos"]) { const c = m.embudoComercial(d.negocios, p); ok(c.etapas.reduce((s, e) => s + e.hoyN, 0) + c.perdidos.n + c.otras.reduce((s, o) => s + o.n, 0) === c.total, `${p}: etapas + perdidos + otras = ${c.total}`); }
+// Reuniones (4-dic): todas entran con el período abierto, sin repetidas, y los grupos suman el total
+const R = m.reunionesDe(M, T);
+ok(R.length === d.reuniones.length, `reuniones: todas en el período abierto (${R.length})`);
+ok(new Set(d.reuniones.map((r) => r.id)).size === d.reuniones.length && !d.reuniones.some((r) => r.origen === "nexor" && d.reuniones.some((x) => x.id === "arm_n:" + r.id.slice(3))), "reuniones: sin duplicados Nexor/ARM");
+ok(m.agrupaReuniones(M, R, (r) => r.anfitrion).reduce((s, g) => s + g.total, 0) === R.length, "reuniones: Σ anfitriones = total");
+for (const dim of Object.keys(m.ORIGENES)) ok(m.porOrigen(M, T, dim).reduce((s, x) => s + x.leads, 0) === m.leadsDe(M, T, { soloCampana: false }).length, `origen por ${dim}: Σ = total de leads`);
 const gan = d.negocios.filter((n) => n.grupo === "ganado" && n.lead_ids.length);
 const f = (x) => "$" + Math.round(x || 0).toLocaleString("es-CL");
 console.log(`\nResumen: costo real ${f(N.meta.costo)} · leads ${N.leads} · reuniones hechas ${E[3].llegaron} · negocio ${E[4].llegaron} · ganados ${N.ganados} · venta ${f(N.venta)} · ROAS ${N.roas?.toFixed(2)} · CPA real ${f(N.cpaReal)}`);

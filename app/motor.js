@@ -174,3 +174,69 @@ export function inversionLead(M, l) {
   if (!l.anuncio_id) return null; const ms = M.metPorAd.get(l.anuncio_id) || []; const g = ms.reduce((s, m) => s + m.g, 0); const n = (M.leadsPorAd.get(l.anuncio_id) || []).length;
   return n ? (g * IVA) / n : null;
 }
+
+// ── Reuniones (Nexor + calendario del ARM) · lente actividad: reuniones con inicio dentro del período ──
+export const EST_REU = { agendada: "Agendada", hecha: "Hecha", cancelada: "Cancelada", no_show: "No asistió", reagendada: "Reagendada", pasada: "Pasada (sin estado)" };
+const fechaCL = (iso) => (iso ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date(iso)) : "");
+// Si el período llega hasta hoy, se suman también las reuniones ya agendadas a futuro.
+// Los eventos del calendario (Google o CRM) no tienen estado: los que ya pasaron quedan como «pasada», no como agendada.
+export function reunionesDe(M, f, { soloCampana = false, anfitrion = "", tipo = "", estado = "" } = {}) {
+  const hoy = hoyISO(), hasta = f.hasta >= hoy ? "9999-12-31" : f.hasta;
+  return (M.reuniones || []).map((r) => { const fe = fechaCL(r.inicio); return { ...r, f: fe, estado: r.estado === "agendada" && r.origen !== "nexor" && fe < hoy ? "pasada" : r.estado }; }).filter((r) => r.f >= f.desde && r.f <= hasta
+    && (!soloCampana || r.de_campana) && (!f.servicio || r.servicio === f.servicio) && (!anfitrion || r.anfitrion === anfitrion) && (!tipo || r.tipo === tipo) && (!estado || r.estado === estado));
+}
+export function resumenReuniones(M, R, hoy = hoyISO()) {
+  const c = (fn) => R.filter(fn).length;
+  const pasadas = R.filter((r) => r.f < hoy && !["cancelada", "pasada"].includes(r.estado));
+  const hechas = c((r) => r.estado === "hecha"), noShow = c((r) => r.estado === "no_show");
+  const leadsHechas = new Set(R.filter((r) => r.estado === "hecha" && r.lead_id).map((r) => r.lead_id));
+  const L = [...leadsHechas].map((id) => M.leads.find((l) => l.id === id)).filter(Boolean);
+  const negs = negociosDe(M, L);
+  return {
+    total: R.length, pasadaSinEstado: c((r) => r.estado === "pasada"), agendadas: c((r) => r.estado === "agendada"), proximas: c((r) => r.estado === "agendada" && r.f >= hoy), hechas, canceladas: c((r) => r.estado === "cancelada"), noShow,
+    sinCerrar: c((r) => r.estado === "agendada" && r.f < hoy),   // agendada en el pasado: nadie marcó si se hizo
+    asistencia: hechas + noShow ? hechas / (hechas + noShow) : null, cumplimiento: pasadas.length ? hechas / pasadas.length : null,
+    aNegocio: L.filter((l) => l.llego?.negocio).length, ganados: L.filter((l) => l.llego?.ganado).length, leadsHechas: L.length,
+    monto: negs.reduce((a, n) => a + (n.monto || 0), 0), venta: negs.filter((n) => n.grupo === "ganado").reduce((a, n) => a + (n.monto || 0), 0),
+    sinLead: c((r) => !r.lead_id),
+  };
+}
+export function agrupaReuniones(M, R, clave) {
+  const g = new Map();
+  for (const r of R) { const k = clave(r) || "Sin dato"; if (!g.has(k)) g.set(k, []); g.get(k).push(r); }
+  return [...g.entries()].map(([k, rs]) => ({ k, R: rs, ...resumenReuniones(M, rs) }));
+}
+export function semanalReuniones(R) {
+  const g = {};
+  for (const r of R) { const s = lunesDe(r.f); const o = (g[s] ||= { s, agendadas: 0, hechas: 0, canceladas: 0 }); o.agendadas++; if (r.estado === "hecha") o.hechas++; if (r.estado === "cancelada") o.canceladas++; }
+  return Object.values(g).sort((a, b) => a.s.localeCompare(b.s));
+}
+
+// ── Origen de los leads: de dónde vienen y hasta dónde llegan (lente cohorte) ──
+export const ORIGENES = {
+  campana: { t: "Campaña", k: (M, l) => (l.campana_id && M.camp.get(l.campana_id)?.nombre.replace(/ \| Leads/, "")) || (l.de_campana ? l.campana : "Fuera de campañas") },
+  anuncio: { t: "Anuncio", k: (M, l) => (l.anuncio_id && M.ad.get(l.anuncio_id)?.nombre) || l.anuncio || (l.de_campana ? "Anuncio sin identificar" : "Fuera de campañas") },
+  fuente: { t: "Fuente", k: (M, l) => ({ meta_landing: "Meta → landing", meta_form: "Meta → formulario", landing: "Landing directa", whatsapp: "WhatsApp", equipo: "Equipo" })[l.fuente] || l.fuente || "Sin fuente" },
+  canal: { t: "Canal", k: (M, l) => ({ formulario: "Formulario", abandono: "Abandono de formulario", whatsapp_directo: "WhatsApp directo", feria: "Feria", referido: "Referido", directo: "Directo" })[l.canal] || l.canal || "Sin canal" },
+  agente: { t: "María / flujo", k: (M, l) => l.agente || l.flujo || "Sin agente" },
+  servicio: { t: "Servicio", k: (M, l) => nombreServicio(M, l.servicio) },
+  familia: { t: "Familia", k: (M, l) => l.familia || "Sin familia" },
+  equipo: { t: "Quién del equipo", k: (M, l) => l.tomado_por || l.atendido_por || l.directo_por || l.ultimo_intento_por || "Solo María" },
+};
+export function porOrigen(M, f, dim, { soloCampana = false } = {}) {
+  const L = leadsDe(M, f, { soloCampana }), g = new Map(), fn = ORIGENES[dim].k;
+  for (const l of L) { const k = fn(M, l); if (!g.has(k)) g.set(k, []); g.get(k).push(l); }
+  return [...g.entries()].map(([k, ls]) => {
+    const negs = negociosDe(M, ls), cnt = (x) => ls.filter((l) => l.llego?.[x]).length;
+    return { k, leads: ls.length, programada: cnt("programada"), terminada: cnt("terminada"), negocio: cnt("negocio"), ganados: cnt("ganado"),
+      venta: negs.filter((n) => n.grupo === "ganado").reduce((a, n) => a + (n.monto || 0), 0), pipeline: negs.filter((n) => n.grupo === "abierto").reduce((a, n) => a + (n.monto || 0), 0), L: ls };
+  });
+}
+export function semanalOrigen(M, f, dim, { soloCampana = false, top = 5 } = {}) {
+  const L = leadsDe(M, f, { soloCampana }), fn = ORIGENES[dim].k, tot = new Map();
+  for (const l of L) { const k = fn(M, l); tot.set(k, (tot.get(k) || 0) + 1); }
+  const grupos = [...tot.entries()].sort((a, b) => b[1] - a[1]).slice(0, top).map((x) => x[0]);
+  const sem = {};
+  for (const l of L) { const s = lunesDe(l.creado.slice(0, 10)); const k = grupos.includes(fn(M, l)) ? fn(M, l) : "Otros"; ((sem[s] ||= {})[k] = (sem[s][k] || 0) + 1); }
+  return { grupos: tot.size > top ? [...grupos, "Otros"] : grupos, semanas: Object.keys(sem).sort().map((s) => ({ s, v: sem[s] })) };
+}

@@ -27,3 +27,6 @@ CREATE TABLE IF NOT EXISTS org_sug (id TEXT PRIMARY KEY, msj_id TEXT NOT NULL, t
 CREATE TABLE IF NOT EXISTS org_corridas (id INTEGER PRIMARY KEY AUTOINCREMENT, en TEXT, por TEXT, resumen TEXT, permisos TEXT);
 CREATE INDEX IF NOT EXISTS i_org_msjs_estado ON org_msjs (estado, en);
 CREATE INDEX IF NOT EXISTS i_org_msjs_padre ON org_msjs (padre);
+-- Reuniones (4-dic-2026): Nexor (anfitrión, flujo de María, estado, no-show) + calendario del ARM (visitas y responsables)
+CREATE TABLE IF NOT EXISTS reuniones (id TEXT PRIMARY KEY, estado TEXT, datos TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reunion_hist (reunion_id TEXT NOT NULL, fecha TEXT NOT NULL, estado TEXT, PRIMARY KEY (reunion_id, fecha));

@@ -469,3 +469,5 @@ details.sec .in { padding: 0 var(--s4) var(--s4); }
   .respbox { flex-direction: column; align-items: stretch; } .cxi { grid-template-columns: 22px minmax(0, 1fr); } .cxi small { grid-column: 2; text-align: left; }
   .heat { padding: 0 var(--s3) var(--s4); grid-template-columns: 32px repeat(6, minmax(0, 1fr)); font-size: 10.5px; }
 }
+
+.tbl td a.el { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

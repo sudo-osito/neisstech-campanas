@@ -7,6 +7,7 @@ import * as PL from "./v-planes.js";
 import * as IN from "./v-informes.js";
 import * as PR from "./v-presentar.js";
 import * as OV from "./v-organico.js";
+import * as RE from "./v-reuniones.js";
 import * as om from "./org-motor.js";
 
 export const API = "https://neisstech-campanas-api.maxpino.workers.dev";
@@ -55,6 +56,8 @@ const RUTAS = [
   { k: "embudos", t: "Embudos", i: "embudo", v: T.embudos },
   { k: "campanas", t: "Campañas", i: "campana", v: T.campanas, sub: true },
   { k: "leads", t: "Leads", i: "leads", v: T.leads },
+  { k: "origen", t: "Origen de leads", i: "origen", v: RE.origen },
+  { k: "reuniones", t: "Reuniones", i: "reunion", v: RE.reuniones },
   { k: "remarketing", t: "Remarketing", i: "remarketing", v: T.remarketing },
   { k: "costos", t: "Costos y margen", i: "costos", v: T.costos },
   { k: "definiciones", t: "Definiciones", i: "libro", v: T.definiciones },
@@ -149,7 +152,7 @@ export async function render() {
     clearTimeout(espera);
     if (clave !== location.hash) return;   // el usuario ya navegó a otra parte
     crumbs.innerHTML = out.crumbs || `<b>${esc(r?.t || "")}</b>`;
-    tools.innerHTML = out.tools ?? herramientasFiltro(out.filtro || {});
+    tools.innerHTML = out.tools ?? herramientasFiltro(out.filtro || {}) + (out.toolsExtra || "");
     cont.innerHTML = out.html;
     conectarFiltro(tools);
     out.wire?.(cont, tools, ctx);
