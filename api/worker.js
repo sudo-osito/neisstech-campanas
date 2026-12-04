@@ -184,7 +184,7 @@ async function mcp(env, b) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const o = req.headers.get("Origin") || "";
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(o) });
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, "") || "/", seg = p.split("/").filter(Boolean);
@@ -218,6 +218,8 @@ export default {
         }
         return json({ error: "Ruta no encontrada" }, 404, o);
       }
+      if (p === "/org/oauth/google" && req.method === "GET") return ORG.retornoGoogle(env, url);
+      if (p === "/org/webhook/meta") return ORG.webhookMeta(env, req, ctx);
       if (req.method === "POST" && p === "/auth") {
         const b = await cuerpo();
         if (!b || typeof b.clave !== "string" || !igual(await sha(b.clave), env.CLAVE_HASH || "")) { await new Promise((r) => setTimeout(r, 700)); return json({ error: "Clave incorrecta" }, 401, o); }
@@ -274,6 +276,8 @@ export default {
         if (u && Date.now() - new Date(u.en) < 10 * 60e3) return json({ error: "Se actualizó hace menos de 10 minutos" }, 429, o);
         return json({ ok: true, ...(await ORG.recoger(env, por)) }, 200, o);
       }
+      if (p === "/org/conectar/youtube" && req.method === "POST") { const r = await ORG.urlConectarYoutube(env, por); return json(r, r.error ? 400 : 200, o); }
+      if (p === "/org/desconectar/youtube" && req.method === "POST") { await env.DB.prepare("DELETE FROM org_tokens WHERE red = 'youtube'").run(); return json({ ok: true }, 200, o); }
       if (p === "/org/responder" && req.method === "POST") { const r = await ORG.responder(env, await cuerpo(), por); return json(r, r.error ? 400 : 200, o); }
       if (seg[0] === "org" && seg[1] === "msj" && seg[2] && req.method === "POST") { const r = await ORG.gestionar(env, seg[2], await cuerpo(), por); return json(r, r.error ? 400 : 200, o); }
       if (seg[0] === "org" && seg[1] === "sug" && seg[3] === "estado" && req.method === "POST") { const b = await cuerpo(); await env.DB.prepare("UPDATE org_sug SET estado = ? WHERE id = ?").bind(["usada", "descartada"].includes(b?.estado) ? b.estado : "nueva", seg[2]).run(); return json({ ok: true }, 200, o); }

@@ -78,6 +78,11 @@ const OTRAS = { c: T.campana, plan: PL.editor, informe: IN.editor };
 function ruta() {
   let h = decodeURIComponent(location.hash.slice(1));
   const vieja = /^c-(\d+)(?:-(\w+))?$/.exec(h); if (vieja) { h = `/c/${vieja[1]}/${vieja[2] || "creativos"}`; history.replaceState(null, "", "#" + h); }   // enlaces de la plataforma anterior
+  const [hh, q] = h.split("?"); h = hh;
+  if (q) {   // vuelta de una conexión (p. ej. Google): se avisa y se limpia la dirección
+    const p = new URLSearchParams(q); history.replaceState(null, "", "#" + h);
+    setTimeout(() => p.get("conectado") ? (aviso("YouTube conectado. Sincronizando…"), api("/org/actualizar", { method: "POST" }).then(recargarOrg).then(render).catch(() => {})) : p.get("error") && aviso("No se pudo conectar: " + p.get("error"), true), 300);
+  }
   const seg = h.replace(/^\//, "").split("/").filter(Boolean);
   return { k: seg[0] || "panorama", args: seg.slice(1) };
 }

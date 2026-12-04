@@ -611,3 +611,4 @@ details.sec .in { padding: 0 var(--s4) var(--s4); }
   .redseg { max-width: 100%; }
 }
 .medida { display: grid; gap: var(--s2); font-size: 13px; line-height: 1.5; color: var(--ink-2); } .medida p { margin: 0; } .medida h3 { font-size: 15px; margin-bottom: var(--s2); }
+.cuentas .cbtn { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }

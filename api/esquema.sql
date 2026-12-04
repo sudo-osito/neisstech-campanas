@@ -30,3 +30,5 @@ CREATE INDEX IF NOT EXISTS i_org_msjs_padre ON org_msjs (padre);
 -- Reuniones (4-dic-2026): Nexor (anfitrión, flujo de María, estado, no-show) + calendario del ARM (visitas y responsables)
 CREATE TABLE IF NOT EXISTS reuniones (id TEXT PRIMARY KEY, estado TEXT, datos TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS reunion_hist (reunion_id TEXT NOT NULL, fecha TEXT NOT NULL, estado TEXT, PRIMARY KEY (reunion_id, fecha));
+-- Tokens de conexiones por OAuth (5-dic-2026), cifrados con AES-GCM (clave derivada de SESION_SECRETO)
+CREATE TABLE IF NOT EXISTS org_tokens (red TEXT PRIMARY KEY, datos TEXT NOT NULL, en TEXT);

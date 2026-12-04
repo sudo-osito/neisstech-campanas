@@ -124,6 +124,9 @@ export async function recoger(env, por = "cron") {
     });
   }
 
+  // YouTube conectado por OAuth: todo el canal, comentarios y métricas. Si no, el feed público.
+  const ytOk = await intento(permisos, "yt_oauth", async () => { if (!(await recogerYoutube(env, { pub, pubDia, cuenta, msj, st, f }))) throw new FaltaPermiso("YouTube sin conectar"); return true; });
+  if (!ytOk) {
   // YouTube: el feed público (últimos 15 videos, vistas y me gusta) y los suscriptores de la página del canal.
   // Comentarios, minutos vistos y responder necesitan conectar la cuenta de Google del canal (OAuth).
   await intento(permisos, "yt_videos", async () => {
@@ -142,7 +145,7 @@ export async function recoger(env, por = "cron") {
     const nn = /mil|k/i.test(s) ? Math.round(parseFloat(s.replace(",", ".")) * 1000) : +s.replace(/[.,\s]/g, "");
     cuenta("youtube", { seguidores: nn, extra: { canal: CUENTAS.yt_handle } });
   });
-  permisos.yt_oauth = { ok: false, falta: true, nota: "Comentarios, minutos vistos, retención y responder en YouTube necesitan conectar la cuenta de Google del canal." };
+  } else { permisos.yt_videos = { ok: true }; permisos.yt_canal = { ok: true }; }
   permisos.linkedin = { ok: false, falta: true, nota: "LinkedIn necesita la Community Management API aprobada para la página de Neisstech." };
   permisos.tiktok = { ok: false, falta: true, nota: "TikTok necesita conectar la cuenta @neisstechspa con TikTok for Developers (Display API)." };
 
@@ -172,7 +175,7 @@ export async function datos(env) {
   return {
     cuentas: c.results.map((r) => ({ ...r, datos: J(r.datos) })), pubs: p.results.map((r) => ({ ...r, datos: J(r.datos) })), pub_dia: pd.results,
     cuenta_dia: cd.results.map((r) => ({ ...r, datos: J(r.datos) })), msjs: ms.results.map((r) => ({ ...r, datos: J(r.datos) })), respuestas: rs.results, sugerencias: sg.results,
-    corrida: u ? { en: u.en, por: u.por, ...J(u.resumen), permisos: J(u.permisos) } : null, cuentas_ids: CUENTAS,
+    corrida: u ? { en: u.en, por: u.por, ...J(u.resumen), permisos: J(u.permisos) } : null, cuentas_ids: CUENTAS, conexiones: await estadoConexiones(env),
   };
 }
 
@@ -192,6 +195,16 @@ export async function responder(env, b, por) {
   else if (m.tipo === "mensaje") {
     if (Date.now() - new Date(m.en) > 24 * 36e5) return { error: "Pasaron más de 24 horas desde su último mensaje: Meta no deja responder por la API fuera de esa ventana. Respóndele desde la app de Meta Business Suite." };
     ruta = `${CUENTAS.pagina}/messages`; cuerpo = { recipient: { id: d.contacto_id || m.autor_id }, messaging_type: "RESPONSE", message: { text: texto } };
+  } else if (m.red === "youtube" && m.tipo === "comentario") {
+    const y = await responderYoutube(env, m, texto);
+    if (y.error) { await env.DB.prepare("INSERT INTO org_resp (id, msj_id, texto, por, en, ok, error) VALUES (?,?,?,?,?,0,?)").bind(crypto.randomUUID(), m.id, texto, por, ahora(), txt(y.error, 500)).run(); return y; }
+    const en = ahora();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO org_resp (id, msj_id, texto, por, en, ok, externo) VALUES (?,?,?,?,?,1,?)").bind(crypto.randomUUID(), m.id, texto, por, en, y.id),
+      env.DB.prepare("UPDATE org_msjs SET estado = 'respondido', respondido_en = ?, respondido_por = ? WHERE id = ?").bind(en, por, m.id),
+      env.DB.prepare("INSERT OR IGNORE INTO org_msjs (id, red, tipo, pub_id, padre, autor, texto, en, de_marca, estado, datos) VALUES (?,?,?,?,?,?,?,?,1,'marca',?)").bind("ytc_" + y.id, "youtube", "comentario", m.pub_id, m.id, "Neisstech · " + por, texto, en, JSON.stringify({ comment_id: y.id })),
+    ]);
+    return { ok: true, en, por };
   } else return { error: "Esta red todavía no permite responder desde aquí" };
   const r = await fetch(`${G}/${ruta}?access_token=${encodeURIComponent(env.META_PAGE_TOKEN || "")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
   const out = await r.json().catch(() => ({}));
@@ -240,4 +253,113 @@ export async function mcpOrg(env, name, a) {
     return { ok: true, id, nota: "Quedó como sugerencia. Una persona la editará y la enviará." };
   }
   return null;
+}
+
+// ════════════════ Conexiones por OAuth (5-dic-2026) ════════════════
+// Los tokens se guardan cifrados (AES-GCM, clave derivada de SESION_SECRETO) en org_tokens. Nunca salen al navegador.
+const encU = new TextEncoder(), b64 = (u8) => btoa(String.fromCharCode(...u8)), deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function claveTokens(env) { const h = await crypto.subtle.digest("SHA-256", encU.encode("org-tokens:" + env.SESION_SECRETO)); return crypto.subtle.importKey("raw", h, "AES-GCM", false, ["encrypt", "decrypt"]); }
+async function guardarToken(env, red, datos) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await claveTokens(env), encU.encode(JSON.stringify(datos))));
+  await env.DB.prepare("INSERT OR REPLACE INTO org_tokens (red, datos, en) VALUES (?, ?, ?)").bind(red, b64(iv) + "." + b64(c), ahora()).run();
+}
+async function leerToken(env, red) {
+  const r = await env.DB.prepare("SELECT datos FROM org_tokens WHERE red = ?").bind(red).first(); if (!r) return null;
+  const [iv, c] = r.datos.split(".");
+  try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(iv) }, await claveTokens(env), deb64(c)))); } catch { return null; }
+}
+async function firmaEstado(env, txt_) { const k = await crypto.subtle.importKey("raw", encU.encode(env.SESION_SECRETO), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); return b64(new Uint8Array(await crypto.subtle.sign("HMAC", k, encU.encode(txt_)))).replace(/[+/=]/g, ""); }
+export async function estadoConexiones(env) {
+  const yt = await env.DB.prepare("SELECT en FROM org_tokens WHERE red = 'youtube'").first().catch(() => null);
+  return { youtube: { configurado: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), conectado: !!yt, desde: yt?.en || null }, meta_tiempo_real: { configurado: !!(env.META_APP_SECRET && env.META_WEBHOOK_TOKEN) } };
+}
+
+// ── YouTube (Google OAuth): comentarios, responder y métricas del canal ──
+const G_AUTH = "https://accounts.google.com/o/oauth2/v2/auth", G_TOKEN = "https://oauth2.googleapis.com/token", YT = "https://www.googleapis.com/youtube/v3";
+const G_SCOPES = "https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/yt-analytics.readonly";
+export const RETORNO_GOOGLE = "https://neisstech-campanas-api.maxpino.workers.dev/org/oauth/google";
+export const APP_URL = "https://sudo-osito.github.io/neisstech-campanas/";
+export async function urlConectarYoutube(env, por) {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return { error: "Falta crear el cliente de Google (ver Cuentas → YouTube)." };
+  const est = b64(encU.encode(JSON.stringify({ n: por, e: Date.now() + 15 * 60e3 }))).replace(/=+$/, ""), st = est + "." + (await firmaEstado(env, est));
+  const u = new URL(G_AUTH);
+  for (const [k, v] of Object.entries({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: RETORNO_GOOGLE, response_type: "code", scope: G_SCOPES, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state: st })) u.searchParams.set(k, v);
+  return { url: u.toString() };
+}
+export async function retornoGoogle(env, url) {
+  const vuelta = (q) => Response.redirect(APP_URL + "#/org/cuentas?" + q, 302);
+  const [est, f] = (url.searchParams.get("state") || "").split(".");
+  if (!est || f !== (await firmaEstado(env, est))) return vuelta("error=estado");
+  const s = JSON.parse(new TextDecoder().decode(deb64(est + "=".repeat((4 - (est.length % 4)) % 4))));
+  if (s.e < Date.now()) return vuelta("error=vencido");
+  if (url.searchParams.get("error")) return vuelta("error=" + encodeURIComponent(url.searchParams.get("error")));
+  const r = await fetch(G_TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code: url.searchParams.get("code") || "", client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: RETORNO_GOOGLE, grant_type: "authorization_code" }) });
+  const t = await r.json();
+  if (!t.refresh_token) return vuelta("error=" + encodeURIComponent(t.error_description || t.error || "sin_refresh_token"));
+  const ch = await (await fetch(`${YT}/channels?part=id,snippet&mine=true`, { headers: { Authorization: "Bearer " + t.access_token } })).json();
+  const canal = ch.items?.[0];
+  if (canal && canal.id !== CUENTAS.youtube) return vuelta("error=" + encodeURIComponent(`La cuenta autorizada es del canal ${canal.snippet?.title}, no de @neisstech`));
+  await guardarToken(env, "youtube", { refresh: t.refresh_token, por: s.n, canal: canal?.id });
+  return vuelta("conectado=youtube");
+}
+async function accesoYoutube(env) {
+  const tk = await leerToken(env, "youtube"); if (!tk) return null;
+  const r = await (await fetch(G_TOKEN, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: tk.refresh, grant_type: "refresh_token" }) })).json();
+  if (!r.access_token) throw new Error("Google no renovó el acceso: " + (r.error_description || r.error) + ". Hay que volver a conectar YouTube.");
+  return r.access_token;
+}
+const ytGet = async (tok, ruta) => { const r = await (await fetch(ruta.startsWith("http") ? ruta : YT + ruta, { headers: { Authorization: "Bearer " + tok } })).json(); if (r.error) throw new Error("YouTube: " + r.error.message); return r; };
+// Recolección con OAuth: todos los videos con estadísticas, comentarios (con respuestas) y métricas diarias del canal.
+export async function recogerYoutube(env, { pub, pubDia, cuenta, msj, st, f }) {
+  const tok = await accesoYoutube(env); if (!tok) return false;
+  const ch = (await ytGet(tok, `/channels?part=statistics,contentDetails&id=${CUENTAS.youtube}`)).items[0];
+  cuenta("youtube", { seguidores: +ch.statistics.subscriberCount, publicaciones: +ch.statistics.videoCount, extra: { canal: CUENTAS.yt_handle, vistas_totales: +ch.statistics.viewCount } });
+  const ids = []; let pt = "";
+  do { const p = await ytGet(tok, `/playlistItems?part=contentDetails&maxResults=50&playlistId=${ch.contentDetails.relatedPlaylists.uploads}${pt ? "&pageToken=" + pt : ""}`); ids.push(...p.items.map((x) => x.contentDetails.videoId)); pt = p.nextPageToken; } while (pt && ids.length < 500);
+  for (let i = 0; i < ids.length; i += 50) {
+    const v = await ytGet(tok, `/videos?part=snippet,statistics,contentDetails&id=${ids.slice(i, i + 50).join(",")}`);
+    for (const x of v.items) {
+      const dur = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(x.contentDetails.duration || "") || [], seg = (+dur[1] || 0) * 3600 + (+dur[2] || 0) * 60 + (+dur[3] || 0);
+      pub({ id: "yt_" + x.id, red: "youtube", fecha: x.snippet.publishedAt, tipo: seg && seg <= 180 ? "short" : "video", texto: [x.snippet.title, x.snippet.description].filter(Boolean).join("\n\n"), enlace: `https://www.youtube.com/watch?v=${x.id}`, miniatura: x.snippet.thumbnails?.high?.url || x.snippet.thumbnails?.default?.url, extra: { video_id: x.id, segundos: seg } });
+      pubDia("yt_" + x.id, { vistas: +x.statistics.viewCount || 0, likes: x.statistics.likeCount != null ? +x.statistics.likeCount : null, comentarios: x.statistics.commentCount != null ? +x.statistics.commentCount : null });
+    }
+  }
+  pt = ""; let n = 0;
+  do {
+    const c = await ytGet(tok, `/commentThreads?part=snippet,replies&maxResults=100&allThreadsRelatedToChannelId=${CUENTAS.youtube}${pt ? "&pageToken=" + pt : ""}`);
+    for (const th of c.items) {
+      const tl = th.snippet.topLevelComment, s = tl.snippet, marca = s.authorChannelId?.value === CUENTAS.youtube;
+      msj({ id: "ytc_" + tl.id, red: "youtube", tipo: "comentario", pub_id: s.videoId ? "yt_" + s.videoId : null, autor: s.authorDisplayName, autor_id: s.authorChannelId?.value, texto: s.textOriginal, en: s.publishedAt, de_marca: marca, extra: { comment_id: tl.id, likes: s.likeCount } });
+      for (const r of th.replies?.comments || []) msj({ id: "ytc_" + r.id, red: "youtube", tipo: "comentario", pub_id: s.videoId ? "yt_" + s.videoId : null, padre: "ytc_" + tl.id, autor: r.snippet.authorDisplayName, autor_id: r.snippet.authorChannelId?.value, texto: r.snippet.textOriginal, en: r.snippet.publishedAt, de_marca: r.snippet.authorChannelId?.value === CUENTAS.youtube, extra: { comment_id: r.id } });
+      n++;
+    }
+    pt = c.nextPageToken;
+  } while (pt && n < 1000);
+  const hasta = f, desde = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const a = await ytGet(tok, `https://youtubeanalytics.googleapis.com/v2/reports?ids=channel==MINE&startDate=${desde}&endDate=${hasta}&metrics=views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost&dimensions=day&sort=day`);
+  for (const row of a.rows || []) st.push(env.DB.prepare("INSERT OR REPLACE INTO org_cuenta_dia (red, fecha, datos) VALUES ('youtube', ?, ?)").bind(row[0], JSON.stringify({ vistas: row[1], minutos: row[2], duracion_media: row[3], ganados: row[4], perdidos: row[5] })));
+  return true;
+}
+export async function responderYoutube(env, m, texto) {
+  const tok = await accesoYoutube(env); if (!tok) return { error: "YouTube no está conectado (ver Cuentas)." };
+  const d = JSON.parse(m.datos || "{}");
+  const r = await (await fetch(`${YT}/comments?part=snippet`, { method: "POST", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ snippet: { parentId: d.comment_id, textOriginal: texto } }) })).json();
+  return r.error ? { error: "YouTube respondió: " + r.error.message } : { id: r.id };
+}
+
+// ── Meta en tiempo real (webhooks): un comentario o mensaje nuevo dispara una recolección (máximo cada 2 min) ──
+export async function webhookMeta(env, req, ctx) {
+  const url = new URL(req.url);
+  if (req.method === "GET") {   // verificación al suscribir
+    if (env.META_WEBHOOK_TOKEN && url.searchParams.get("hub.verify_token") === env.META_WEBHOOK_TOKEN) return new Response(url.searchParams.get("hub.challenge") || "", { status: 200 });
+    return new Response("No", { status: 403 });
+  }
+  if (!env.META_APP_SECRET) return new Response("Sin configurar", { status: 503 });
+  const cuerpo = await req.text();
+  const k = await crypto.subtle.importKey("raw", encU.encode(env.META_APP_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const esperado = "sha256=" + [...new Uint8Array(await crypto.subtle.sign("HMAC", k, encU.encode(cuerpo)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  if ((req.headers.get("X-Hub-Signature-256") || "") !== esperado) return new Response("Firma inválida", { status: 401 });
+  const u = await env.DB.prepare("SELECT en FROM org_corridas ORDER BY id DESC LIMIT 1").first();
+  if (!u || Date.now() - new Date(u.en) > 2 * 60e3) ctx.waitUntil(recoger(env, "tiempo real"));
+  return new Response("ok", { status: 200 });
 }
