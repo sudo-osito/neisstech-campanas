@@ -20,14 +20,16 @@ export function slidesPlan(doc, { M, api } = {}) {
   if (P.contexto || ctxNums) out.push({ html: `<div class="sl">${hdr(P.titulo, "Contexto")}<div class="bodyy"><h2 class="st">Por qué esta campaña ahora</h2>${P.contexto ? `<p class="lead">${esc(P.contexto)}</p>` : ""}
     ${ctxNums ? `<p class="lead" style="margin-top:34px;font-size:19px;color:var(--muted)">La campaña anterior de este servicio: <b style="color:var(--ink)">${esc(ctxNums.nombre)}</b> (${fecha(ctxNums.desde)} → ${fecha(ctxNums.hasta, true)})</p>
       <div class="kg k5"><div><span>Inversión real</span><b>${$c(ctxNums.costo)}</b></div><div><span>Leads</span><b>${n(ctxNums.leads)}</b><small>${$(ctxNums.cpl)} c/u</small></div><div><span>Reuniones hechas</span><b>${n(ctxNums.reuniones)}</b><small>${$(ctxNums.cReunion)} c/u</small></div><div><span>Pasaron a negocio</span><b>${n(ctxNums.negocios)}</b></div><div class="hl"><span>Ganados</span><b>${n(ctxNums.ganados)}</b><small>${$c(ctxNums.venta)}</small></div></div>` : ""}</div><div class="foot"><span>Neisstech · Marketing</span><span></span></div></div>` });
-  const hoja = piezas.length > 1 ? { html: slidePiezas(piezas, P), destinos: [] } : null; if (hoja) out.push(hoja);
-  piezas.forEach((p, i) => { hoja?.destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
-  if (hoja) hoja.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(hoja.destinos[+f.dataset.ir])));
+  const destinos = [], hojas = [];
+  const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo) }; hojas.push(h); return h; };
+  if (piezas.length > 1) out.push(hoja("Las piezas"));
+  piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
+
   if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
   if (api && piezas.length) out.push(slideMaria(P, piezas, api, M));
-  out.push({ cierre: true, html: `<div class="sl">${hdr(P.titulo, "Resumen")}<div class="bodyy"><h2 class="st">${piezas.length === 1 ? "La pieza" : `Las ${piezas.length} piezas`}</h2>
-    <table class="izq"><colgroup><col style="width:30%"><col style="width:12%"><col style="width:24%"><col style="width:34%"></colgroup><thead><tr><th>Pieza</th><th>Formato</th><th>A quién</th><th>Hook principal</th></tr></thead><tbody>${piezas.map((p, i) => `<tr><td>${esc(p.nombre || `Pieza ${i + 1}`)}</td><td style="text-align:left">${FMT[p.formato]}</td><td style="text-align:left">${esc(p.cargo || "")}${p.area ? " · " + esc(p.area) : ""}</td><td style="text-align:left">${esc(topHooks(p)[0]?.texto || "—")}</td></tr>`).join("")}</tbody></table>
-    ${(P.revisiones || []).length ? `<p class="lead" style="margin-top:30px">${(P.revisiones || []).map((r) => `${r.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(r.por)} · ${fecha(r.en.slice(0, 10), true)}`).join(" · ")}</p>` : ""}</div><div class="foot"><span>Neisstech · Marketing</span><span>Aprueba o pide cambios desde la barra de abajo</span></div></div>` });
+  if (piezas.length) { const r = hoja("Resumen"); r.cierre = true; out.push(r); }
+  for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
+  out.push(contraportada(P, piezas));
   return out;
 }
 // Números de la campaña anterior del mismo servicio (en la vista pública se usan los guardados al enviar)
@@ -44,12 +46,20 @@ const DONDE = { "9:16": ["ig-reels", "Reels y Stories"], "4:5": ["ig-feed", "Fee
 const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || topHooks(p)[0]?.texto || p.nombre || "", cta: "Más información" });
 
 // Todas las piezas juntas en 9:16, con sus zonas de riesgo
-function slidePiezas(piezas, P) {
-  return `<div class="sl">${hdr(P.titulo, "Las piezas")}<div class="bodyy"><h2 class="st">${piezas.length} piezas</h2>
-    <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p)[0];
+function slidePiezas(piezas, P, titulo = "Las piezas") {
+  const rev = (P.revisiones || []).at(-1);
+  return `<div class="sl hoja2">${hdr(P.titulo, titulo)}<div class="bodyy"><h2 class="st">${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</h2>
+    <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
       return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? (md.tipo === "video" ? `<video src="${md.src}#t=0.1" muted playsinline preload="metadata"></video><span class="sh-play">${icon("play", 18)}</span>` : `<img src="${md.src}" alt="">`) : `<div class="vacio">Pendiente</div>`}</div>
         <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><span>${FMT[p.formato] || ""} · ${[...new Set((p.medios || []).map((x) => x.ratio))].join(" y ") || "sin versión"}</span></figcaption></figure>`; }).join("")}</div></div>
-    <div class="foot"><span>Neisstech · Marketing</span><span>Clic en una pieza para verla</span></div></div>`;
+    ${rev && titulo === "Resumen" ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
+}
+// Contraportada: cierra con la misma foto y el nombre de la campaña, sin más texto.
+function contraportada(P, piezas) {
+  const md = P.portada?.clave ? { tipo: P.portada.tipo, src: medioURL(P.portada.clave) } : (() => { const t = piezas.flatMap((p) => mediosDe(p)); return t.find((x) => x.tipo !== "video" && x.ratio === "9:16") || t.find((x) => x.tipo !== "video") || t[0]; })();
+  const partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
+  return { html: `<div class="sl cov2 contra"><div class="cv-img">${md ? (md.tipo === "video" ? `<video src="${md.src}#t=2" muted playsinline preload="auto"></video>` : `<img src="${md.src}" alt="">`) : ""}</div>
+    <div class="cv-txt"><div class="cv-top"><img src="logo.svg" alt="Neisstech"></div><div class="cv-mid"><div class="cv-k">${esc(partes.slice(1).join(" · "))}</div><h1>${esc(partes[0] || "")}</h1>${P.lanzamiento ? `<p>Lanzamiento · ${fecha(P.lanzamiento, true)}</p>` : ""}</div><div></div></div></div>` };
 }
 // Portada de revista: la foto (o un cuadro del video) a sangre a la derecha y el título a la izquierda.
 // La imagen es la portada elegida en Configuración técnica o, si no hay, el primer creativo.
@@ -75,7 +85,6 @@ function slidePieza(p, i, total, P, api) {
   const est = { v: 0, u: null, zonas: true, ui: true, real: false };
   const html = `<div class="sl pz5"><div class="pz-esc"></div><aside class="pz-lado">
       <div class="pz-k">Pieza ${i + 1} de ${total} · ${FMT[p.formato] || ""}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
-      ${p.cargo || p.area ? `<div class="pz-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}
       <div class="pz-ctl"></div>
       ${p.estrategia ? `<div class="pz-estr"><span>Estrategia</span><p>${esc(p.estrategia)}</p></div>` : ""}</aside></div>`;
   const wire = (sl) => {
@@ -85,10 +94,12 @@ function slidePieza(p, i, total, P, api) {
       const md = med[est.v], base = md.ratio === "9:16" ? VERT : CUAD;
       let lista = base.filter((k) => plan.includes(k)); if (!lista.length) lista = base.filter((k) => UBIC[k].red === "instagram" || UBIC[k].red === "facebook");
       if (!lista.includes(est.u)) est.u = lista[0];
+      const redes = [...new Set(lista.map((k) => UBIC[k].red))], redAct = UBIC[est.u].red, formatos = lista.filter((k) => UBIC[k].red === redAct);
       const u = UBIC[est.u], puedeReal = !!(adId && api && u.meta);
       const grupo = (t, cuerpo) => `<div class="pz-g"><span>${t}</span>${cuerpo}</div>`;
       ctl.innerHTML = (med.length > 1 ? grupo("Versión", `<div class="pz-seg">${med.map((x, k) => `<button data-v="${k}" class="${k === est.v ? "on" : ""}"><b>${esc(x.ratio)}</b><small>${x.w ? `${x.w}×${x.h}` : ""}</small></button>`).join("")}</div>`) : "")
-        + grupo("Ubicación", `<div class="pz-lista">${lista.map((k) => `<button data-u="${k}" class="${k === est.u ? "on" : ""}">${logo(UBIC[k].red, 18)}<span>${NOMBRE_UBIC(k)}</span></button>`).join("")}</div>`)
+        + grupo("Red", `<div class="pz-seg">${redes.map((r) => `<button data-red="${r}" class="${r === redAct ? "on" : ""}"><span class="pz-red">${logo(r, 16)}${{ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[r]}</span></button>`).join("")}</div>`)
+        + (formatos.length > 1 ? grupo("Formato", `<div class="pz-seg">${formatos.map((k) => `<button data-u="${k}" class="${k === est.u ? "on" : ""}"><b>${esc(UBIC[k].t)}</b></button>`).join("")}</div>`) : "")
         + grupo("Ver", `<div class="pz-sw">${u.zona ? `<button data-t="zonas" class="${est.zonas ? "on" : ""}"><i></i>Zonas de riesgo</button>` : ""}<button data-t="ui" class="${est.ui && !est.real ? "on" : ""}"><i></i>Interfaz de la red</button>${puedeReal ? `<button data-t="real" class="${est.real ? "on" : ""}"><i></i>Vista real de Meta</button>` : ""}</div>${u.zona ? "" : `<small class="pz-nota">En el Feed la interfaz va fuera del creativo.</small>`}`);
       const pieza = { anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || topHooks(p)[0]?.texto || p.nombre || "", cta: "Más información" };
       if (est.real && puedeReal) {
@@ -103,6 +114,7 @@ function slidePieza(p, i, total, P, api) {
       }
       ctl.querySelectorAll("[data-v]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.v = +b.dataset.v; pinta(); }));
       ctl.querySelectorAll("[data-u]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.u = b.dataset.u; pinta(); }));
+      ctl.querySelectorAll("[data-red]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const mismo = UBIC[est.u].t; est.u = lista.find((k) => UBIC[k].red === b.dataset.red && UBIC[k].t === mismo) || lista.find((k) => UBIC[k].red === b.dataset.red); pinta(); }));
       ctl.querySelectorAll("[data-t]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const t = b.dataset.t; if (t === "real") est.real = !est.real; else if (t === "ui") { est.ui = est.real ? true : !est.ui; est.real = false; } else est.zonas = !est.zonas; pinta(); }));
     };
     pinta();
@@ -157,33 +169,33 @@ function formularioHTML(f) {
 // Probar el recorrido completo: María llama a Max como si fuera un lead nuevo que llegó por el anuncio elegido.
 const FLUJO_DE = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pintura", hologramas: "Hologramas" };
 function slideMaria(P, piezas, api, M) {
-  const est = { pieza: 0, flujo: null, flujos: null, enviando: false, res: null };
-  const html = `<div class="sl maria">${hdr(P.titulo, "Prueba del recorrido")}<div class="mr"><div class="k">Antes de lanzar</div><h2>Que María te llame como un lead nuevo</h2>
-    <p class="lead">Elige el anuncio por el que “llegaste”. María recibe los mismos datos que manda la landing y te llama al tiro. Usa siempre tu mismo contacto en Nexor (no crea leads nuevos, que se cobran): le cambia los datos y lo hace partir de cero en el flujo.</p><div class="mr-cuerpo"></div></div></div>`;
+  const est = { pieza: 0, modo: "landing", flujos: null, enviando: false, res: null };
+  const html = `<div class="sl maria2">${hdr(P.titulo, "")}<div class="mr2"><h2>Test María</h2><div class="mr2-g"><div class="mr2-piezas"></div><aside class="mr2-card"></aside></div></div></div>`;
   const wire = async (sl) => {
-    const c = sl.querySelector(".mr-cuerpo");
+    const cp = sl.querySelector(".mr2-piezas"), card = sl.querySelector(".mr2-card");
+    const flujo = () => { const f = est.flujos || []; return est.modo === "landing" ? f.find((x) => x.general) : f.find((x) => x.nombre === "Directo a " + FLUJO_DE[P.servicio]); };
     const pinta = () => {
-      const fl = est.flujos || [];
-      c.innerHTML = `<div class="mr-l"><b>Llegas desde</b><div class="mr-piezas">${piezas.map((p, i) => { const md = mediosDe(p)[0];
-          return `<button data-p="${i}" class="${i === est.pieza ? "on" : ""}">${md ? (md.tipo === "video" ? `<video src="${md.src}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${md.src}" alt="">`) : ""}<span>${esc(p.nombre || `Pieza ${i + 1}`)}</span></button>`; }).join("")}</div></div>
-        <div class="mr-r"><label><b>Flujo de María</b><select class="mr-sel">${est.flujos ? fl.map((f) => `<option value="${f.id}" ${f.id === est.flujo ? "selected" : ""}>${esc(f.nombre)}${f.activo === false ? " (apagado)" : ""}</option>`).join("") : `<option>Cargando…</option>`}</select></label>
-          <div class="mr-tel"><span>Llama a</span><b>+56 9 9802 9260</b></div>
-          <button class="mr-go" ${est.enviando || !est.flujo ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : "Llamarme ahora"}</button>
-          ${est.res ? `<div class="mr-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? `Listo: María te está llamando.${est.res.creado ? " Se creó tu contacto en Nexor (solo esta vez)." : ""}` : esc(est.res.error)}</div>` : ""}</div>`;
-      c.querySelectorAll("[data-p]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.pieza = +b.dataset.p; est.res = null; pinta(); }));
-      c.querySelector(".mr-sel").onchange = (e) => { est.flujo = e.target.value; };
-      c.querySelector(".mr-sel").onclick = (e) => e.stopPropagation();
-      c.querySelector(".mr-go").onclick = async (e) => {
+      cp.innerHTML = piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
+        return `<button data-p="${i}" class="${i === est.pieza ? "on" : ""}"><span class="mr2-m">${md ? (md.tipo === "video" ? `<video src="${md.src}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${md.src}" alt="">`) : ""}</span><span>${esc(p.nombre || `Pieza ${i + 1}`)}</span></button>`; }).join("");
+      const directo = FLUJO_DE[P.servicio];
+      card.innerHTML = `<div class="mr2-k">Llega desde</div><div class="mr2-pz">${esc(piezas[est.pieza].nombre || "")}</div>
+        <div class="mr2-k">Flujo</div><div class="mr2-seg"><button data-m="landing" class="${est.modo === "landing" ? "on" : ""}">Como la landing</button>${directo ? `<button data-m="directo" class="${est.modo === "directo" ? "on" : ""}">Directo a ${esc(directo)}</button>` : ""}</div>
+        <div class="mr2-k">Llama a</div><div class="mr2-tel">+56 9 9802 9260</div>
+        <button class="mr2-go" ${est.enviando || !flujo() ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : "Llamarme ahora"}</button>
+        ${est.res ? `<div class="mr2-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? "María te está llamando." : esc(est.res.error)}</div>` : ""}`;
+      cp.querySelectorAll("[data-p]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.pieza = +b.dataset.p; est.res = null; pinta(); }));
+      card.querySelectorAll("[data-m]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.modo = b.dataset.m; est.res = null; pinta(); }));
+      card.querySelector(".mr2-go").onclick = async (e) => {
         e.stopPropagation(); const p = piezas[est.pieza];
-        if (!confirm(`María va a llamar ahora al +56 9 9802 9260 como si llegaras desde «${p.nombre}». ¿Sigo?`.replace(/[«»]/g, '"'))) return;
+        if (!confirm(`María va a llamar ahora al +56 9 9802 9260 como si llegaras desde "${p.nombre}". ¿Sigo?`)) return;
         est.enviando = true; est.res = null; pinta();
-        try { est.res = await api("/maria/probar", { method: "POST", body: { flujo: est.flujo, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p.nombre || "", landing: P.tecnica?.url || "" } }); if (est.res._status && est.res._status >= 400 && !est.res.error) est.res.error = "No se pudo pedir la llamada"; }
+        try { est.res = await api("/maria/probar", { method: "POST", body: { flujo: flujo().id, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p.nombre || "", landing: P.tecnica?.url || "" } }); }
         catch (er) { est.res = { error: er.message }; }
         est.enviando = false; pinta();
       };
     };
     pinta();
-    if (!est.flujos) { try { const r = await api("/maria/flujos"); est.flujos = r.flujos || []; const pref = est.flujos.find((f) => f.general) || est.flujos.find((f) => f.nombre === "Directo a " + FLUJO_DE[P.servicio]) || est.flujos.find((f) => f.activo); est.flujo = pref?.id || est.flujos[0]?.id || null; } catch (e) { est.flujos = []; est.res = { error: e.message }; } pinta(); }
+    if (!est.flujos) { try { est.flujos = (await api("/maria/flujos")).flujos || []; } catch (e) { est.flujos = []; est.res = { error: e.message }; } pinta(); }
   };
   return { html, wire };
 }
@@ -200,12 +212,12 @@ function slideTextos(p, i, total, P) {
   const izq = esVideo && p.guion ? `<div class="tx-k">Guion</div><div class="cp">${copyHTML(p.guion)}</div>`
     : enPieza.length ? `<div class="tx-k">Lo que dice la pieza</div><div class="enp">${enPieza.map(([k, v]) => `<div class="enp-${k === "Título" ? "t" : k === "Botón" ? "c" : k === "Eyebrow" ? "e" : "b"}"><span>${k}</span><p>${esc(v)}</p></div>`).join("")}</div>`
     : `<div class="tx-k">Guion</div><p class="tx-falta">Falta escribir lo que dice la pieza.</p>`;
-  return `<div class="sl tx3">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}<div class="tx3-g"><div class="tx3-izq"><h2>${esc(p.nombre || "")}</h2>${izq}</div>
+  return `<div class="sl tx3">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}<div class="tx3-g"><div class="tx3-izq"><h2>${esc(p.nombre || "")}</h2>${p.cargo || p.area ? `<div class="tx-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}${izq}</div>
     <div class="tx3-der">${hk.length ? `<div class="tx-k">Hooks${hk.some((h) => puntaje(h) != null) ? " · ponderados" : ""}</div><ol class="tx-hk">${hk.map((h) => `<li><span>${esc(h.texto)}</span>${puntaje(h) != null ? `<em>${puntaje(h)}</em>` : ""}</li>`).join("")}</ol>` : ""}
       ${cuerpos.length ? `<div class="tx-k">Texto principal${cuerpos.length > 1 ? `<span class="tx-vs">${cuerpos.map((_, k) => `<button data-go="tp${i}-${k}" class="${k ? "" : "on"}">${k + 1}</button>`).join("")}</span>` : ""}</div><div class="tx-cu">${cuerpos.map((c, k) => `<div class="cp" data-car="tp${i}-${k}" ${k ? "hidden" : ""}>${copyHTML(c)}</div>`).join("")}</div>` : ""}
       ${tit.length ? `<div class="tx-k">Titulares</div><div class="tx-ch">${tit.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
       ${des.length ? `<div class="tx-k">Descripciones</div><div class="tx-ch">${des.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div></div>
-    ${cuerpos.length > 1 ? `<div class="foot"><span>Neisstech · Marketing</span><span>Meta combina los textos y muestra el que mejor funciona</span></div>` : ""}</div>`;
+</div>`;
 }
 
 // ── Motor del deck ──
