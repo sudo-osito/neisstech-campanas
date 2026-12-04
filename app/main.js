@@ -9,6 +9,7 @@ import * as PR from "./v-presentar.js";
 import * as OV from "./v-organico.js";
 import * as RE from "./v-reuniones.js";
 import * as CO from "./v-costos.js";
+import * as AFP from "./v-afiche.js";
 import * as om from "./org-motor.js";
 
 export const API = "https://neisstech-campanas-api.maxpino.workers.dev";
@@ -72,6 +73,7 @@ const RUTAS_ORG = [
   { k: "publicaciones", t: "Publicaciones", i: "cuadricula", v: OV.publicaciones },
   { k: "analisis", t: "Análisis", i: "analisis", v: OV.analisis },
   { k: "cuentas", t: "Cuentas", i: "cuentas", v: OV.cuentas },
+  { k: "publicacion", t: "Publicación", v: AFP.publicacion, oculto: true },
 ];
 const ORG_VIEJAS = { panorama: "resumen", bandeja: "mensajes", contenido: "analisis", conexiones: "cuentas", red: "publicaciones" };
 const OTRAS = { c: T.campana, plan: PL.editor, informe: IN.editor };
@@ -102,7 +104,7 @@ function pintarNav(k, args) {
   document.getElementById("sis-mkt").setAttribute("aria-selected", !org); document.getElementById("sis-org").setAttribute("aria-selected", org);
   if (org) {
     const pend = S.O ? om.conversaciones(S.O).filter((c) => c.estado === "pendiente").length : 0;
-    document.getElementById("nav").innerHTML = RUTAS_ORG.map((r) => `<a href="#/org/${r.k}" class="${v === r.k ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.cnt && pend ? `<span class="badge">${pend}</span>` : ""}</a>`).join("");
+    document.getElementById("nav").innerHTML = RUTAS_ORG.filter((r) => !r.oculto).map((r) => `<a href="#/org/${r.k}" class="${v === r.k || (r.k === "publicaciones" && v === "publicacion") ? "on" : ""}">${icon(r.i)}<span class="t">${r.t}</span>${r.cnt && pend ? `<span class="badge">${pend}</span>` : ""}</a>`).join("");
     return;
   }
   // En la barra solo las campañas encendidas; las pasadas viven en Campañas (y la que estás mirando se muestra aunque esté apagada).

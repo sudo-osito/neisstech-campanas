@@ -3,6 +3,7 @@
 import * as m from "./motor.js";
 import { esc, icon, fecha, hace, aviso, modal, debounce, $, n, pct, x } from "./ui.js";
 import { ZONAS, ratioDe } from "./zonas.js";
+import { afiche } from "./afiche.js";
 import { API, S as ST } from "./main.js";
 import { deckPlan, contextoPrevio } from "./v-presentar.js";
 
@@ -216,21 +217,11 @@ function dimensiones(f) {
 }
 
 // ════════════════ VISOR DE ZONAS ════════════════
-export function verZonas(p, { publico = false } = {}) {
-  let sel = ZONAS[0].id, on = true;
-  const pinta = (el) => {
-    const z = ZONAS.find((x) => x.id === sel), nativo = (p.medios || []).find((md) => md.ratio === z.ratio), md = nativo || (p.medios || [])[0];
-    const [rw, rh] = z.ratio.split(":").map(Number);
-    el.querySelector(".opts").innerHTML = [...new Set(ZONAS.map((x) => x.plat))].map((pl) => `<div class="grp">${pl}</div>${ZONAS.filter((x) => x.plat === pl).map((x) => `<button class="opt ${x.id === sel ? "on" : ""}" data-z="${x.id}"><span>${esc(x.t)}</span><small>${x.ratio}${(p.medios || []).some((m2) => m2.ratio === x.ratio) ? " ✓" : ""}</small></button>`).join("")}`).join("") +
-      `<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px"><input type="checkbox" id="zon" ${on ? "checked" : ""}> Mostrar zonas de riesgo</label>`;
-    const src = md ? medioURL(md.clave) : "";
-    el.querySelector(".zstage").innerHTML = md ? `<div class="zframe ${on ? "" : "off"}" style="aspect-ratio:${rw}/${rh}">${md.tipo?.startsWith("video") ? `<video src="${src}" autoplay muted loop playsinline></video>` : `<img src="${src}" alt="">`}
-      ${z.zonas.map((q) => `<div class="z" style="left:${q.x * 100}%;top:${q.y * 100}%;width:${q.w * 100}%;height:${q.h * 100}%">${q.t ? `<span>${esc(q.t)}</span>` : ""}</div>`).join("")}</div>
-      <div class="zmeta"><span><b>${esc(z.plat)} · ${esc(z.t)}</b> · ${z.ratio} · confianza ${z.conf}</span><span>${nativo ? "Versión nativa" : `<b style="color:#FFC24B">Sin versión ${z.ratio}: se verá recortado así</b>`}</span></div>` : `<div class="zmeta"><span>Sube un creativo para verlo en cada formato.</span></div>`;
-    el.querySelector(".zf").textContent = z.fuente;
-    el.querySelectorAll("[data-z]").forEach((b) => (b.onclick = () => { sel = b.dataset.z; pinta(el); }));
-    el.querySelector("#zon").onchange = (e) => { on = e.target.checked; pinta(el); };
-  };
-  const { el } = modal(`<div style="display:flex;align-items:center;gap:12px"><h2>Formatos y zonas de riesgo</h2><button class="btn ghost ic" data-cerrar style="margin-left:auto">${icon("cerrar")}</button></div><div class="zv"><div class="opts"></div><div class="stack" style="gap:8px"><div class="zstage"></div><p class="small muted zf"></p></div></div>`, { ancho: "wide" });
-  pinta(el);
+export async function verZonas(p) {
+  const medios = await Promise.all((p.medios || []).map(async (md) => ({ tipo: md.tipo?.startsWith("video") ? "video" : "imagen", src: medioURL(md.clave), w: md.w, h: md.h, ratio: md.ratio })));
+  const pieza = { anuncio: true, cuenta: "neisstech", medios, texto: p.caption || "", titular: p.nombre || "", cta: "Más información" };
+  const AF = afiche(pieza, ["ig-feed", "ig-stories", "ig-reels", "fb-feed", "fb-stories", "fb-reels", "tt", "yt-shorts", "li-feed", "li-vertical"]);
+  const { el } = modal(`<div class="dhead"><h2>Cómo se ve en cada ubicación</h2><button class="btn ghost ic" data-cerrar aria-label="Cerrar">${icon("cerrar")}</button></div>
+    <p class="small muted">${medios.length ? `${medios.length} versión(es) subida(s). Cada ubicación usa la de proporción más parecida; si no hay una nativa, se muestra el recorte.` : "Sube un creativo para verlo en cada ubicación."}</p>${AF.html}`, { ancho: "full" });
+  AF.wire(el);
 }

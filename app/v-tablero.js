@@ -1,5 +1,6 @@
 // Vistas de medición: Panorama, Embudos, Campañas (+ panel del creativo), Leads, Remarketing, Costos y margen, Definiciones.
 import * as m from "./motor.js";
+import * as AFP from "./v-afiche.js";
 import { esc, $, $c, n, pct, x, dec, fecha, fechaHora, icon, info, tabla, conectarTablas, graficoDiario, conectarTips, embudo, kpi, aviso, descargar, csv, debounce, hace } from "./ui.js";
 
 const nomCamp = (c) => (c?.nombre || "").replace(/ \| Leads/, "");
@@ -123,6 +124,7 @@ export function campanas({ S, M, filtro, nav }) {
 let filtroCr = { q: "", tipo: "", orden: "gasto" };
 export function campana({ S, M, args, filtro, nav, render, api }) {
   const c = M.camp.get(args[0]); if (!c) return { html: `<div class="empty"><h3>Esta campaña no está en los datos</h3><a class="btn" href="#/campanas">Volver</a></div>` };
+  if (args[1] === "afiche") return AFP.anuncio({ S, M, args, filtro }, { panelCreativo, api });
   const tab = { metricas: "metricas", creativos: "creativos", leads: "leads", resumen: "resumen" }[args[1]] || "resumen";
   const f = { ...filtro(), servicio: "", campanas: new Set([c.id]) }, r = m.negocio(M, f, S.costos), mt = r.meta, ads = m.porAnuncio(M, f, S.costos);
   const plan = null;
@@ -145,7 +147,7 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
         <div class="bd"><div class="nm">${esc(a.a.nombre)}</div><div class="cmp">${esc(a.a.ficha_base?.angulo || a.a.conjunto || "")}</div></div><div class="ms"><div><b>${$c(a.m.gasto)}</b><span>gasto</span></div><div><b>${n(a.leads)}</b><span>leads</span></div><div><b>${n(a.terminadas)}</b><span>reuniones</span></div></div></button>`).join("") || `<div class="empty">No hay creativos con ese filtro.</div>`}</div>`;
   } else if (tab === "metricas") {
     const t = ads.reduce((s, a) => ({ g: s.g + a.m.gasto, i: s.i + a.m.imp, c: s.c + a.m.clics, v: s.v + a.m.lpv, l: s.l + a.leads, lm: s.lm + a.m.leadsMeta, p: s.p + a.programadas, r: s.r + a.terminadas, ne: s.ne + a.negocios, ga: s.ga + a.ganados, ve: s.ve + a.venta }), { g: 0, i: 0, c: 0, v: 0, l: 0, lm: 0, p: 0, r: 0, ne: 0, ga: 0, ve: 0 });
-    cuerpo = `<div class="card">${tabla({ id: "met-" + c.id, def: { k: "gasto", dir: -1 }, clic: (a) => panelCreativo({ S, M, api }, a.a, f), filas: ads, cols: [
+    cuerpo = `<div class="card">${tabla({ id: "met-" + c.id, def: { k: "gasto", dir: -1 }, clic: (a) => nav(`#/c/${c.id}/afiche/${a.a.id}`), filas: ads, cols: [
       { k: "nombre", t: "Anuncio", al: "l", w: "22%", sort: (a) => a.a.nombre, r: (a) => `<div class="nm">${a.a.img ? `<img loading="lazy" src="${thumb(a.a)}" alt="">` : `<span class="ph"></span>`}<div><b>${esc(a.a.nombre)}</b><small>${a.a.tipo} · ${a.a.estado === "ACTIVE" ? "activo" : "pausado"}</small></div></div>` },
       { k: "gasto", t: "Gasto", sort: (a) => a.m.gasto, r: (a) => $(a.m.gasto) }, { k: "imp", t: "Impr.", sort: (a) => a.m.imp, r: (a) => n(a.m.imp) }, { k: "cpm", t: "CPM", sort: (a) => a.m.cpm, r: (a) => $(a.m.cpm) },
       { k: "ctr", t: "CTR", sort: (a) => a.m.ctr, r: (a) => pct(a.m.ctr, 2) }, { k: "hook", t: "Hook rate", sort: (a) => a.m.hookRate, r: (a) => pct(a.m.hookRate, 0), ayuda: "Reproducciones de 3 s ÷ impresiones (solo video)" }, { k: "lpv", t: "Visitas", sort: (a) => a.m.lpv, r: (a) => n(a.m.lpv) },
@@ -161,7 +163,7 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
     filtro: { servicio: false },
     wire: (el) => {
       conectarTablas(el, render); conectarTips(el);
-      el.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = () => panelCreativo({ S, M, api }, M.ad.get(b.dataset.ad), f)));
+      el.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = () => nav(`#/c/${c.id}/afiche/${b.dataset.ad}`)));
       el.querySelector("#crq")?.addEventListener("input", debounce((e) => { filtroCr.q = e.target.value; render().then(() => { const i = document.getElementById("crq"); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }); }, 250));
       el.querySelectorAll("#crt button").forEach((b) => (b.onclick = () => { filtroCr.tipo = b.dataset.t; render(); }));
       el.querySelector("#cro")?.addEventListener("change", (e) => { filtroCr.orden = e.target.value; render(); });

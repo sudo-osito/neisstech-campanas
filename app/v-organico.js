@@ -211,7 +211,7 @@ export function publicaciones({ S, O, render }) {
   const tipos = [...new Set(O.pubs.filter((p) => !OF.red || p.red === OF.red).map((p) => p.tipo))];
   const extra = `<select class="ctl" id="p-tipo" aria-label="Formato"><option value="">Todos los formatos</option>${tipos.map((t) => `<option value="${t}" ${PV.tipo === t ? "selected" : ""}>${tipoT(t)}</option>`).join("")}</select>`;
   const cuerpo = PV.vista === "grid" ? (P.length ? `<div class="pgrid">${P.map(tarjetaPub).join("")}</div>` : `<div class="card"><div class="empty">Sin publicaciones con este filtro.</div></div>`)
-    : `<div class="card">${tabla({ id: "org-pubs", def: { k: "f", dir: -1 }, filas: P, clic: (p) => detallePub(O, p), cols: [
+    : `<div class="card">${tabla({ id: "org-pubs", def: { k: "f", dir: -1 }, filas: P, clic: (p) => { location.hash = `#/org/publicacion/${encodeURIComponent(p.id)}`; }, cols: [
         { k: "texto", t: "Publicación", al: "l", w: "38%", sort: (p) => p.texto || "", r: (p) => `<div class="nm">${mini(p)}<div><b>${esc(corto(p.texto, 70)) || tipoT(p.tipo)}</b><small>${o.red(p.red).t} · ${tipoT(p.tipo)}</small></div></div>` },
         { k: "f", t: "Fecha", w: "104px", r: (p) => fecha(p.f, true) }, { k: "likes", t: "Me gusta", sort: (p) => p.m?.likes, r: (p) => n(p.m?.likes) },
         { k: "comentarios", t: "Comentarios", sort: (p) => p.m?.comentarios, r: (p) => (p.m?.comentarios == null ? sinDato() : n(p.m.comentarios)) },
@@ -230,20 +230,7 @@ export function publicaciones({ S, O, render }) {
     el.querySelector("#csv").onclick = () => descargar(`neisstech-publicaciones-${f.desde}_${f.hasta}.csv`, csv([["red", "fecha", "formato", "texto", "enlace", "me_gusta", "comentarios", "compartidos", "guardados", "vistas", "alcance", "interacciones"], ...P.map((p) => [p.red, p.f, p.tipo, (p.texto || "").replace(/\s+/g, " "), p.enlace, p.m?.likes, p.m?.comentarios, p.m?.compartidos, p.m?.guardados, p.m?.vistas, p.m?.alcance, p.inter])]));
   } };
 }
-function conectarPubs(el, O) { el.querySelectorAll("[data-pub]").forEach((b) => b.addEventListener("click", () => detallePub(O, O.porId.get(b.dataset.pub)))); }
-function detallePub(O, p) {
-  if (!p) return;
-  const C = o.conversaciones(O).filter((c) => c.pub?.id === p.id);
-  const seg = o.seguidores(O, p.red, { desde: "2000-01-01" }).hoy;
-  const met = (ic, t, v) => `<div><span>${icon(ic, 14)} ${t}</span><b>${v}</b></div>`;
-  modal(`<div class="dhead"><div>${redTag(p.red)} <span class="muted small">${tipoT(p.tipo)} · ${fechaHora(p.fecha)}</span></div><button class="btn ghost ic" data-cerrar aria-label="Cerrar">${icon("cerrar")}</button></div>
-    ${p.miniatura ? `<img class="dimg" src="${esc(p.miniatura)}" alt="" referrerpolicy="no-referrer">` : ""}
-    <div class="dmet">${met("corazon", "Me gusta", n(p.m?.likes))}${met("coment", "Comentarios", p.m?.comentarios == null ? sinDato() : n(p.m.comentarios))}${met("compartir", "Compartidos", p.m?.compartidos == null ? sinDato() : n(p.m.compartidos))}${met("guardar", "Guardados", p.m?.guardados == null ? sinDato() : n(p.m.guardados))}${met("ojo", "Vistas", p.m?.vistas == null ? sinDato() : vistas(p))}${met("persona", "Alcance", p.m?.alcance == null ? sinDato() : n(p.m.alcance))}</div>
-    <div class="dsum">${n(p.inter)} interacciones${seg && p.inter != null ? ` · ${pct(p.inter / seg, 1)} de los seguidores` : ""} · <a href="${esc(p.enlace)}" target="_blank" rel="noopener">Abrir en ${o.red(p.red).t}</a></div>
-    ${p.texto ? `<p class="ptx">${esc(p.texto)}</p>` : ""}
-    ${C.length ? `<h4>Comentarios</h4>${C.map((c) => `<a class="dcom" href="#/org/mensajes/${encodeURIComponent(c.id)}" data-cerrar><b>${esc(autorDe(c))}</b><span>${esc(corto(c.ultimo.texto, 120))}</span><em class="${c.estado}">${c.estado === "pendiente" ? "Sin responder" : c.estado === "respondido" ? "Respondido" : "Archivado"}</em></a>`).join("")}` : ""}`, { ancho: "drawer" });
-}
-
+function conectarPubs(el) { el.querySelectorAll("[data-pub]").forEach((b) => b.addEventListener("click", () => { location.hash = `#/org/publicacion/${encodeURIComponent(b.dataset.pub)}`; })); }
 // ════════════════ ANÁLISIS ════════════════
 const TABS = [["crecimiento", "Crecimiento"], ["interaccion", "Interacción"], ["formatos", "Formatos"], ["horarios", "Días y horarios"], ["audiencia", "Audiencia"]];
 export function analisis({ S, O, args, render }) {
