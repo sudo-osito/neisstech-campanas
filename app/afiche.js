@@ -56,7 +56,7 @@ const corto = (s, k) => { const t = String(s || "").replace(/\s+/g, " ").trim();
 const av = (u) => `<span class="af-av">${logo(u.red, 11, { blanco: u.red !== "instagram" })}</span>`;
 
 // Marco simulado con la disposición de la app (para lo que no tiene vista previa de Meta)
-function simulado(pieza, k) {
+export function simulado(pieza, k) {
   const u = UBIC[k], m = medioHTML(medioPara(pieza, k)), cta = pieza.anuncio ? pieza.cta || "Más información" : "", cuenta = esc(pieza.cuenta || "neisstech");
   const quien = `<div class="af-who">${av(u)}<b>${cuenta}</b>${pieza.anuncio ? "<small>Publicidad</small>" : ""}</div>`;
   if (u.ui === "feed") return `<div class="af-tel"><div class="af-head">${av(u)}<b>${cuenta}</b>${pieza.anuncio ? "<small>Publicidad</small>" : ""}</div>

@@ -3,6 +3,7 @@ import * as m from "./motor.js";
 import { esc, icon, fecha, $, $c, n, pct, x, aviso, hace } from "./ui.js";
 import { medioURL, topHooks, puntaje, verZonas } from "./v-planes.js";
 import { slidesInforme } from "./v-informes.js";
+import { simulado, zonasHTML } from "./afiche.js";
 
 const API = "https://neisstech-campanas-api.maxpino.workers.dev";
 const FMT = { video: "Video", estatico: "Estático", carrusel: "Carrusel" };
@@ -18,7 +19,8 @@ export function slidesPlan(doc, { M } = {}) {
   if (P.contexto || ctxNums) out.push({ html: `<div class="sl">${hdr(P.titulo, "Contexto")}<div class="bodyy"><h2 class="st">Por qué esta campaña ahora</h2>${P.contexto ? `<p class="lead">${esc(P.contexto)}</p>` : ""}
     ${ctxNums ? `<p class="lead" style="margin-top:34px;font-size:19px;color:var(--muted)">La campaña anterior de este servicio: <b style="color:var(--ink)">${esc(ctxNums.nombre)}</b> (${fecha(ctxNums.desde)} → ${fecha(ctxNums.hasta, true)})</p>
       <div class="kg k5"><div><span>Inversión real</span><b>${$c(ctxNums.costo)}</b></div><div><span>Leads</span><b>${n(ctxNums.leads)}</b><small>${$(ctxNums.cpl)} c/u</small></div><div><span>Reuniones hechas</span><b>${n(ctxNums.reuniones)}</b><small>${$(ctxNums.cReunion)} c/u</small></div><div><span>Pasaron a negocio</span><b>${n(ctxNums.negocios)}</b></div><div class="hl"><span>Ganados</span><b>${n(ctxNums.ganados)}</b><small>${$c(ctxNums.venta)}</small></div></div>` : ""}</div><div class="foot"><span>Neisstech · Marketing</span><span></span></div></div>` });
-  piezas.forEach((p, i) => out.push({ pieza: p, html: slidePieza(p, i, piezas.length, P) }));
+  if (piezas.length > 1) out.push({ html: slidePiezas(piezas, P) });
+  piezas.forEach((p, i) => { out.push({ pieza: p, html: slidePieza(p, i, piezas.length, P) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
   out.push({ cierre: true, html: `<div class="sl">${hdr(P.titulo, "Resumen")}<div class="bodyy"><h2 class="st">${piezas.length === 1 ? "La pieza" : `Las ${piezas.length} piezas`}</h2>
     <table class="izq"><colgroup><col style="width:30%"><col style="width:12%"><col style="width:24%"><col style="width:34%"></colgroup><thead><tr><th>Pieza</th><th>Formato</th><th>A quién</th><th>Hook principal</th></tr></thead><tbody>${piezas.map((p, i) => `<tr><td>${esc(p.nombre || `Pieza ${i + 1}`)}</td><td style="text-align:left">${FMT[p.formato]}</td><td style="text-align:left">${esc(p.cargo || "")}${p.area ? " · " + esc(p.area) : ""}</td><td style="text-align:left">${esc(topHooks(p)[0]?.texto || "—")}</td></tr>`).join("")}</tbody></table>
     ${(P.revisiones || []).length ? `<p class="lead" style="margin-top:30px">${(P.revisiones || []).map((r) => `${r.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(r.por)} · ${fecha(r.en.slice(0, 10), true)}`).join(" · ")}</p>` : ""}</div><div class="foot"><span>Neisstech · Marketing</span><span>Aprueba o pide cambios desde la barra de abajo</span></div></div>` });
@@ -31,39 +33,66 @@ export function contextoPrevio(M, P) {
   return { nombre: prev.nombre, desde: prev.desde, hasta: prev.hasta, costo: r.meta.costo, leads: r.leads, cpl: r.cpl, reuniones: r.embudo.etapas[3].llegaron, cReunion: r.cTerminada, negocios: r.embudo.etapas[4].llegaron, ganados: r.ganados, venta: r.venta };
 }
 const nombreServ = (M, P) => (M ? m.nombreServicio(M, P.servicio) : P.servicio_nombre || P.servicio);
+// Medios de una pieza, ordenados 9:16 → 4:5 → resto, en el formato que entiende el marco simulado
+const mediosDe = (p) => [...(p.medios || [])].sort((a, b) => ORDEN_R.indexOf(a.ratio) - ORDEN_R.indexOf(b.ratio)).map((md) => ({ tipo: md.tipo?.startsWith("video") ? "video" : "imagen", src: medioURL(md.clave), w: md.w, h: md.h, ratio: md.ratio }));
+const ORDEN_R = ["9:16", "4:5", "1:1", "16:9"];
+const DONDE = { "9:16": ["ig-reels", "Reels y Stories"], "4:5": ["ig-feed", "Feed"], "1:1": ["ig-feed", "Feed"] };
+const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || topHooks(p)[0]?.texto || p.nombre || "", cta: "Más información" });
+
+// Todas las piezas juntas en 9:16, con sus zonas de riesgo
+function slidePiezas(piezas, P) {
+  return `<div class="sl">${hdr(P.titulo, "Las piezas")}<div class="bodyy"><h2 class="st">${piezas.length} piezas</h2>
+    <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p)[0];
+      return `<figure><div class="sh-m">${md ? (md.tipo === "video" ? `<video src="${md.src}" muted loop playsinline autoplay preload="metadata"></video>` : `<img src="${md.src}" alt="">`) : `<div class="vacio">Pendiente</div>`}${md?.ratio === "9:16" ? zonasHTML("ig-reels") : ""}</div>
+        <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><span>${FMT[p.formato] || ""} · ${[...new Set((p.medios || []).map((x) => x.ratio))].join(" y ") || "sin versión"}</span></figcaption></figure>`; }).join("")}</div></div>
+    <div class="foot"><span>Neisstech · Marketing</span><span>Zonas en rojo: lo que tapa la interfaz de Instagram Reels</span></div></div>`;
+}
+// La pieza: sus versiones en el formato donde se ven (con zonas) y la narrativa
 function slidePieza(p, i, total, P) {
-  const med = p.medios || [], pref = med.find((x) => x.ratio === "9:16") || med.find((x) => x.ratio === "4:5") || med[0];
-  const lista = p.formato === "carrusel" ? med : pref ? [pref] : [];
-  const tag = (md, k) => md.tipo?.startsWith("video") ? `<video data-car="${k}" ${k ? "hidden" : ""} src="${medioURL(md.clave)}" controls playsinline preload="metadata"></video>` : `<img data-car="${k}" ${k ? "hidden" : ""} src="${medioURL(md.clave)}" alt="">`;
-  const hk = topHooks(p);
-  return `<div class="sl pieza"><div class="izq">${lista.length ? lista.map(tag).join("") : `<div class="vacio">Creativo pendiente</div>`}<div class="fmt"><span>${FMT[p.formato] || ""}</span>${[...new Set(med.map((x) => x.ratio))].map((r) => `<span>${esc(r)}</span>`).join("")}</div>
-      ${lista.length > 1 ? `<div class="car">${lista.map((_, k) => `<button class="${k ? "" : "on"}" data-go="${k}" aria-label="Tarjeta ${k + 1}"></button>`).join("")}</div>` : ""}</div>
+  const med = mediosDe(p).slice(0, 2), hk = topHooks(p);
+  const version = (md) => { const [k, donde] = DONDE[md.ratio] || ["ig-feed", "Feed"];
+    return `<figure class="ver"><div class="vm">${simulado(piezaVista(p, P, md), k)}</div><figcaption><b>${esc(md.ratio || "")}</b>${md.w ? `<span>${md.w}×${md.h}</span>` : ""}<span>${donde}</span></figcaption></figure>`; };
+  return `<div class="sl pieza2"><div class="izq">${med.length ? med.map(version).join("") : `<div class="vacio">Creativo pendiente</div>`}</div>
     <div class="der"><div class="k">Pieza ${i + 1} de ${total}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
-      <div class="who"><span><b>Cargo</b>${esc(p.cargo || "—")}</span><span><b>Área</b>${esc(p.area || "—")}</span></div>
-      <div class="blk"><b>Estrategia</b><p>${esc(p.estrategia || "")}</p></div><div class="blk"><b>Ángulo</b><p style="-webkit-line-clamp:3">${esc(p.angulo || "")}</p></div>
-      <div class="blk"><b>Top 3 hooks · ponderados</b><div class="hk">${hk.map((h, k) => `<div><i>${k + 1}</i><span>${esc(h.texto)}</span><em>${puntaje(h) ?? "—"}</em></div>`).join("") || "<p>—</p>"}</div></div>
-      <div class="blk"><b>Caption</b><p style="-webkit-line-clamp:3">${esc(p.caption || "")}</p></div>
-      ${p.formato === "video" && p.guion ? `<div class="blk guion"><b>Guion</b><p>${esc(p.guion)}</p></div>` : ""}</div></div>`;
+      <div class="chips"><span>${FMT[p.formato] || ""}</span>${p.cargo ? `<span>${esc(p.cargo)}</span>` : ""}${p.area ? `<span>${esc(p.area)}</span>` : ""}</div>
+      <div class="blk"><b>Estrategia</b><p>${esc(p.estrategia || "—")}</p></div><div class="blk"><b>Ángulo</b><p>${esc(p.angulo || "—")}</p></div>
+      <div class="blk"><b>Hooks${hk.some((h) => puntaje(h) != null) ? " · ponderados" : ""}</b><div class="hk">${hk.map((h, k) => `<div><i>${k + 1}</i><span>${esc(h.texto)}</span><em>${puntaje(h) ?? "sin nota"}</em></div>`).join("") || "<p>—</p>"}</div></div>
+      <div class="blk"><b>Texto principal</b><p>${esc(p.caption || "—")}</p></div></div></div>`;
+}
+// Textos que corre la pieza (5/5/5 de Meta) y el guion, si es video
+function slideTextos(p, i, total, P) {
+  const t = p.meta || {}, cuerpos = t.textos_principales || [], tit = t.titulos || [], des = t.descripciones || [];
+  if (!cuerpos.length && !(p.formato === "video" && p.guion)) return null;
+  return `<div class="sl">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}<div class="bodyy txts ${p.formato === "video" && p.guion ? "conguion" : ""}">
+    <h2 class="st">${esc(p.nombre || "")}</h2>
+    ${p.formato === "video" && p.guion ? `<div class="gui"><b>Guion</b><p>${esc(p.guion)}</p></div>` : ""}
+    ${cuerpos.length ? `<div class="tx"><b>Textos principales</b><ol>${cuerpos.map((c) => `<li>${esc(c)}</li>`).join("")}</ol></div>` : ""}
+    ${tit.length ? `<div class="tx2"><div><b>Titulares</b>${tit.map((c) => `<span>${esc(c)}</span>`).join("")}</div>${des.length ? `<div><b>Descripciones</b>${des.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div>` : ""}</div>
+    <div class="foot"><span>Neisstech · Marketing</span><span>Meta combina estos textos (5/5/5) y muestra el que mejor funciona</span></div></div>`;
 }
 
 // ── Motor del deck ──
 export function abrirDeck(slides, { titulo = "", inline = null, extra = "", alCambiar, alCerrar } = {}) {
-  let i = 0;
+  let i = 0, zonasOn = true, sonido = false;
   const d = document.createElement("div"); d.className = "deck" + (inline ? " inline" : "");
   d.innerHTML = `<div class="stagew"><div class="slide"></div></div><div class="bar">${inline ? "" : `<button class="btn sm" data-a="cerrar">${icon("cerrar", 14)} Cerrar</button>`}<button class="btn sm ic" data-a="prev" aria-label="Anterior">${icon("atras", 14)}</button><span class="pos"></span><button class="btn sm ic" data-a="next" aria-label="Siguiente">${icon("flecha", 14)}</button>
-    <div class="dots">${slides.map((_, k) => `<button data-k="${k}" aria-label="Slide ${k + 1}"></button>`).join("")}</div><button class="btn sm" data-a="zonas" hidden>${icon("zonas", 14)} Formatos y zonas</button>${extra}<button class="btn sm ic" data-a="full" aria-label="Pantalla completa">${icon("presentar", 14)}</button></div>`;
+    <div class="dots">${slides.map((_, k) => `<button data-k="${k}" aria-label="Slide ${k + 1}"></button>`).join("")}</div><button class="btn sm on" data-a="zon">${icon("zonas", 14)} Zonas</button><button class="btn sm" data-a="son">Sonido</button><button class="btn sm" data-a="zonas" hidden>${icon("zonas", 14)} Formatos y zonas</button>${extra}<button class="btn sm ic" data-a="full" aria-label="Pantalla completa">${icon("presentar", 14)}</button></div>`;
   (inline || document.body).append(d);
   const st = d.querySelector(".stagew"), sl = d.querySelector(".slide");
   const escala = () => { const r = st.getBoundingClientRect(); const s = Math.min((r.width - 32) / 1600, (r.height - 32) / 900); sl.style.transform = `translate(-50%, -50%) scale(${Math.max(0.1, s)})`; };
   const ir = (k) => { i = Math.max(0, Math.min(slides.length - 1, k)); sl.innerHTML = slides[i].html; d.querySelector(".pos").textContent = `${i + 1} / ${slides.length}`;
     d.querySelectorAll(".dots button").forEach((b, j) => b.classList.toggle("on", j === i)); d.querySelector('[data-a="zonas"]').hidden = !slides[i].pieza;
     sl.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { sl.querySelectorAll("[data-car]").forEach((e) => { e.hidden = e.dataset.car !== b.dataset.go; if (e.tagName === "VIDEO") e.pause(); }); sl.querySelectorAll("[data-go]").forEach((x2) => x2.classList.toggle("on", x2 === b)); }));
+    sl.classList.toggle("sinzonas", !zonasOn);
+    sl.querySelectorAll("video").forEach((v) => { v.muted = !sonido; v.play().catch(() => {}); v.addEventListener("click", (e) => { e.stopPropagation(); v.muted = !v.muted; }); });
     alCambiar?.(i, slides[i]); };
   const k = (e) => { if (e.target.closest("input,textarea")) return; if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); ir(i + 1); } if (["ArrowLeft", "PageUp"].includes(e.key)) ir(i - 1); if (e.key === "Escape" && !inline && !document.querySelector(".modal")) cerrar(); };
   const cerrar = () => { d.remove(); document.removeEventListener("keydown", k); window.removeEventListener("resize", escala); alCerrar?.(); };
   d.querySelector(".bar").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.k) ir(+b.dataset.k); if (b.dataset.a === "prev") ir(i - 1); if (b.dataset.a === "next") ir(i + 1); if (b.dataset.a === "cerrar") cerrar();
-    if (b.dataset.a === "zonas") verZonas(slides[i].pieza); if (b.dataset.a === "full") (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen?.()); });
+    if (b.dataset.a === "zonas") verZonas(slides[i].pieza);
+    if (b.dataset.a === "zon") { zonasOn = !zonasOn; b.classList.toggle("on", zonasOn); sl.classList.toggle("sinzonas", !zonasOn); }
+    if (b.dataset.a === "son") { sonido = !sonido; b.classList.toggle("on", sonido); sl.querySelectorAll("video").forEach((v) => (v.muted = !sonido)); } if (b.dataset.a === "full") (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen?.()); });
   st.addEventListener("click", (e) => { if (e.target === st) ir(i + 1); });
   let x0 = null; st.addEventListener("touchstart", (e) => (x0 = e.touches[0].clientX), { passive: true }); st.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) ir(i + (dx < 0 ? 1 : -1)); x0 = null; });
   document.addEventListener("keydown", k); window.addEventListener("resize", escala); new ResizeObserver(escala).observe(st);
