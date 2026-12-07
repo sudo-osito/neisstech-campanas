@@ -1099,3 +1099,4 @@ svg.lg { flex: none; display: block; }
 .plan-top { display: grid; } .plan-top > * { margin: 0; } .plan-top .plan-fase { margin-top: var(--s4); } .plan-top .secc { margin-top: var(--s4); }
 .plan-cuerpo { margin-top: 0; }
 .pz-grilla { grid-template-columns: repeat(auto-fill, 150px); gap: var(--s4) var(--s3); }
+@media (max-width: 700px) { .secc { gap: 14px; flex-wrap: wrap; overflow: visible; } .secc a i { display: none; } .fases { flex-wrap: wrap; } }
