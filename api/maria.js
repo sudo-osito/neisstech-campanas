@@ -40,11 +40,12 @@ export async function probar(env, b, por) {
   if (id) {
     const actual = await nx(env, `/leads/${id}`); const viejo = actual.d?.lead?.metadata || {};
     const limpio = Object.fromEntries(Object.keys(viejo).filter((k) => !(k in meta)).map((k) => [k, ""]));
-    const up = await nx(env, `/leads/${id}`, "PATCH", { first_name: "Max", last_name: "Prueba", company: "Neisstech (prueba de campaña)", source: `landing-${servicio || "neisstech"}`, metadata: { ...limpio, ...meta } });
+    // 7-dic (Max): el contacto de prueba es prevencionista de riesgos en Farko (no Neisstech), para que María confirme el cargo de la ficha.
+    const up = await nx(env, `/leads/${id}`, "PATCH", { first_name: "Max", last_name: "Prueba", company: "Farko", title: "Prevencionista de riesgos", source: `landing-${servicio || "neisstech"}`, metadata: { ...limpio, ...meta, cargo: "Prevencionista de riesgos" } });
     if (!up.ok) return { error: `Nexor no actualizó el contacto (${up.status})`, detalle: up.d };
   } else {
     if (ensayo) return { ok: true, ensayo: true, crearia: true };
-    const lead = await nx(env, "/leads", "POST", { first_name: "Max", last_name: "Prueba", phone: TEL_PRUEBA, company: "Neisstech (prueba de campaña)", title: "Jefe de mantención", source: `landing-${servicio || "neisstech"}`, metadata: meta });
+    const lead = await nx(env, "/leads", "POST", { first_name: "Max", last_name: "Prueba", phone: TEL_PRUEBA, company: "Farko", title: "Prevencionista de riesgos", source: `landing-${servicio || "neisstech"}`, metadata: { ...meta, cargo: "Prevencionista de riesgos" } });
     id = lead.d?.lead?.id; creado = true;
     if (!lead.ok || !id) return { error: `Nexor no creó el contacto (${lead.status})`, detalle: lead.d };
   }
