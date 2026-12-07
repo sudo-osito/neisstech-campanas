@@ -40,7 +40,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
 
   if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
-  if (mariaVisible(P)) out.push(slideMariaPlan(P), slideMariaLlamada(P));
+  if (mariaVisible(P)) out.push(slideMariaPlan(P), slideMariaLlamada(P), slideMariaObjeciones(P));
   if (api && piezas.length) out.push(slideMaria(P, piezas, api, M));
   if (piezas.length) { const r = hoja("Resumen"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
@@ -248,13 +248,23 @@ function slideMariaPlan(P) {
   return { html: `<div class="sl mp">${hdr(P.titulo, "María")}<div class="mp-g"><div class="mp-izq"><div class="mp-k">El plan de María</div>
       ${ed("maria.objetivo", R.objetivo, `<div class="mp-obj">${lineas(R.objetivo).map((l, k) => `<p class="${k ? "" : "uno"}">${esc(l)}</p>`).join("")}</div>`, { multi: true, cls: "mp-obj", ph: "Qué cuenta como éxito" })}
       <div class="mp-t">Cómo habla</div>${ed("maria.voz", R.voz, `<ul class="mp-voz">${lineas(R.voz).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`, { multi: true, cls: "mp-voz", ph: "Una regla por línea" })}</div>
-    <div class="mp-der"><div class="mp-t">Qué hace con cada lead</div><div class="mp-fl">${fl.map((f, k) => `<div class="mp-f"><div class="mp-fh">${ed(`maria.flujos.${k}.t`, f.t, `<b>${esc(f.t)}</b>`, { tag: "b", ph: "Quién" })}${ed(`maria.flujos.${k}.cuando`, f.cuando, `<em>${esc(f.cuando)}</em>`, { tag: "em", ph: "Qué hace" })}</div>${ed(`maria.flujos.${k}.d`, f.d, `<p>${esc(f.d)}</p>`, { tag: "p", ph: "Detalle" })}</div>`).join("")}</div></div></div></div>` };
+    <div class="mp-der"><div class="mp-t">Qué hace con cada lead</div><div class="mp-fl">${fl.map((f, k) => `<div class="mp-f"><div class="mp-fh">${ed(`maria.flujos.${k}.t`, f.t, `<b>${esc(f.t)}</b>`, { tag: "b", ph: "Quién" })}${ed(`maria.flujos.${k}.cuando`, f.cuando, `<em>${esc(f.cuando)}</em>`, { tag: "em", ph: "Qué hace" })}</div>${ed(`maria.flujos.${k}.d`, f.d, `<p>${esc(f.d)}</p>`, { tag: "p", ph: "Detalle" })}</div>`).join("")}</div></div></div></div>`, wire: (sl) => encajar(sl.querySelector(".mp-g")) };
 }
+// Si el texto no cabe, se achica la letra (hasta 62 %) en vez de cortarse: lo que escribe el equipo puede crecer.
+const encajar = (el) => { if (!el) return; let k = 1; el.style.setProperty("--k", k); while (el.scrollHeight > el.clientHeight + 1 && k > 0.62) { k -= 0.03; el.style.setProperty("--k", k); } };
+// El número de cada paso sale del título si lo trae («1b · Si contesta otra persona»); si no, es el orden.
+const numPaso = (t, k) => { const m2 = String(t || "").match(/^\s*(\d+[a-z]?)\s*[·.)\-–]\s*(.+)$/i); return m2 ? [m2[1], m2[2]] : [String(k + 1), t || ""]; };
 function slideMariaLlamada(P) {
-  const R = P.maria || {}, ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [], ob = R.objeciones?.length ? R.objeciones : EDITA ? [{}] : [];
-  return { html: `<div class="sl mp ml">${hdr(P.titulo, "María · la llamada")}<div class="mp-g"><div class="mp-izq"><div class="mp-k">La llamada</div>
-      <ol class="ml-pasos">${ll.map((x, k) => `<li><div>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(x.t)}</b>`, { tag: "b", ph: "Etapa" })}${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", multi: true, ph: "Qué dice o pregunta" })}</div></li>`).join("")}</ol></div>
-    <div class="mp-der"><div class="mp-t">Si el cliente dice</div><div class="ml-ob">${ob.map((x, k) => `<div>${ed(`maria.objeciones.${k}.t`, x.t, `<b>${esc(x.t)}</b>`, { tag: "b", ph: "Objeción" })}${ed(`maria.objeciones.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", ph: "Respuesta" })}</div>`).join("")}</div></div></div></div>` };
+  const R = P.maria || {}, ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [];
+  return { html: `<div class="sl mp ml">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">La llamada</div>
+      <ol class="ml-pasos">${ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k); return `<li><i>${esc(nu)}</i><div>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(ti)}</b>`, { tag: "b", ph: "Etapa" })}${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", multi: true, ph: "Qué dice o pregunta" })}</div></li>`; }).join("")}</ol></div></div></div>`,
+    wire: (sl) => encajar(sl.querySelector(".mp-g")) };
+}
+function slideMariaObjeciones(P) {
+  const R = P.maria || {}, ob = R.objeciones?.length ? R.objeciones : EDITA ? [{}] : [];
+  return { html: `<div class="sl mp ml">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">Si el cliente dice</div>
+      <div class="ml-ob">${ob.map((x, k) => `<div>${ed(`maria.objeciones.${k}.t`, x.t, `<b>${esc(x.t)}</b>`, { tag: "b", ph: "Objeción" })}${ed(`maria.objeciones.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", ph: "Respuesta" })}</div>`).join("")}</div></div></div></div>`,
+    wire: (sl) => encajar(sl.querySelector(".mp-g")) };
 }
 
 // ── Motor del deck ──

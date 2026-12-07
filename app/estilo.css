@@ -1158,3 +1158,15 @@ svg.lg { flex: none; display: block; }
 .mr-f input, .mr-f textarea { width: 100%; font: inherit; font-size: 14px; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink); resize: vertical; }
 .mr-f textarea { overflow: hidden; resize: none; } .mr-f input:focus, .mr-f textarea:focus { outline: 2px solid var(--blue-mid); border-color: var(--blue); }
 @media (max-width: 760px) { .mr-f, .mr-f:has(> :nth-child(3):last-child) { grid-template-columns: 1fr auto; } .mr-f > :not(button) { grid-column: 1; } .mr-f > button { grid-column: 2; grid-row: 1; } }
+/* María v12: la llamada y las objeciones en láminas propias; la letra se ajusta (--k) para que nada se corte */
+.sl.mp .mp-g { overflow: hidden; --k: 1; } .sl.mp .mp-g.uno { grid-template-columns: 1fr; }
+.sl.mp .mp-obj p { font-size: calc(20px * var(--k)); } .sl.mp .mp-obj p.uno, .sl.mp div.ed.mp-obj { font-size: calc(27px * var(--k)); }
+.sl.mp .mp-voz li, .sl.mp div.ed.mp-voz { font-size: calc(18.5px * var(--k)); } .sl.mp .mp-voz { gap: calc(11px * var(--k)); }
+.sl.mp .mp-fh b { font-size: calc(23px * var(--k)); } .sl.mp .mp-f p { font-size: calc(18px * var(--k)); } .sl.mp .mp-f { padding: calc(20px * var(--k)) 0; }
+.sl.ml .ml-pasos { display: block; columns: 2; column-gap: 72px; }
+.sl.ml .ml-pasos li { break-inside: avoid; grid-template-columns: calc(60px * var(--k)) 1fr; margin-bottom: calc(26px * var(--k)); }
+.sl.ml .ml-pasos li::before { content: none; }
+.sl.ml .ml-pasos li > i { font: 700 calc(28px * var(--k))/1.1 var(--display); font-style: normal; color: var(--blue); letter-spacing: -.02em; }
+.sl.ml .ml-pasos b { font-size: calc(22px * var(--k)); } .sl.ml .ml-pasos p { font-size: calc(18px * var(--k)); }
+.sl.ml .ml-ob { grid-template-columns: repeat(3, 1fr); gap: calc(30px * var(--k)) 56px; }
+.sl.ml .ml-ob b { font-size: calc(20px * var(--k)); } .sl.ml .ml-ob p { font-size: calc(17px * var(--k)); }
