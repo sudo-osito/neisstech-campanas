@@ -1175,3 +1175,6 @@ svg.lg { flex: none; display: block; }
 .sl.ml .ml-pasos:not(.dos) li { margin-bottom: calc(34px * var(--k)); grid-template-columns: calc(70px * var(--k)) 1fr; }
 .sl.ml .ml-pasos:not(.dos) b { font-size: calc(26px * var(--k)); } .sl.ml .ml-pasos:not(.dos) p { font-size: calc(21px * var(--k)); line-height: 1.45; }
 .sl.ml .ml-pasos:not(.dos) li > i { font-size: calc(32px * var(--k)); }
+
+.mr-acc { display: flex; gap: 2px; } .mr-acc .btn[disabled] { opacity: .3; pointer-events: none; }
+@media (max-width: 760px) { .mr-f > .mr-acc { grid-column: 2; grid-row: 1; flex-direction: column; } }
