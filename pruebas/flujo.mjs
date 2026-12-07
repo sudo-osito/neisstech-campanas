@@ -21,13 +21,18 @@ try {
   // 1. Plan nuevo desde la interfaz
   await pg.goto("http://localhost:4400/index.html#/planes", { waitUntil: "networkidle" });
   await pg.click("#nuevo, #nuevo2"); await pg.fill('[name="t"]', "QA · Pintura | Leads | Ene 2027"); await pg.fill('[name="f"]', "2027-01-12"); await pg.fill('[name="o"]', "20 reuniones con jefes de bodega en enero");
-  await pg.click("#np .btn.pri"); await pg.waitForSelector("#addpz"); paso("plan creado");
+  await pg.click("#np .btn.pri"); await pg.waitForSelector(".secc"); await pg.click('[data-tab="piezas"]'); await pg.waitForSelector("#addpz"); paso("plan creado");
   const id = (await pg.evaluate(() => location.hash)).split("/")[2];
   await pg.click("#addpz"); await pg.waitForSelector("#drop");
   // 2. Subir un creativo real (imagen de un anuncio ya publicado)
   await pg.setInputFiles("#file", path.join(RAIZ, "img/120251615809710342.jpg")); await pg.waitForSelector(".mitem .tn", { timeout: 60000 }); paso("creativo subido");
   await pg.selectOption("[data-ratio='0']", "9:16");
-  for (const [k, v] of [["estrategia", "Mostrar el costo escondido del repintado."], ["angulo", "El repintado eterno."], ["cargo", "Jefe de bodega"], ["area", "Operaciones"], ["caption", "Antes de otra mano, revisemos la causa."], ["guion", "Escena 1: operario repintando.\nEscena 2: la línea se borra otra vez."]]) await pg.fill(`#c-${k}`, v);
+  const sub = async (k, sel) => { await pg.click(`[data-sub="${k}"]`); await pg.waitForSelector(sel); };   // la pieza va por sub-secciones (7-dic)
+  await sub("narrativa", "#c-estrategia");
+  for (const [k, v] of [["estrategia", "Mostrar el costo escondido del repintado."], ["angulo", "El repintado eterno."], ["cargo", "Jefe de bodega"], ["area", "Operaciones"]]) await pg.fill(`#c-${k}`, v);
+  await sub("textos", "#c-guion");
+  for (const [k, v] of [["caption", "Antes de otra mano, revisemos la causa."], ["guion", "Escena 1: operario repintando.\nEscena 2: la línea se borra otra vez."]]) await pg.fill(`#c-${k}`, v);
+  await sub("hooks", "[data-hooktxt]");
   const hooks = await pg.$$("[data-hooktxt]"); for (const [i, h] of hooks.entries()) await h.fill(["¿Cuántas veces vas a pintar la misma línea?", "Tu piso no necesita otra mano", "La secuela que nadie pidió"][i]);
   await pg.waitForTimeout(1600);
   for (const k of ["dolor", "espec", "interr", "claro", "voz"]) for (let h = 0; h < 3; h++) {   // cada nota guarda y repinta: se espera a que quede marcada antes de la siguiente
@@ -36,7 +41,7 @@ try {
   await pg.waitForTimeout(1500); await foto("1-editor"); paso("pieza completa");
   // 3. Zonas
   // 3. Vista por ubicación en la barra lateral: Instagram Reels, cambiar a Stories y a Facebook
-  await pg.click("#verzonas"); await pg.waitForSelector(".pn2 .pv-vista .af-tel"); await pg.waitForTimeout(600); await foto("2-vista-ig");
+  await sub("creativo", "#verzonas"); await pg.click("#verzonas"); await pg.waitForSelector(".pn2 .pv-vista .af-tel"); await pg.waitForTimeout(600); await foto("2-vista-ig");
   await pg.selectOption('.pn2 select[data-r="instagram"]', "ig-stories"); await pg.waitForTimeout(400); await foto("3-vista-ig-stories");
   await pg.selectOption('.pn2 select[data-r="facebook"]', "fb-feed"); await pg.waitForTimeout(400); await foto("4-vista-fb-feed");
   await pg.keyboard.press("Escape"); await pg.waitForTimeout(300); paso("zonas");
