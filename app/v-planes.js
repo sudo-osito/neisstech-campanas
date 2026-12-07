@@ -240,7 +240,7 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelector("#addcom")?.addEventListener("click", async () => { const t = el.querySelector("#ncom").value.trim(); if (!t) return; await api("/comentarios", { method: "POST", body: { tipo: "plan", ref: id, texto: t } }); CACHE_ED = null; render(); });
     el.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copiarEnlace(b.dataset.copy)));
     el.querySelectorAll("[data-rev]").forEach((b) => (b.onclick = async () => { if (!confirm("¿Revocar este enlace? Quien lo tenga ya no podrá abrirlo.")) return; await api(`/enlaces/${b.dataset.rev}/revocar`, { method: "POST" }); CACHE_ED = null; render(); }));
-    el.querySelector("#ver").onclick = async () => { if (sucio) await guardar(); deckPlan({ ...doc, datos: P }, { M, api, comentarios }); };
+    el.querySelector("#ver").onclick = async () => { if (sucio) await guardar(); let edito = false; deckPlan({ ...doc, datos: P }, { M, api, comentarios, guardar: () => { edito = true; sucio = true; return guardar(); }, alCerrar: () => { if (edito) render(); } }); };
     el.querySelector("#enviar").onclick = async () => { P.contexto_prev = contextoPrevio(M, P); P.servicio_nombre = m.nombreServicio(M, P.servicio); await guardar(); const faltas = revisar(P);
       if (faltas.length) return modal(`<h2>Antes de enviar a gerencia</h2><p class="muted">El plan tiene que estar completo y escrito por personas.</p><ul style="margin:0;padding-left:18px;display:grid;gap:6px">${faltas.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><div class="acts"><button class="btn pri" data-cerrar>Entendido</button></div>`);
       const activo = enlaces.find((e) => e.activo); let token = activo?.token;

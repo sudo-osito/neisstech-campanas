@@ -1110,3 +1110,44 @@ svg.lg { flex: none; display: block; }
 .trow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: start; }
 .trow textarea { min-height: 0; }
 .tcount { font-size: 12px; color: var(--faint); padding-top: 10px; font-variant-numeric: tabular-nums; } .tcount.warn { color: #B45309; font-weight: 600; }
+
+/* ── Editar textos en la presentación (7-dic) ── */
+.deck .bar .ed-w { display: contents; } .deck .bar .ed-est { font-size: 12.5px; color: #8B95A7; min-width: 70px; } .deck .bar .ed-est.ok { color: #7FD39B; } .deck .bar .ed-est.mal { color: #FF8A80; }
+.sl .ed { outline: 1.5px dashed rgba(5,108,242,.4); outline-offset: 5px; border-radius: 3px; cursor: text; min-width: 60px; transition: outline-color .15s, background .15s; }
+.sl .ed:hover { outline-color: rgba(5,108,242,.75); } .sl .ed:focus { outline: 2px solid var(--blue); background: rgba(5,108,242,.05); }
+.sl .ed.multi { white-space: pre-wrap; } .sl .ed:empty::before { content: attr(data-ph); color: var(--faint); font-weight: 400; }
+.sl span.ed, .sl b.ed, .sl em.ed { display: inline-block; }
+.sl.tx3 .ed.cp-ed { font: 400 22px/1.55 var(--body); color: var(--ink); } .sl.tx3 .tx-cu .ed.cp-ed { font-size: 18px; color: var(--ink-2); }
+.sl.cov2 .ed:focus { background: rgba(255,255,255,.06); } .sl.cov2 .ed:empty::before { color: rgba(255,255,255,.4); }
+
+/* ── María: el plan y la llamada ── */
+.sl.mp { background: #fff; }
+.sl.mp .mp-g { position: absolute; left: 72px; right: 72px; top: 124px; bottom: 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 88px; }
+.sl.mp .mp-izq, .sl.mp .mp-der { min-height: 0; display: flex; flex-direction: column; }
+.sl.mp .mp-k { font: 700 44px/1 var(--display); letter-spacing: -.025em; color: var(--ink); margin: 0 0 30px; }
+.sl.mp .mp-t { display: flex; align-items: center; gap: 14px; font: 600 13px var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--blue); margin: 34px 0 16px; }
+.sl.mp .mp-der > .mp-t:first-child { margin-top: 74px; }
+.sl.mp .mp-t::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.sl.mp .mp-obj p { margin: 0 0 10px; font: 400 20px/1.5 var(--body); color: var(--ink-2); text-wrap: pretty; }
+.sl.mp .mp-obj p.uno, .sl.mp div.ed.mp-obj { font: 600 27px/1.3 var(--display); letter-spacing: -.015em; color: var(--ink); margin-bottom: 16px; }
+.sl.mp .mp-voz { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
+.sl.mp .mp-voz li { position: relative; padding-left: 26px; font: 400 18.5px/1.42 var(--body); color: var(--ink-2); text-wrap: pretty; }
+.sl.mp .mp-voz li::before { content: ""; position: absolute; left: 0; top: 13px; width: 12px; height: 2px; background: var(--blue); }
+.sl.mp div.ed.mp-voz { font: 400 18.5px/1.6 var(--body); color: var(--ink-2); }
+.sl.mp .mp-fl { display: grid; }
+.sl.mp .mp-f { padding: 20px 0; border-top: 1px solid var(--line); display: grid; gap: 8px; } .sl.mp .mp-f:first-child { border-top: 0; padding-top: 0; }
+.sl.mp .mp-fh { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.sl.mp .mp-fh b { font: 600 23px/1.2 var(--display); letter-spacing: -.01em; color: var(--ink); }
+.sl.mp .mp-fh em { font: 600 14px var(--body); font-style: normal; letter-spacing: .04em; color: var(--blue); }
+.sl.mp .mp-f p { margin: 0; font: 400 18px/1.45 var(--body); color: var(--muted); text-wrap: pretty; }
+.sl.ml .ml-pasos { list-style: none; margin: 0; padding: 0; counter-reset: paso; display: grid; gap: 22px; }
+.sl.ml .ml-pasos li { counter-increment: paso; display: grid; grid-template-columns: 52px 1fr; }
+.sl.ml .ml-pasos li::before { content: counter(paso); font: 700 30px/1 var(--display); color: var(--blue); }
+.sl.ml .ml-pasos li > div { display: grid; gap: 6px; }
+.sl.ml .ml-pasos b { font: 600 22px/1.2 var(--display); color: var(--ink); }
+.sl.ml .ml-pasos p { margin: 0; font: 400 18px/1.45 var(--body); color: var(--ink-2); text-wrap: pretty; }
+.sl.ml .ml-ob { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; align-content: start; }
+.sl.ml .ml-ob > div { display: grid; gap: 6px; align-content: start; }
+.sl.ml .ml-ob b { font: 600 19px/1.25 var(--display); color: var(--ink); }
+.sl.ml .ml-ob p { margin: 0; font: 400 16.5px/1.45 var(--body); color: var(--muted); text-wrap: pretty; }
+.sl.mp .mp-der > .mp-t:first-child { margin-top: 74px; }

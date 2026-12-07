@@ -8,16 +8,30 @@ import { logo } from "./logos-redes.js";
 
 const API = "https://neisstech-campanas-api.maxpino.workers.dev";
 const FMT = { video: "Video", estatico: "Estático", carrusel: "Carrusel" };
+// Edición en vivo (solo dentro del sistema): con «Editar textos» encendido, cada texto de la presentación se vuelve
+// editable ahí mismo y se guarda en el plan al salir del campo. ruta = dónde vive en el plan (pz:<id> = la pieza).
+let EDITA = false;
+const ed = (ruta, v, html, { multi = false, ph = "Escribir…", tag = "div", cls = "" } = {}) => EDITA
+  ? `<${tag} class="ed ${multi ? "multi" : ""} ${cls}" data-ed="${esc(ruta)}" ${multi ? "data-multi" : ""} data-ph="${esc(ph)}" contenteditable="plaintext-only" spellcheck="true">${esc(v || "")}</${tag}>` : html;
+export function ponerEn(P, ruta, v) {
+  const seg = ruta.split("."); let o = P;
+  for (let k = 0; k < seg.length - 1; k++) { const s = seg[k], sig = seg[k + 1];
+    if (s.startsWith("pz:")) { o = (P.piezas || []).find((x) => String(x.id) === s.slice(3)); if (!o) return; continue; }
+    o = o[s] ??= /^\d+$/.test(sig) ? [] : {}; }
+  o[seg.at(-1)] = v;
+  const m2 = ruta.match(/^pz:([^.]+)\.meta\.textos_principales\.0$/); if (m2) { const p = P.piezas.find((x) => String(x.id) === m2[1]); if (p) p.caption = v; }   // el primer texto principal es el caption
+}
 const hdr = (t, r = "") => `<div class="hdr"><img src="logo.svg" alt="Neisstech"><span>${esc(t)}</span><span class="r">${esc(r)}</span></div>`;
 
 // ── Slides del plan ──
-export function slidesPlan(doc, { M, api } = {}) {
+export function slidesPlan(doc, { M, api, editable = false } = {}) {
+  EDITA = editable;
   const P = doc.datos, piezas = P.piezas || [];
   const out = [];
   out.push(portada(P, piezas, M));
   // Contexto: lo escribe una persona; los números de la campaña anterior del mismo servicio salen del sistema
   const ctxNums = M ? contextoPrevio(M, P) : P.contexto_prev || null;
-  if (P.contexto || ctxNums) out.push({ html: `<div class="sl">${hdr(P.titulo, "Contexto")}<div class="bodyy"><h2 class="st">Por qué esta campaña ahora</h2>${P.contexto ? `<p class="lead">${esc(P.contexto)}</p>` : ""}
+  if (P.contexto || ctxNums || EDITA) out.push({ html: `<div class="sl">${hdr(P.titulo, "Contexto")}<div class="bodyy"><h2 class="st">Por qué esta campaña ahora</h2>${ed("contexto", P.contexto, P.contexto ? `<p class="lead">${esc(P.contexto)}</p>` : "", { multi: true, cls: "lead", ph: "Por qué esta campaña ahora" })}
     ${ctxNums ? `<p class="lead" style="margin-top:34px;font-size:19px;color:var(--muted)">La campaña anterior de este servicio: <b style="color:var(--ink)">${esc(ctxNums.nombre)}</b> (${fecha(ctxNums.desde)} → ${fecha(ctxNums.hasta, true)})</p>
       <div class="kg k5"><div><span>Inversión real</span><b>${$c(ctxNums.costo)}</b></div><div><span>Leads</span><b>${n(ctxNums.leads)}</b><small>${$(ctxNums.cpl)} c/u</small></div><div><span>Reuniones hechas</span><b>${n(ctxNums.reuniones)}</b><small>${$(ctxNums.cReunion)} c/u</small></div><div><span>Pasaron a negocio</span><b>${n(ctxNums.negocios)}</b></div><div class="hl"><span>Ganados</span><b>${n(ctxNums.ganados)}</b><small>${$c(ctxNums.venta)}</small></div></div>` : ""}</div><div class="foot"><span>Neisstech · Marketing</span><span></span></div></div>` });
   const destinos = [], hojas = [];
@@ -26,6 +40,7 @@ export function slidesPlan(doc, { M, api } = {}) {
   piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
 
   if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
+  if (mariaVisible(P)) out.push(slideMariaPlan(P), slideMariaLlamada(P));
   if (api && piezas.length) out.push(slideMaria(P, piezas, api, M));
   if (piezas.length) { const r = hoja("Resumen"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
@@ -71,7 +86,7 @@ function portada(P, piezas, M) {
   const datos = [["Lanzamiento", P.lanzamiento ? fecha(P.lanzamiento, true) : "—"], ["Dónde", redes.map((r) => ({ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[r])).join(" y ") || "—"],
     ["Piezas", `${piezas.length} · ${[...new Set(piezas.map((p) => FMT[p.formato]))].join(", ").toLowerCase()}`], ["Inversión diaria", T.presupuesto ? $c(+T.presupuesto) : "—"]];
   return { html: `<div class="sl cov2"><div class="cv-txt"><div class="cv-top"><img src="logo.svg" alt="Neisstech"><span>Planificación de campaña</span></div>
-    <div class="cv-mid"><div class="cv-k">${esc(partes.slice(1).join(" · ") || (P.servicio ? nombreServ(M, P) : "Campaña"))}</div><h1>${esc(partes[0] || "")}</h1>${P.objetivo ? `<p>${esc(P.objetivo)}</p>` : ""}</div>
+    <div class="cv-mid"><div class="cv-k">${esc(partes.slice(1).join(" · ") || (P.servicio ? nombreServ(M, P) : "Campaña"))}</div><h1>${esc(partes[0] || "")}</h1>${ed("objetivo", P.objetivo, P.objetivo ? `<p>${esc(P.objetivo)}</p>` : "", { tag: "p", ph: "Objetivo de la campaña" })}</div>
     <dl class="cv-datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
     <div class="cv-img">${img}</div></div>` };
 }
@@ -87,7 +102,7 @@ function slidePieza(p, i, total, P, api) {
   const html = `<div class="sl pz5"><div class="pz-esc"></div><aside class="pz-lado">
       <div class="pz-k">Pieza ${i + 1} de ${total} · ${FMT[p.formato] || ""}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
       <div class="pz-ctl"></div>
-      ${p.estrategia ? `<div class="pz-estr"><span>Estrategia</span><p>${esc(p.estrategia)}</p></div>` : ""}</aside></div>`;
+      ${p.estrategia || EDITA ? `<div class="pz-estr"><span>Estrategia</span>${ed(`pz:${p.id}.estrategia`, p.estrategia, `<p>${esc(p.estrategia)}</p>`, { tag: "p", multi: true, ph: "La estrategia de la pieza" })}</div>` : ""}</aside></div>`;
   const wire = (sl) => {
     const ctl = sl.querySelector(".pz-ctl"), esc2 = sl.querySelector(".pz-esc");
     if (!med.length) { esc2.innerHTML = `<div class="vacio">Creativo pendiente</div>`; return; }
@@ -206,24 +221,45 @@ function slideMaria(P, piezas, api, M) {
 const frases = (t) => String(t || "").split(/\n\s*\n/).map((bl) => bl.split(/\n/).flatMap((l) => l.split(/(?<=[.!?…])\s+(?=[¿¡"“A-ZÁÉÍÓÚÑ0-9])/)).map((x) => x.trim()).filter(Boolean)).filter((bl) => bl.length);
 const copyHTML = (t) => frases(t).map((bl) => `<div class="cp-bl">${bl.map((f) => `<p>${esc(f)}</p>`).join("")}</div>`).join("");
 function slideTextos(p, i, total, P) {
-  const t = p.meta || {}, cuerpos = t.textos_principales || (p.caption ? [p.caption] : []), tit = t.titulos || [], des = t.descripciones || [], hk = topHooks(p);
-  const esVideo = p.formato === "video";
-  const enPieza = [["Eyebrow", p.en_eyebrow], ["Título", p.en_titulo], ["Bajada", p.en_bajada], ["Botón", p.en_cta]].filter(([, v]) => String(v || "").trim());
-  if (!cuerpos.length && !(esVideo && p.guion) && !enPieza.length && !hk.length) return null;
-  const izq = esVideo && p.guion ? `<div class="tx-k">Guion</div><div class="cp">${copyHTML(p.guion)}</div>`
-    : enPieza.length ? `<div class="tx-k">Lo que dice la pieza</div><div class="enp">${enPieza.map(([k, v]) => `<div class="enp-${k === "Título" ? "t" : k === "Botón" ? "c" : k === "Eyebrow" ? "e" : "b"}"><span>${k}</span><p>${esc(v)}</p></div>`).join("")}</div>`
+  const t = p.meta || {}, cuerpos = t.textos_principales?.length ? t.textos_principales : p.caption ? [p.caption] : [], tit = t.titulos || [], des = t.descripciones || [], hk = topHooks(p);
+  const esVideo = p.formato === "video", r = `pz:${p.id}`;
+  const EN = [["Eyebrow", "en_eyebrow", "e"], ["Título", "en_titulo", "t"], ["Bajada", "en_bajada", "b"], ["Botón", "en_cta", "c"]];
+  const enPieza = EN.filter(([, k]) => EDITA || String(p[k] || "").trim());
+  if (!EDITA && !cuerpos.length && !(esVideo && p.guion) && !enPieza.length && !hk.length) return null;
+  const izq = esVideo && (p.guion || EDITA) ? `<div class="tx-k">Guion</div>${ed(`${r}.guion`, p.guion, `<div class="cp">${copyHTML(p.guion)}</div>`, { multi: true, cls: "cp-ed", ph: "Escena por escena" })}`
+    : enPieza.length ? `<div class="tx-k">Lo que dice la pieza</div><div class="enp">${enPieza.map(([n2, k, c]) => `<div class="enp-${c}"><span>${n2}</span>${ed(`${r}.${k}`, p[k], `<p>${esc(p[k])}</p>`, { tag: "p", multi: k === "en_bajada", ph: n2 })}</div>`).join("")}</div>`
     : `<div class="tx-k">Guion</div><p class="tx-falta">Falta escribir lo que dice la pieza.</p>`;
+  const lista = (k, arr) => (EDITA && !arr.length ? [""] : arr).map((c, j) => ed(`${r}.meta.${k}.${j}`, c, `<span>${esc(c)}</span>`, { tag: "span", ph: k === "titulos" ? "Titular" : "Descripción" })).join("");
+  const cu = EDITA && !cuerpos.length ? [""] : cuerpos;
   return `<div class="sl tx3">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}<div class="tx3-g"><div class="tx3-izq"><h2>${esc(p.nombre || "")}</h2>${p.cargo || p.area ? `<div class="tx-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}${izq}</div>
-    <div class="tx3-der">${hk.length ? `<div class="tx-k">Hooks${hk.some((h) => puntaje(h) != null) ? " · ponderados" : ""}</div><ol class="tx-hk">${hk.map((h) => `<li><span>${esc(h.texto)}</span>${puntaje(h) != null ? `<em>${puntaje(h)}</em>` : ""}</li>`).join("")}</ol>` : ""}
-      ${cuerpos.length ? `<div class="tx-k">Texto principal${cuerpos.length > 1 ? `<span class="tx-vs">${cuerpos.map((_, k) => `<button data-go="tp${i}-${k}" class="${k ? "" : "on"}">${k + 1}</button>`).join("")}</span>` : ""}</div><div class="tx-cu">${cuerpos.map((c, k) => `<div class="cp" data-car="tp${i}-${k}" ${k ? "hidden" : ""}>${copyHTML(c)}</div>`).join("")}</div>` : ""}
-      ${tit.length ? `<div class="tx-k">Titulares</div><div class="tx-ch">${tit.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
-      ${des.length ? `<div class="tx-k">Descripciones</div><div class="tx-ch">${des.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div></div>
+    <div class="tx3-der">${hk.length ? `<div class="tx-k">Hooks${hk.some((h) => puntaje(h) != null) ? " · ponderados" : ""}</div><ol class="tx-hk">${hk.map((h) => `<li>${ed(`${r}.hooks.${p.hooks.indexOf(h)}.texto`, h.texto, `<span>${esc(h.texto)}</span>`, { tag: "span", ph: "Hook" })}${puntaje(h) != null ? `<em>${puntaje(h)}</em>` : ""}</li>`).join("")}</ol>` : ""}
+      ${cu.length ? `<div class="tx-k">Texto principal${cu.length > 1 ? `<span class="tx-vs">${cu.map((_, k) => `<button data-go="tp${i}-${k}" class="${k ? "" : "on"}">${k + 1}</button>`).join("")}</span>` : ""}</div><div class="tx-cu">${cu.map((c, k) => `<div data-car="tp${i}-${k}" ${k ? "hidden" : ""}>${ed(`${r}.meta.textos_principales.${k}`, c, `<div class="cp">${copyHTML(c)}</div>`, { multi: true, cls: "cp-ed", ph: "Texto principal" })}</div>`).join("")}</div>` : ""}
+      ${tit.length || EDITA ? `<div class="tx-k">Titulares</div><div class="tx-ch">${lista("titulos", tit)}</div>` : ""}
+      ${des.length || EDITA ? `<div class="tx-k">Descripciones</div><div class="tx-ch">${lista("descripciones", des)}</div>` : ""}</div></div>
 </div>`;
 }
 
+// ── María: el plan de la campaña (objetivo, cómo habla, qué recibe cada lead) y la llamada (guion y objeciones) ──
+// Vive en P.maria; se escribe y corrige en la misma presentación con «Editar textos».
+const mariaVisible = (P) => EDITA || !!(P.maria && (P.maria.objetivo || P.maria.llamada?.length));
+const lineas = (t) => String(t || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+function slideMariaPlan(P) {
+  const R = P.maria || {}, fl = R.flujos?.length ? R.flujos : EDITA ? [{}] : [];
+  return { html: `<div class="sl mp">${hdr(P.titulo, "María")}<div class="mp-g"><div class="mp-izq"><div class="mp-k">El plan de María</div>
+      ${ed("maria.objetivo", R.objetivo, `<div class="mp-obj">${lineas(R.objetivo).map((l, k) => `<p class="${k ? "" : "uno"}">${esc(l)}</p>`).join("")}</div>`, { multi: true, cls: "mp-obj", ph: "Qué cuenta como éxito" })}
+      <div class="mp-t">Cómo habla</div>${ed("maria.voz", R.voz, `<ul class="mp-voz">${lineas(R.voz).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`, { multi: true, cls: "mp-voz", ph: "Una regla por línea" })}</div>
+    <div class="mp-der"><div class="mp-t">Qué hace con cada lead</div><div class="mp-fl">${fl.map((f, k) => `<div class="mp-f"><div class="mp-fh">${ed(`maria.flujos.${k}.t`, f.t, `<b>${esc(f.t)}</b>`, { tag: "b", ph: "Quién" })}${ed(`maria.flujos.${k}.cuando`, f.cuando, `<em>${esc(f.cuando)}</em>`, { tag: "em", ph: "Qué hace" })}</div>${ed(`maria.flujos.${k}.d`, f.d, `<p>${esc(f.d)}</p>`, { tag: "p", ph: "Detalle" })}</div>`).join("")}</div></div></div></div>` };
+}
+function slideMariaLlamada(P) {
+  const R = P.maria || {}, ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [], ob = R.objeciones?.length ? R.objeciones : EDITA ? [{}] : [];
+  return { html: `<div class="sl mp ml">${hdr(P.titulo, "María · la llamada")}<div class="mp-g"><div class="mp-izq"><div class="mp-k">La llamada</div>
+      <ol class="ml-pasos">${ll.map((x, k) => `<li><div>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(x.t)}</b>`, { tag: "b", ph: "Etapa" })}${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", multi: true, ph: "Qué dice o pregunta" })}</div></li>`).join("")}</ol></div>
+    <div class="mp-der"><div class="mp-t">Si el cliente dice</div><div class="ml-ob">${ob.map((x, k) => `<div>${ed(`maria.objeciones.${k}.t`, x.t, `<b>${esc(x.t)}</b>`, { tag: "b", ph: "Objeción" })}${ed(`maria.objeciones.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", ph: "Respuesta" })}</div>`).join("")}</div></div></div></div>` };
+}
+
 // ── Motor del deck ──
-export function abrirDeck(slides, { titulo = "", inline = null, extra = "", alCambiar, alCerrar } = {}) {
-  let i = 0, zonasOn = true, sonido = false;
+export function abrirDeck(slides0, { titulo = "", inline = null, extra = "", alCambiar, alCerrar, alBoton, alEditar } = {}) {
+  let i = 0, slides = slides0;
   const d = document.createElement("div"); d.className = "deck" + (inline ? " inline" : "");
   d.innerHTML = `<div class="stagew"><div class="slide"></div></div><div class="bar">${inline ? "" : `<button class="btn sm" data-a="cerrar">${icon("cerrar", 14)} Cerrar</button>`}<button class="btn sm ic" data-a="prev" aria-label="Anterior">${icon("atras", 14)}</button><span class="pos"></span><button class="btn sm ic" data-a="next" aria-label="Siguiente">${icon("flecha", 14)}</button>
     <div class="dots">${slides.map((_, k) => `<button data-k="${k}" aria-label="Slide ${k + 1}"></button>`).join("")}</div><button class="btn sm" data-a="zonas" hidden>${icon("zonas", 14)} Formatos y zonas</button>${extra}<button class="btn sm ic" data-a="full" aria-label="Pantalla completa">${icon("presentar", 14)}</button></div>`;
@@ -235,20 +271,37 @@ export function abrirDeck(slides, { titulo = "", inline = null, extra = "", alCa
     sl.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { sl.querySelectorAll("[data-car]").forEach((e) => { e.hidden = e.dataset.car !== b.dataset.go; if (e.tagName === "VIDEO") e.pause(); }); sl.querySelectorAll("[data-go]").forEach((x2) => x2.classList.toggle("on", x2 === b)); }));
     d.querySelector('[data-a="zonas"]').hidden = true;
     slides[i].wire?.(sl.firstElementChild, { ir });
+    sl.querySelectorAll("[data-ed]").forEach((e) => { const v0 = e.innerText.trim();
+      e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !e.hasAttribute("data-multi")) { ev.preventDefault(); e.blur(); } if (ev.key === "Escape") { e.innerText = v0; e.blur(); } ev.stopPropagation(); });
+      e.addEventListener("blur", () => { const v = e.innerText.replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim(); if (v !== v0) alEditar?.(e.dataset.ed, v, e); }); });
     alCambiar?.(i, slides[i]); };
-  const k = (e) => { if (e.target.closest("input,textarea")) return; if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); ir(i + 1); } if (["ArrowLeft", "PageUp"].includes(e.key)) ir(i - 1); if (e.key === "Escape" && !inline && !document.querySelector(".modal")) cerrar(); };
+  const k = (e) => { if (e.target.closest("input,textarea,[contenteditable]")) return; if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); ir(i + 1); } if (["ArrowLeft", "PageUp"].includes(e.key)) ir(i - 1); if (e.key === "Escape" && !inline && !document.querySelector(".modal")) cerrar(); };
   const cerrar = () => { d.remove(); document.removeEventListener("keydown", k); window.removeEventListener("resize", escala); alCerrar?.(); };
   d.querySelector(".bar").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.k) ir(+b.dataset.k); if (b.dataset.a === "prev") ir(i - 1); if (b.dataset.a === "next") ir(i + 1); if (b.dataset.a === "cerrar") cerrar();
     if (b.dataset.a === "zonas") verZonas(slides[i].pieza);
+    if (b.dataset.a && !["prev", "next", "cerrar", "zonas", "full"].includes(b.dataset.a)) alBoton?.(b.dataset.a, b);
  if (b.dataset.a === "full") (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen?.()); });
   st.addEventListener("click", (e) => { if (e.target === st) ir(i + 1); });   // solo el fondo avanza: los controles dentro de la slide no
   let x0 = null; st.addEventListener("touchstart", (e) => (x0 = e.touches[0].clientX), { passive: true }); st.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) ir(i + (dx < 0 ? 1 : -1)); x0 = null; });
   document.addEventListener("keydown", k); window.addEventListener("resize", escala); new ResizeObserver(escala).observe(st);
   ir(0); escala();
-  return { ir, cerrar, el: d, actual: () => i };
+  // Cambia las slides sin moverse (al editar): si cambia la cantidad, rehace los puntos
+  const rehacer = (nuevas, pintar = true) => { const n0 = slides.length; slides = nuevas; if (nuevas.length !== n0) d.querySelector(".dots").innerHTML = slides.map((_, k2) => `<button data-k="${k2}" aria-label="Slide ${k2 + 1}"></button>`).join(""); if (pintar) ir(Math.min(i, slides.length - 1)); else d.querySelector(".pos").textContent = `${i + 1} / ${slides.length}`; };
+  return { ir, cerrar, rehacer, el: d, actual: () => i };
 }
-export function deckPlan(doc, { M, api } = {}) { abrirDeck(slidesPlan(doc, { M, api }), { titulo: doc.datos.titulo }); }
+// Presentación del plan dentro del sistema. Con guardar (el del editor) se pueden corregir los textos en vivo,
+// por ejemplo mientras gerencia comenta: se guarda al salir de cada campo, en el mismo plan.
+export function deckPlan(doc, { M, api, guardar, alCerrar } = {}) {
+  let edita = false;
+  const hacer = () => slidesPlan(doc, { M, api, editable: edita });
+  const boton = () => `<button class="btn sm ${edita ? "on" : ""}" data-a="editar">${icon("editar", 14)} ${edita ? "Listo" : "Editar textos"}</button><span class="ed-est"></span>`;
+  const dk = abrirDeck(hacer(), { titulo: doc.datos.titulo, alCerrar, extra: guardar ? `<span class="ed-w">${boton()}</span>` : "",
+    alBoton: (a) => { if (a !== "editar") return; edita = !edita; dk.el.classList.toggle("editando", edita); dk.el.querySelector(".ed-w").innerHTML = boton(); dk.rehacer(hacer()); },
+    alEditar: async (ruta, v) => { ponerEn(doc.datos, ruta, v); const est = dk.el.querySelector(".ed-est"); est.textContent = "Guardando…"; est.className = "ed-est";
+      const ok = await guardar(); est.textContent = ok === false ? "No se guardó" : "Guardado"; est.className = "ed-est " + (ok === false ? "mal" : "ok"); dk.rehacer(hacer(), false); } });
+  return dk;
+}
 
 // ── Vista pública de gerencia (#/p/<token>) ──
 export async function publica(app, token) {

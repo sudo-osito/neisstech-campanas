@@ -59,13 +59,15 @@ try {
   // 6. De vuelta en el editor: revisión
   await pg.goto(`http://localhost:4400/index.html#/plan/${id}`); await pg.reload({ waitUntil: "networkidle" }); await pg.waitForSelector("[data-tab]"); await pg.click('[data-tab="revision"]'); await pg.waitForTimeout(1200); await foto("13-revision");
   const est = await (await fetch(`${API}/doc/plan/${id}`, { headers: A })).json(); console.log("estado del plan:", est.doc.estado, "· revisiones:", est.doc.datos.revisiones.length);
-  // 7. Informe semanal
+  // 7. Informe semanal (de la semana pasada). Si el equipo ya tiene el real, no se toca: se salta el paso.
+  const { docs: infs } = await (await fetch(`${API}/docs?tipo=informe`, { headers: A })).json(); const lunesPasado = (() => { const d = new Date(); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7); return d.toISOString().slice(0, 10); })();
+  if (infs.some((x) => x.id === `i-sem-${lunesPasado}`)) { paso("informe semanal real ya existe: se salta"); await fetch(`${API}/doc/plan/${id}`, { method: "DELETE", headers: A }); paso("limpieza (plan " + id + ")"); throw null; }
   await pg.goto("http://localhost:4400/index.html#/informes"); await pg.waitForSelector("#nsem"); await pg.click("#nsem"); await pg.click("#ok"); await pg.waitForSelector(".deck .slide", { timeout: 20000 }); await pg.waitForTimeout(800);
   await pg.fill("#n-resumen", "Semana de prueba: la lectura la escribe una persona."); await pg.waitForTimeout(1500);
   const iid = (await pg.evaluate(() => location.hash)).split("/")[2]; await foto("14-informe");
   for (let k = 1; k < 7; k++) { await pg.keyboard.press("ArrowRight"); await pg.waitForTimeout(250); if (k === 1 || k === 3 || k === 4) await foto(`15-informe-slide${k}`); }
   // limpieza
   await fetch(`${API}/doc/plan/${id}`, { method: "DELETE", headers: A }); await fetch(`${API}/doc/informe/${iid}`, { method: "DELETE", headers: A }); paso("limpieza (plan " + id + ", informe " + iid + ")");
-} catch (e) { console.log("✘", e.message); errores.push(e.message); await foto("error"); }
+} catch (e) { if (e !== null) { console.log("✘", e.message); errores.push(e.message); await foto("error"); } }
 await browser.close(); srv.kill();
 console.log(errores.length ? "Errores: " + JSON.stringify(errores.slice(0, 5)) : "Flujo completo sin errores");
