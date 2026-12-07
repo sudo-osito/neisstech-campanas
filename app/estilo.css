@@ -1053,3 +1053,8 @@ svg.lg { flex: none; display: block; }
 .sl.maria2 .mr2-go { all: unset; cursor: pointer; margin-top: 18px; text-align: center; background: var(--blue); color: #fff; font: 700 18px var(--body); padding: 16px; border-radius: 12px; } .sl.maria2 .mr2-go:hover { background: var(--blue-2); } .sl.maria2 .mr2-go:disabled { opacity: .5; cursor: default; }
 .sl.maria2 .mr2-res { margin-top: 6px; font-size: 15px; padding: 11px 13px; border-radius: 10px; } .sl.maria2 .mr2-res.ok { background: rgba(48,164,108,.18); color: #7EE2A8; } .sl.maria2 .mr2-res.mal { background: rgba(229,72,77,.18); color: #FF9592; }
 .af-full .af-z { background: rgba(229,72,77,.16); }
+/* Zonas: la de la ubicación (medida) se ve; la regla general de Meta solo con .ver-meta, como borde punteado */
+.af-zonas.z-meta { display: none; } .ver-meta .af-zonas.z-meta { display: block; z-index: 2; }
+.ver-meta .af-zonas.z-meta .af-z { background: none; outline: 2px dashed rgba(255,214,10,.95); outline-offset: -2px; }
+.sinzonas .af-zonas.z-ubic { display: none; }
+.sl.pz5 .pc-tel.sinzonas .af-zonas.z-meta { display: none; } .sl.pz5 .pc-tel.sinzonas.ver-meta .af-zonas.z-meta { display: block; }

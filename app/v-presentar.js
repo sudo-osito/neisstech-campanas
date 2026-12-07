@@ -3,7 +3,7 @@ import * as m from "./motor.js";
 import { esc, icon, fecha, $, $c, n, pct, x, aviso, hace } from "./ui.js";
 import { medioURL, topHooks, puntaje, verZonas, ubicacionesPlan } from "./v-planes.js";
 import { slidesInforme } from "./v-informes.js";
-import { simulado, zonasHTML, medioHTML, conectarVideos, UBIC } from "./afiche.js";
+import { simulado, zonasHTML, zonasDoble, medioHTML, conectarVideos, UBIC } from "./afiche.js";
 import { logo } from "./logos-redes.js";
 
 const API = "https://neisstech-campanas-api.maxpino.workers.dev";
@@ -79,10 +79,11 @@ function portada(P, piezas, M) {
 // La pieza, interactiva: el creativo grande al centro y, a la derecha, la columna para configurarlo: versión, ubicación
 // (solo donde se publica la campaña) y qué se ve encima. El video se reproduce con su línea de tiempo.
 const NOMBRE_UBIC = (k) => `${{ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[UBIC[k].red]} · ${UBIC[k].t}`;
+const ZU = new Set(["ig-reels", "ig-stories", "fb-reels", "fb-stories"]);
 const VERT = ["ig-reels", "ig-stories", "fb-reels", "fb-stories", "tt", "yt-shorts"], CUAD = ["ig-feed", "fb-feed", "li-feed"];
 function slidePieza(p, i, total, P, api) {
   const med = mediosDe(p), adId = p.meta?.ad_id, plan = ubicacionesPlan(P);
-  const est = { v: 0, u: null, zonas: true, ui: true, real: false };
+  const est = { v: 0, u: null, zonas: true, meta: false, ui: true, real: false };
   const html = `<div class="sl pz5"><div class="pz-esc"></div><aside class="pz-lado">
       <div class="pz-k">Pieza ${i + 1} de ${total} · ${FMT[p.formato] || ""}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
       <div class="pz-ctl"></div>
@@ -100,22 +101,22 @@ function slidePieza(p, i, total, P, api) {
       ctl.innerHTML = (med.length > 1 ? grupo("Versión", `<div class="pz-seg">${med.map((x, k) => `<button data-v="${k}" class="${k === est.v ? "on" : ""}"><b>${esc(x.ratio)}</b><small>${x.w ? `${x.w}×${x.h}` : ""}</small></button>`).join("")}</div>`) : "")
         + grupo("Red", `<div class="pz-seg">${redes.map((r) => `<button data-red="${r}" class="${r === redAct ? "on" : ""}"><span class="pz-red">${logo(r, 16)}${{ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[r]}</span></button>`).join("")}</div>`)
         + (formatos.length > 1 ? grupo("Formato", `<div class="pz-seg">${formatos.map((k) => `<button data-u="${k}" class="${k === est.u ? "on" : ""}"><b>${esc(UBIC[k].t)}</b></button>`).join("")}</div>`) : "")
-        + grupo("Ver", `<div class="pz-sw">${u.zona ? `<button data-t="zonas" class="${est.zonas ? "on" : ""}"><i></i>Zonas de riesgo</button>` : ""}<button data-t="ui" class="${est.ui && !est.real ? "on" : ""}"><i></i>Interfaz de la red</button>${puedeReal ? `<button data-t="real" class="${est.real ? "on" : ""}"><i></i>Vista real de Meta</button>` : ""}</div>${u.zona ? "" : `<small class="pz-nota">En el Feed la interfaz va fuera del creativo.</small>`}`);
+        + grupo("Ver", `<div class="pz-sw">${u.zona ? `<button data-t="zonas" class="${est.zonas ? "on" : ""}"><i></i>Zonas de riesgo</button>${u.zona && ZU.has(est.u) ? `<button data-t="meta" class="${est.meta ? "on" : ""}"><i></i>Regla general de Meta</button>` : ""}` : ""}<button data-t="ui" class="${est.ui && !est.real ? "on" : ""}"><i></i>Interfaz de la red</button>${puedeReal ? `<button data-t="real" class="${est.real ? "on" : ""}"><i></i>Vista real de Meta</button>` : ""}</div>${u.zona ? "" : `<small class="pz-nota">En el Feed la interfaz va fuera del creativo.</small>`}`);
       const pieza = { anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || topHooks(p)[0]?.texto || p.nombre || "", cta: "Más información" };
       if (est.real && puedeReal) {
         const [w, h] = u.meta; const k = Math.min(1.4, 800 / h);
         esc2.innerHTML = `<div class="pc-real" style="width:${w * k}px;height:${h * k}px"><div style="transform:scale(${k});transform-origin:0 0;width:${w}px;height:${h}px"><div class="pv-carga">Cargando la vista de Meta…</div></div></div>`;
-        try { const r = await api(`/vista/${adId}?u=${est.u}`); esc2.querySelector(".pc-real > div").innerHTML = `<iframe src="${esc(r.src)}" width="${w}" height="${h}" scrolling="no" title="Vista previa de Meta"></iframe>${est.zonas && u.marco === "9:16" ? zonasHTML(u.zona) : ""}`; }
+        try { const r = await api(`/vista/${adId}?u=${est.u}`); esc2.querySelector(".pc-real > div").innerHTML = `<iframe src="${esc(r.src)}" width="${w}" height="${h}" scrolling="no" title="Vista previa de Meta"></iframe>${u.marco === "9:16" ? `<div class="${est.zonas ? "" : "sinzonas"} ${est.meta ? "ver-meta" : ""}" style="position:absolute;inset:0">${zonasDoble(u.zona)}</div>` : ""}`; }
         catch { esc2.querySelector(".pc-real > div").innerHTML = `<div class="pv-carga">Meta no entregó la vista</div>`; }
       } else {
-        const marco = est.ui ? simulado(pieza, est.u) : `<div class="af-tel"><div class="${u.marco === "9:16" ? "af-full" : "af-media"}" style="aspect-ratio:${md.ratio === "9:16" && u.marco !== "9:16" ? "4/5" : u.marco.replace(":", "/")}">${medioHTML(md)}${zonasHTML(u.zona)}</div></div>`;
-        esc2.innerHTML = `<div class="pc-tel ${est.zonas ? "" : "sinzonas"} ${u.marco === "9:16" ? "v" : "c"}">${marco}</div>`;
+        const marco = est.ui ? simulado(pieza, est.u) : `<div class="af-tel"><div class="${u.marco === "9:16" ? "af-full" : "af-media"}" style="aspect-ratio:${md.ratio === "9:16" && u.marco !== "9:16" ? "4/5" : u.marco.replace(":", "/")}">${medioHTML(md)}${zonasDoble(u.zona)}</div></div>`;
+        esc2.innerHTML = `<div class="pc-tel ${est.zonas ? "" : "sinzonas"} ${est.meta ? "ver-meta" : ""} ${u.marco === "9:16" ? "v" : "c"}">${marco}</div>`;
         conectarVideos(esc2);
       }
       ctl.querySelectorAll("[data-v]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.v = +b.dataset.v; pinta(); }));
       ctl.querySelectorAll("[data-u]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.u = b.dataset.u; pinta(); }));
       ctl.querySelectorAll("[data-red]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const mismo = UBIC[est.u].t; est.u = lista.find((k) => UBIC[k].red === b.dataset.red && UBIC[k].t === mismo) || lista.find((k) => UBIC[k].red === b.dataset.red); pinta(); }));
-      ctl.querySelectorAll("[data-t]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const t = b.dataset.t; if (t === "real") est.real = !est.real; else if (t === "ui") { est.ui = est.real ? true : !est.ui; est.real = false; } else est.zonas = !est.zonas; pinta(); }));
+      ctl.querySelectorAll("[data-t]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const t = b.dataset.t; if (t === "real") est.real = !est.real; else if (t === "ui") { est.ui = est.real ? true : !est.ui; est.real = false; } else if (t === "meta") est.meta = !est.meta; else est.zonas = !est.zonas; pinta(); }));
     };
     pinta();
   };

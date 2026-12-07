@@ -1,7 +1,7 @@
 // Vista previa de un creativo por ubicación: un selector por red (logo + formato) y la vista.
 // Anuncios publicados: la vista previa oficial de Meta (interfaz real). Planificación y orgánico: marco simulado
 // con la misma disposición de la app. En los formatos 9:16, las zonas de riesgo (lo que la interfaz tapa) van encima.
-import { ZONAS } from "./zonas.js";
+import { ZONAS, ZONAS_UBIC } from "./zonas.js";
 import { logo } from "./logos-redes.js";
 import { esc, icon } from "./ui.js";
 
@@ -69,7 +69,10 @@ export function conectarVideos(raiz) {
     ["play", "pause", "timeupdate", "loadedmetadata", "ended", "volumechange"].forEach((ev) => v.addEventListener(ev, estado)); estado();
   });
 }
-export const zonasHTML = (id) => { const z = id && Zid(id); return z ? `<div class="af-zonas">${z.zonas.map((q) => `<div class="af-z" style="left:${q.x * 100}%;top:${q.y * 100}%;width:${q.w * 100}%;height:${q.h * 100}%"></div>`).join("")}</div>` : ""; };
+// modo "ubic" (por defecto): la zona propia de la ubicación si está medida; "meta": la regla general de la plataforma
+// Las dos capas: la zona de la ubicación (visible) y la regla general de Meta (oculta hasta que se pide con .ver-meta)
+export const zonasDoble = (id) => zonasHTML(id, "ubic") + (ZONAS_UBIC[id] ? zonasHTML(id, "meta") : "");
+export const zonasHTML = (id, modo = "ubic") => { const z = id && Zid(id); const lista = modo === "ubic" && ZONAS_UBIC[id] ? ZONAS_UBIC[id] : z?.zonas; return lista ? `<div class="af-zonas ${modo === "meta" ? "z-meta" : "z-ubic"}">${lista.map((q) => `<div class="af-z" style="left:${q.x * 100}%;top:${q.y * 100}%;width:${q.w * 100}%;height:${q.h * 100}%"></div>`).join("")}</div>` : ""; };
 const corto = (s, k) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > k ? t.slice(0, k - 1) + "…" : t; };
 const av = (u) => `<span class="af-av">${logo(u.red, 11, { blanco: u.red !== "instagram" })}</span>`;
 
@@ -95,8 +98,8 @@ export function simulado(pieza, k) {
   else if (u.red === "tiktok") ov = `<div class="af-ov tt"><div class="af-tabs"><span>Siguiendo</span><b>Para ti</b></div><div class="af-side">${foto}${icon("corazon", 24)}${icon("coment", 24)}${icon("guardar", 24)}${icon("compartir", 24)}</div><div class="af-bot"><b>@${cuenta}</b>${txt ? `<p>${txt}</p>` : ""}${pieza.anuncio ? `<small>Patrocinado</small>` : ""}${cta ? `<b class="af-ttcta">${esc(cta)}</b>` : ""}</div></div>`;
   else if (u.red === "youtube") ov = `<div class="af-ov yts"><div class="af-side">${icon("corazon", 22)}${icon("coment", 22)}${icon("compartir", 22)}</div><div class="af-bot"><div class="af-who">${foto}<b>@${cuenta}</b><span class="af-seg">Suscribirse</span></div>${tit ? `<p>${tit}</p>` : ""}${cta ? `<b class="af-ytcta">${esc(cta)}</b>` : ""}</div></div>`;
   else ov = `<div class="af-ov m-igr"><div class="m-top"><b>Reels</b>${icon("camara", 20)}</div><div class="m-bot">${cta ? `<div class="m-card"><div class="m-card-t"><span class="m-mini">${mini}</span><span>${tit}</span></div><b>${esc(cta)}<i>›</i></b></div>` : ""}<div class="m-who">${foto}<b>${cuenta}</b><span class="m-seg">Seguir</span></div>${txt ? `<p>${txt}</p>` : ""}${pieza.anuncio ? `<small>Anuncio</small>` : ""}</div><div class="m-side">${icon("corazon", 22)}${icon("coment", 22)}${icon("remarketing", 22)}${icon("enviar", 22)}<span>•••</span></div></div>`;
-  if (u.ui === "stories" && u.red === "instagram" && pieza.anuncio) return `<div class="af-tel"><div class="af-full igs" style="aspect-ratio:9/16"><div class="igs-m">${m}${zonasHTML(u.zona)}</div>${ov}<div class="m-igs-bar"><span>Anuncio</span>${icon("corazon", 22)}${icon("coment", 22)}${icon("enviar", 22)}</div></div></div>`;
-  return `<div class="af-tel"><div class="af-full" style="aspect-ratio:9/16">${m}${zonasHTML(u.zona)}${ov}</div></div>`;
+  if (u.ui === "stories" && u.red === "instagram" && pieza.anuncio) return `<div class="af-tel"><div class="af-full igs" style="aspect-ratio:9/16"><div class="igs-m">${m}${zonasDoble(u.zona)}</div>${ov}<div class="m-igs-bar"><span>Anuncio</span>${icon("corazon", 22)}${icon("coment", 22)}${icon("enviar", 22)}</div></div></div>`;
+  return `<div class="af-tel"><div class="af-full" style="aspect-ratio:9/16">${m}${zonasDoble(u.zona)}${ov}</div></div>`;
 }
 
 // Selector por red (logo + formato) y la vista. adId = vista previa oficial de Meta en las ubicaciones de Meta.
@@ -116,7 +119,7 @@ export function vistaPrevia(pieza, ubicaciones, { adId = null, api = null } = {}
         const [w, h] = u.meta;
         vista.innerHTML = `<div class="pv-meta" style="width:${w}px;height:${h}px"><div class="pv-carga">Cargando…</div></div>`;
         try { const r = await api(`/vista/${adId}?u=${k}`); if (sel[activa] !== k) return;
-          vista.innerHTML = `<div class="pv-meta" style="width:${w}px;height:${h}px"><iframe src="${esc(r.src)}" width="${w}" height="${h}" scrolling="no" title="Vista previa de Meta"></iframe>${u.marco === "9:16" ? zonasHTML(u.zona) : ""}</div>`; }
+          vista.innerHTML = `<div class="pv-meta" style="width:${w}px;height:${h}px"><iframe src="${esc(r.src)}" width="${w}" height="${h}" scrolling="no" title="Vista previa de Meta"></iframe>${u.marco === "9:16" ? zonasDoble(u.zona) : ""}</div>`; }
         catch { vista.innerHTML = simulado(pieza, k); conectarVideos(vista); }
       } else { vista.innerHTML = simulado(pieza, k); conectarVideos(vista); }
     };

@@ -11,6 +11,15 @@ const Z = (x, y, w, h, t) => ({ x, y, w, h, t });
 // · LinkedIn no publica zona segura: no se dibuja nada.
 const META = [Z(0, 0, 1, 0.14), Z(0, 0.65, 1, 0.35), Z(0, 0.14, 0.06, 0.51), Z(0.94, 0.14, 0.06, 0.51)];
 const FUENTE_META = "Guía de anuncios de Meta: 14 % arriba, 35 % abajo y 6 % a cada lado.";
+// Zona propia de cada ubicación: lo que tapa la interfaz, medido en la vista previa OFICIAL de Meta (GET /{ad}/previews,
+// leyendo la posición de cada elemento en el DOM; 7-dic-2026, anuncio V4 de Hovmand). Fracciones del creativo 9:16; lo que
+// Meta dibuja fuera del creativo (la barra «Anuncio» de IG Stories, el texto bajo el Reel) no cuenta.
+export const ZONAS_UBIC = {
+  "ig-reels": [Z(0, 0, 1, 0.101), Z(0.044, 0.747, 0.774, 0.161), Z(0.044, 0.942, 0.393, 0.058), Z(0.89, 0.896, 0.07, 0.104)],
+  "ig-stories": [Z(0, 0, 1, 0.087), Z(0.135, 0.908, 0.73, 0.073)],
+  "fb-reels": [Z(0.02, 0.749, 0.82, 0.233), Z(0.87, 0.855, 0.09, 0.125)],
+  "fb-stories": [Z(0, 0, 1, 0.087), Z(0.088, 0.85, 0.824, 0.115)],
+};
 export const ZONAS = [
   { id: "ig-reels", plat: "Meta", t: "Instagram Reels", ratio: "9:16", conf: "A", fuente: FUENTE_META, zonas: META },
   { id: "ig-stories", plat: "Meta", t: "Instagram Stories", ratio: "9:16", conf: "A", fuente: FUENTE_META, zonas: META },
