@@ -30,8 +30,8 @@ try {
   const sub = async (k, sel) => { await pg.click(`[data-sub="${k}"]`); await pg.waitForSelector(sel); };   // la pieza va por sub-secciones (7-dic)
   await sub("narrativa", "#c-estrategia");
   for (const [k, v] of [["estrategia", "Mostrar el costo escondido del repintado."], ["angulo", "El repintado eterno."], ["cargo", "Jefe de bodega"], ["area", "Operaciones"]]) await pg.fill(`#c-${k}`, v);
-  await sub("textos", "#c-guion");
-  for (const [k, v] of [["caption", "Antes de otra mano, revisemos la causa."], ["guion", "Escena 1: operario repintando.\nEscena 2: la línea se borra otra vez."]]) await pg.fill(`#c-${k}`, v);
+  await sub("textos", "#c-guion"); await pg.fill('[data-ml="textos_principales|0"]', "Antes de otra mano, revisemos la causa.");
+  for (const [k, v] of [["guion", "Escena 1: operario repintando.\nEscena 2: la línea se borra otra vez."]]) await pg.fill(`#c-${k}`, v);
   await sub("hooks", "[data-hooktxt]");
   const hooks = await pg.$$("[data-hooktxt]"); for (const [i, h] of hooks.entries()) await h.fill(["¿Cuántas veces vas a pintar la misma línea?", "Tu piso no necesita otra mano", "La secuela que nadie pidió"][i]);
   await pg.waitForTimeout(1600);

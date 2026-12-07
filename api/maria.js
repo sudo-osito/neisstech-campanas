@@ -22,7 +22,7 @@ export async function flujos(env) {
   // en «llamada_ahora» y la llamada sale sola; si el lead es de otro producto, lo mueve a su flujo. Es el recorrido real.
   const general = todos.filter((w) => w.name === "María - Prospección").map((w) => ({ id: w.id, nombre: "Como llega desde la landing (María general)", activo: w.is_active ?? null, general: true }));
   const lista = todos.filter((w) => /^María .+ - Prospección$/.test(w.name)).map((w) => ({ id: w.id, nombre: "Directo a " + w.name.replace(/^María /, "").replace(/ - Prospección$/, ""), activo: w.is_active ?? w.active ?? null }));
-  return { flujos: [...general, ...lista.sort((a, b) => a.nombre.localeCompare(b.nombre))] };
+  return { v: 3, flujos: [...general, ...lista.sort((a, b) => a.nombre.localeCompare(b.nombre))] };
 }
 
 export async function probar(env, b, por) {
@@ -49,14 +49,22 @@ export async function probar(env, b, por) {
     if (!lead.ok || !id) return { error: `Nexor no creó el contacto (${lead.status})`, detalle: lead.d };
   }
   if (ensayo) return { ok: true, ensayo: true, lead: id, creado };
-  // 2. Corrida nueva en el flujo y llamada ya
-  const as = await nx(env, `/leads/${id}/assign-workflow`, "POST", { workflow_id: flujo, force_touchpoint: true, restart: true });
+  // 2. Corrida nueva en el flujo elegido (sin forzar todavía). La María general mueve sola al lead al flujo de su producto
+  //    (función de contexto), y una llamada forzada en pleno traspaso se pierde (cadence_not_started, 7-dic).
+  const asg = await nx(env, `/leads/${id}/assign-workflow`, "POST", { workflow_id: flujo, restart: true });
+  if (!asg.ok) return { error: `Nexor no asignó el flujo (${asg.status})`, lead: id };
+  // 3. Se espera a que el lead quede quieto en su flujo final y recién ahí se pide la llamada sobre esa asignación
+  //    (así se le forzó la llamada a Oscar el 4-dic y funcionó).
+  let destino = flujo, antes = null;
+  for (let k = 0; k < 8; k++) {
+    await new Promise((r) => setTimeout(r, 2500));
+    const h = await nx(env, `/leads/${id}/history?limit=3&order_by=desc`); const act = h.d.current_stages?.[0]?.workflow_id;
+    if (act) { destino = act; if (act === antes) break; antes = act; }
+  }
+  const as = await nx(env, `/leads/${id}/assign-workflow`, "POST", { workflow_id: destino, force_touchpoint: true });
   const t = as.d?.force_touchpoint || {};
-  if (as.ok && t.applied === true) return { ok: true, lead: id, creado };
-  // Sin llamada forzada, la María general igual llama sola desde su función de entrada (así funciona la landing): se espera y se revisa.
-  if (as.ok) for (let k = 0; k < 6; k++) { await new Promise((r) => setTimeout(r, 4000)); const h = await nx(env, `/leads/${id}/history?limit=8&order_by=desc`); const ev = (h.d.history || []).filter((x) => Date.now() - Date.parse(x.timestamp) < 90000).map((x) => `${x.activity_type || ""} ${x.type || ""} ${JSON.stringify(x.metadata || {})}`).join(" ");
-    if (/llamada_ahora|call/.test(ev)) return { ok: true, lead: id, creado, via: "funcion" }; }
-  return { error: `María no llamó (${t.code || t.reason || t.error || as.status}). Tu contacto quedó en el flujo; revisa Nexor.`, lead: id };
+  if (as.ok && t.applied === true) return { ok: true, lead: id, creado, flujo: destino };
+  return { error: `María no pudo llamar (${t.code || t.reason || t.error || as.status}).`, lead: id, flujo: destino };
 }
 
 // Destino de la campaña para la presentación: la landing tal como es, pero sin medir nada. El Worker trae el HTML y antes de
