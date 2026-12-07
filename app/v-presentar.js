@@ -1,7 +1,7 @@
 // Presentaciones estilo slide (lienzo 1600×900 escalado): planificación de campaña e informes, para el equipo y para gerencia (enlace sin clave).
 import * as m from "./motor.js";
 import { esc, icon, fecha, $, $c, n, pct, x, aviso, hace } from "./ui.js";
-import { medioURL, topHooks, puntaje, verZonas, ubicacionesPlan } from "./v-planes.js";
+import { medioURL, miniURL, topHooks, puntaje, verZonas, ubicacionesPlan } from "./v-planes.js";
 import { slidesInforme } from "./v-informes.js";
 import { simulado, zonasHTML, zonasDoble, medioHTML, conectarVideos, UBIC } from "./afiche.js";
 import { logo } from "./logos-redes.js";
@@ -40,7 +40,7 @@ export function contextoPrevio(M, P) {
 }
 const nombreServ = (M, P) => (M ? m.nombreServicio(M, P.servicio) : P.servicio_nombre || P.servicio);
 // Medios de una pieza, ordenados 9:16 → 4:5 → resto, en el formato que entiende el marco simulado
-const mediosDe = (p) => [...(p.medios || [])].sort((a, b) => ORDEN_R.indexOf(a.ratio) - ORDEN_R.indexOf(b.ratio)).map((md) => ({ tipo: md.tipo?.startsWith("video") ? "video" : "imagen", src: medioURL(md.clave), w: md.w, h: md.h, ratio: md.ratio }));
+const mediosDe = (p) => [...(p.medios || [])].sort((a, b) => ORDEN_R.indexOf(a.ratio) - ORDEN_R.indexOf(b.ratio)).map((md) => ({ tipo: md.tipo?.startsWith("video") ? "video" : "imagen", src: medioURL(md.clave), mini: miniURL(md.clave), w: md.w, h: md.h, ratio: md.ratio }));
 const ORDEN_R = ["9:16", "4:5", "1:1", "16:9"];
 const DONDE = { "9:16": ["ig-reels", "Reels y Stories"], "4:5": ["ig-feed", "Feed"], "1:1": ["ig-feed", "Feed"] };
 const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || topHooks(p)[0]?.texto || p.nombre || "", cta: "Más información" });
@@ -50,7 +50,7 @@ function slidePiezas(piezas, P, titulo = "Las piezas") {
   const rev = (P.revisiones || []).at(-1);
   return `<div class="sl hoja2">${hdr(P.titulo, titulo)}<div class="bodyy"><h2 class="st">${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</h2>
     <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
-      return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? (md.tipo === "video" ? `<video src="${md.src}#t=0.1" muted playsinline preload="metadata"></video><span class="sh-play">${icon("play", 18)}</span>` : `<img src="${md.src}" alt="">`) : `<div class="vacio">Pendiente</div>`}</div>
+      return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}</div>
         <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><span>${FMT[p.formato] || ""} · ${[...new Set((p.medios || []).map((x) => x.ratio))].join(" y ") || "sin versión"}</span></figcaption></figure>`; }).join("")}</div></div>
     ${rev && titulo === "Resumen" ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
 }
@@ -58,14 +58,14 @@ function slidePiezas(piezas, P, titulo = "Las piezas") {
 function contraportada(P, piezas) {
   const md = P.portada?.clave ? { tipo: P.portada.tipo, src: medioURL(P.portada.clave) } : (() => { const t = piezas.flatMap((p) => mediosDe(p)); return t.find((x) => x.tipo !== "video" && x.ratio === "9:16") || t.find((x) => x.tipo !== "video") || t[0]; })();
   const partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
-  return { html: `<div class="sl cov2 contra"><div class="cv-img">${md ? (md.tipo === "video" ? `<video src="${md.src}#t=2" muted playsinline preload="auto"></video>` : `<img src="${md.src}" alt="">`) : ""}</div>
+  return { html: `<div class="sl cov2 contra"><div class="cv-img">${md ? `<img src="${md.tipo === "video" ? md.mini : md.src}" alt="">` : ""}</div>
     <div class="cv-txt"><div class="cv-top"><img src="logo.svg" alt="Neisstech"></div><div class="cv-mid"><div class="cv-k">${esc(partes.slice(1).join(" · "))}</div><h1>${esc(partes[0] || "")}</h1>${P.lanzamiento ? `<p>Lanzamiento · ${fecha(P.lanzamiento, true)}</p>` : ""}</div><div></div></div></div>` };
 }
 // Portada de revista: la foto (o un cuadro del video) a sangre a la derecha y el título a la izquierda.
 // La imagen es la portada elegida en Configuración técnica o, si no hay, el primer creativo.
 function portada(P, piezas, M) {
   const T = P.tecnica || {}, md = P.portada?.clave ? { tipo: P.portada.tipo, src: medioURL(P.portada.clave) } : (() => { const todos = piezas.flatMap((p) => mediosDe(p)); return todos.find((x) => x.tipo !== "video" && x.ratio === "9:16") || todos.find((x) => x.tipo !== "video") || todos[0]; })();
-  const img = md ? (md.tipo === "video" ? `<video src="${md.src}#t=2" muted playsinline preload="auto"></video>` : `<img src="${md.src}" alt="">`) : "";
+  const img = md ? `<img src="${md.tipo === "video" ? md.mini : md.src}" alt="">` : "";
   const partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
   const redes = [...new Set(ubicacionesPlan(P).map((k) => UBIC[k]?.red).filter(Boolean))];
   const datos = [["Lanzamiento", P.lanzamiento ? fecha(P.lanzamiento, true) : "—"], ["Dónde", redes.map((r) => ({ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[r])).join(" y ") || "—"],
@@ -177,7 +177,7 @@ function slideMaria(P, piezas, api, M) {
     const flujo = () => { const f = est.flujos || []; return est.modo === "landing" ? f.find((x) => x.general) : f.find((x) => x.nombre === "Directo a " + FLUJO_DE[P.servicio]); };
     const pinta = () => {
       cp.innerHTML = piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
-        return `<button data-p="${i}" class="${i === est.pieza ? "on" : ""}"><span class="mr2-m">${md ? (md.tipo === "video" ? `<video src="${md.src}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${md.src}" alt="">`) : ""}</span><span>${esc(p.nombre || `Pieza ${i + 1}`)}</span></button>`; }).join("");
+        return `<button data-p="${i}" class="${i === est.pieza ? "on" : ""}"><span class="mr2-m">${md ? `<img loading="lazy" src="${md.mini}" alt="">` : ""}</span><span>${esc(p.nombre || `Pieza ${i + 1}`)}</span></button>`; }).join("");
       const directo = FLUJO_DE[P.servicio];
       card.innerHTML = `<div class="mr2-k">Llega desde</div><div class="mr2-pz">${esc(piezas[est.pieza].nombre || "")}</div>
         <div class="mr2-k">Flujo</div><div class="mr2-seg"><button data-m="landing" class="${est.modo === "landing" ? "on" : ""}">Como la landing</button>${directo ? `<button data-m="directo" class="${est.modo === "directo" ? "on" : ""}">Directo a ${esc(directo)}</button>` : ""}</div>

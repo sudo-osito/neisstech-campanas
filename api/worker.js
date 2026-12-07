@@ -136,6 +136,27 @@ async function subirMedio(env, req, por) {
   await env.DB.prepare("INSERT INTO medios (clave, nombre, tipo, bytes, partes, por, en) VALUES (?,?,?,?,?,?,?)").bind(clave, nombre, tipo, buf.length, partes, por, ahora()).run();
   return { clave, tipo, bytes: buf.length, nombre };
 }
+// Miniatura de un medio (JPEG de ~480 px): la generan el navegador al subir o herramientas/miniaturas.mjs para lo antiguo.
+// Las listas y grillas usan esto en vez del archivo original (que puede pesar 15 MB).
+async function servirMini(env, clave, o) {
+  const b = await env.MEDIOS.get(`mini:${clave}`, "arrayBuffer");
+  if (!b) return new Response("Sin miniatura", { status: 404, headers: cors(o) });
+  return new Response(b, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable", ...cors(o) } });
+}
+async function subirMini(env, req, clave) {
+  if (!/^[0-9a-f-]{36}$/i.test(clave)) return { error: "Clave inválida" };
+  if (!(await env.DB.prepare("SELECT 1 FROM medios WHERE clave = ?").bind(clave).first())) return { error: "Ese medio no existe" };
+  const b = await req.arrayBuffer(); if (!b.byteLength || b.byteLength > 600 * 1024) return { error: "La miniatura debe pesar menos de 600 KB" };
+  await env.MEDIOS.put(`mini:${clave}`, b); return { ok: true };
+}
+// /datos armado una sola vez por actualización: la clave lleva el id de la última ingesta y la versión del catálogo,
+// así que cambia sola cuando entran datos nuevos (nunca sirve datos viejos).
+async function datosCache(env) {
+  const [ing, cat] = await env.DB.batch([env.DB.prepare("SELECT MAX(id) id FROM ingestas"), env.DB.prepare("SELECT version FROM docs WHERE tipo = 'config' AND id = 'catalogo'")]);
+  const k = `datos:${ing.results[0]?.id || 0}:${cat.results[0]?.version || 0}`;
+  const hit = await env.MEDIOS.get(k); if (hit) return hit;
+  const txt = JSON.stringify(await todo(env)); await env.MEDIOS.put(k, txt, { expirationTtl: 3 * 86400 }); return txt;
+}
 async function servirMedio(env, req, clave, o) {
   const m = await env.DB.prepare("SELECT * FROM medios WHERE clave = ?").bind(clave).first();
   if (!m) return new Response("No existe", { status: 404, headers: cors(o) });
@@ -147,7 +168,7 @@ async function servirMedio(env, req, clave, o) {
     const t = new Uint8Array(await env.MEDIOS.get(`${clave}:${i}`, "arrayBuffer")); const base = i * TROZO;
     const a = Math.max(ini, base) - base, b = Math.min(fin, base + t.length - 1) - base; out.set(t.subarray(a, b + 1), pos); pos += b - a + 1;
   }
-  const h = { "Content-Type": m.tipo, "Accept-Ranges": "bytes", "Content-Length": String(out.length), "Cache-Control": "private, max-age=86400", "X-Robots-Tag": "noindex", ...cors(o) };
+  const h = { "Content-Type": m.tipo, "Accept-Ranges": "bytes", "Content-Length": String(out.length), "Cache-Control": "private, max-age=31536000, immutable", "X-Robots-Tag": "noindex", ...cors(o) };   // la clave es única y el archivo nunca cambia
   if (parcial) h["Content-Range"] = `bytes ${ini}-${fin}/${total}`;
   return new Response(out, { status: parcial ? 206 : 200, headers: h });
 }
@@ -192,6 +213,7 @@ export default {
     const cuerpo = async () => { try { return await req.json(); } catch { return null; } };
     try {
       // ── Público ──
+      if (req.method === "GET" && seg[0] === "m" && seg[1] && seg[2] === "mini") return servirMini(env, seg[1], o);
       if (req.method === "GET" && seg[0] === "m" && seg[1]) return servirMedio(env, req, seg[1], o);
       if (seg[0] === "p" && seg[1]) {
         const e = await env.DB.prepare("SELECT * FROM enlaces WHERE token = ? AND activo = 1").bind(seg[1]).first();
@@ -250,7 +272,7 @@ export default {
       const s = await sesion(env, req);
       if (!s) return json({ error: "Sesión vencida" }, 401, o);
       const por = s.n;
-      if (req.method === "GET" && p === "/datos") return json(await todo(env), 200, o);
+      if (req.method === "GET" && p === "/datos") return new Response(await datosCache(env), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(o) } });
       if (req.method === "GET" && p === "/docs") {
         const tipo = url.searchParams.get("tipo"); if (!TIPOS.has(tipo)) return json({ error: "Tipo inválido" }, 400, o);
         return json({ docs: (await env.DB.prepare("SELECT * FROM docs WHERE tipo = ? ORDER BY actualizado DESC").bind(tipo).all()).results.map(parse) }, 200, o);
@@ -330,6 +352,7 @@ export default {
       if (p === "/org/responder" && req.method === "POST") { const r = await ORG.responder(env, await cuerpo(), por); return json(r, r.error ? 400 : 200, o); }
       if (seg[0] === "org" && seg[1] === "msj" && seg[2] && req.method === "POST") { const r = await ORG.gestionar(env, seg[2], await cuerpo(), por); return json(r, r.error ? 400 : 200, o); }
       if (seg[0] === "org" && seg[1] === "sug" && seg[3] === "estado" && req.method === "POST") { const b = await cuerpo(); await env.DB.prepare("UPDATE org_sug SET estado = ? WHERE id = ?").bind(["usada", "descartada"].includes(b?.estado) ? b.estado : "nueva", seg[2]).run(); return json({ ok: true }, 200, o); }
+      if (seg[0] === "medios" && seg[2] === "mini" && req.method === "POST") { const r = await subirMini(env, req, seg[1]); return json(r, r.error ? 400 : 200, o); }
       if (p === "/medios" && req.method === "POST") { const r = await subirMedio(env, req, por); return json(r, r.error ? 400 : 200, o); }
       return json({ error: "Ruta no encontrada" }, 404, o);
     } catch (e) {

@@ -15,6 +15,9 @@ export const CRIT = [["dolor", "Dolor del cargo", 30], ["espec", "Especificidad"
 export const puntaje = (h) => { const s = CRIT.reduce((t, [k, , w]) => t + ((+h.notas?.[k] || 0) / 5) * w, 0); return CRIT.every(([k]) => h.notas?.[k]) ? Math.round(s) : null; };
 export const topHooks = (p) => [...(p.hooks || [])].filter((h) => h.texto?.trim()).sort((a, b) => (puntaje(b) ?? -1) - (puntaje(a) ?? -1)).slice(0, 3);
 export const medioURL = (c) => `${API}/m/${c}`;
+// Miniatura liviana (JPEG ~480 px) para listas y grillas; si un medio aún no la tiene, la imagen cae al original y el video queda oscuro
+export const miniURL = (c) => `${API}/m/${c}/mini`;
+export const miniHTML = (md, cls = "") => `<img ${cls ? `class="${cls}"` : ""} loading="lazy" decoding="async" src="${miniURL(md.clave)}" alt="" ${md.tipo?.startsWith("video") ? `onerror="this.onerror=null;this.style.visibility='hidden'"` : `onerror="this.onerror=null;this.src='${medioURL(md.clave)}'"`}>`;
 const uid = () => Math.random().toString(36).slice(2, 10);
 const CAMPOS = [["estrategia", "Estrategia general del creativo", "Qué tiene que lograr esta pieza y por qué este enfoque."], ["angulo", "Ángulo", "Desde dónde se cuenta: el dolor, la escena o la comparación."],
   ["cargo", "Cargo al que se dirige", "Ej.: Jefe de bodega"], ["area", "Área", "Ej.: Operaciones / Logística"], ["caption", "Caption", "Texto que acompaña la publicación."], ["guion", "Guion del video", "Escena por escena: lo que se ve y lo que se escucha."]];
@@ -59,7 +62,7 @@ export async function lista({ api, nav, M }) {
   const card = (d) => { const p = d.datos, med = (p.piezas || []).flatMap((x) => x.medios || []).filter((x) => x.tipo?.startsWith("image")).slice(0, 4);
     return `<button class="pcard" data-id="${d.id}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${estadoPill(d.estado)}<span class="small muted">${p.lanzamiento ? "lanza " + fecha(p.lanzamiento, true) : "sin fecha"}</span></div>
       <h3>${esc(d.titulo || "Sin título")}</h3><div class="meta"><span>${esc(m.nombreServicio(M, p.servicio))}</span><span>·</span><span>${(p.piezas || []).length} piezas</span><span>·</span><span>${esc(d.por)} ${hace(d.actualizado)}</span></div>
-      ${med.length ? `<div class="thumbs">${med.map((x) => x.tipo?.startsWith("video") ? `<video src="${medioURL(x.clave)}#t=2" muted preload="metadata"></video>` : `<img loading="lazy" src="${medioURL(x.clave)}" alt="">`).join("")}</div>` : ""}</button>`; };
+      ${med.length ? `<div class="thumbs">${med.map((x) => miniHTML(x)).join("")}</div>` : ""}</button>`; };
   const grupos = [["Por presentar y en revisión", docs.filter((d) => ["borrador", "revision", "cambios"].includes(d.estado))], ["Aprobados y campañas", docs.filter((d) => ["aprobado", "campana"].includes(d.estado))], ["Descartados", docs.filter((d) => d.estado === "descartado")]];
   return { crumbs: `<b>Planificación</b>`, tools: "",
     html: `<div class="hero"><div><h1>Planificación</h1></div><div class="acts"><button class="btn pri" id="nuevo">${icon("mas", 16)} Nuevo plan</button></div></div>
@@ -81,12 +84,15 @@ function nuevoPlan({ api, nav, M }) {
 // Estado de la vista: sección del plan, pieza abierta y sub-sección de la pieza (se conservan entre repintados)
 let piezaSel = null, tabPlan = "campana", piezaAbierta = false, subPieza = "creativo";
 // Guardado: una sola cola por plan y una sola versión vigente, para que el autoguardado y los guardados inmediatos nunca choquen entre sí.
-const VERS = {}; let cola = Promise.resolve(), pendiente = null, alVaciar = null;
+const VERS = {}; let cola = Promise.resolve(), pendiente = null, alVaciar = null, CACHE_ED = null;
+export const olvidarPlan = () => { CACHE_ED = null; };
 export async function vaciar() { if (pendiente) { clearTimeout(pendiente); pendiente = null; await alVaciar?.(); } await cola; }
 export async function editor({ S, M, args, api, nav, render }) {
   const id = args[0];
   await vaciar();   // primero termina lo que se estaba guardando; si no, se leería una versión vieja y el siguiente guardado la reviviría (hooks que «volvían» al borrarlos)
-  const [{ doc }, { sugerencias }, { comentarios }, { enlaces }] = await Promise.all([api(`/doc/plan/${id}`), api(`/sugerencias?plan=${id}`), api(`/comentarios?tipo=plan&ref=${id}`), api(`/enlaces?ref=${id}`)]);
+  // Los cuatro datos del plan se piden al entrar o cuando algo los cambia; el resto de los clics repinta desde memoria (antes cada clic tardaba ~0,8 s)
+  if (!CACHE_ED || CACHE_ED.id !== id || Date.now() - CACHE_ED.t > 120000) { const [a, b, c, d] = await Promise.all([api(`/doc/plan/${id}`), api(`/sugerencias?plan=${id}`), api(`/comentarios?tipo=plan&ref=${id}`), api(`/enlaces?ref=${id}`)]); CACHE_ED = { id, t: Date.now(), doc: a.doc, sugerencias: b.sugerencias, comentarios: c.comentarios, enlaces: d.enlaces }; }
+  const { doc, sugerencias, comentarios, enlaces } = CACHE_ED;
   if (!doc) return { html: `<div class="empty"><h3>Este plan no existe</h3><a class="btn" href="#/planes">Volver</a></div>`, tools: "" };
   const P = doc.datos; VERS[id] = Math.max(VERS[id] || 0, doc.version);
   P.piezas ||= []; if (!P.piezas.find((p) => p.id === piezaSel)) { piezaSel = P.piezas[0]?.id || null; piezaAbierta = false; }
@@ -126,7 +132,7 @@ export async function editor({ S, M, args, api, nav, render }) {
     else cuerpoPz = `<div class="pz-crea"><div class="form"><div class="fl"><label for="pz-nombre">Nombre de la pieza</label><input id="pz-nombre" value="${esc(p.nombre || "")}" placeholder="Ej.: V1 · El repintado eterno"></div>
         <div class="fl"><label>Formato</label><div class="seg" id="fmt">${[["video", "Video"], ["estatico", "Estático"], ["carrusel", "Carrusel"]].map(([k, t]) => `<button data-f="${k}" class="${p.formato === k ? "on" : ""}">${t}</button>`).join("")}</div></div>
         <div class="fl"><label>Versiones ${p.formato === "carrusel" ? "(cada tarjeta, en orden)" : "(una por formato: 9:16, 4:5…)"}</label>
-          <div class="mlist">${(p.medios || []).map((md, i) => `<div class="mitem">${md.tipo?.startsWith("video") ? `<video class="tn" src="${medioURL(md.clave)}#t=2" muted preload="metadata"></video>` : `<img class="tn" src="${medioURL(md.clave)}" alt="">`}<div><b title="${esc(md.nombre)}">${esc(md.nombre)}</b><small>${md.w ? `${md.w}×${md.h}` : ""} · ${(md.bytes / 1048576).toFixed(1)} MB</small></div>
+          <div class="mlist">${(p.medios || []).map((md, i) => `<div class="mitem">${miniHTML(md, "tn")}<div><b title="${esc(md.nombre)}">${esc(md.nombre)}</b><small>${md.w ? `${md.w}×${md.h}` : ""} · ${(md.bytes / 1048576).toFixed(1)} MB</small></div>
             <select class="ctl" data-ratio="${i}">${["9:16", "4:5", "1:1", "1.91:1", "16:9"].map((r) => `<option ${md.ratio === r ? "selected" : ""}>${r}</option>`).join("")}${!["9:16", "4:5", "1:1", "1.91:1", "16:9"].includes(md.ratio) ? `<option selected>${esc(md.ratio || "otro")}</option>` : ""}</select>
             <button class="btn sm ghost ic" data-delmed="${i}" aria-label="Quitar">${icon("basura", 14)}</button></div>`).join("")}</div>
           <label class="drop" id="drop">${icon("subir", 20)}<span><b>Subir video o imagen</b><br>arrastra aquí o haz clic · hasta 95 MB</span><input type="file" accept="image/*,video/*" multiple hidden id="file"></label></div>
@@ -147,7 +153,7 @@ export async function editor({ S, M, args, api, nav, render }) {
     return `<div class="grps">
       ${grupo("La campaña", `<div class="form"><div class="fl"><label>Nombre</label><input data-plan="titulo" value="${esc(P.titulo || "")}"></div><div class="row2"><div class="fl"><label>Servicio</label><select data-plan="servicio">${(S.datos.catalogo || []).map((s) => `<option value="${s.codigo}" ${P.servicio === s.codigo ? "selected" : ""}>${esc(s.nombre)}</option>`).join("")}</select></div><div class="fl"><label>Lanzamiento</label><input type="date" data-plan="lanzamiento" value="${esc(P.lanzamiento || "")}"></div></div></div>`)}
       ${grupo("Para qué y por qué ahora", `<div class="form"><div class="fl"><label>Objetivo</label><textarea data-plan="objetivo" rows="2">${esc(P.objetivo || "")}</textarea></div><div class="fl"><label>Contexto</label><textarea data-plan="contexto" rows="5" placeholder="Lo escribe una persona. Los números de la campaña anterior los agrega el sistema.">${esc(P.contexto || "")}</textarea></div></div>`)}
-      ${grupo("Portada de la presentación", `<div class="port-opc">${opcPortada.map((md) => `<button type="button" data-portada="${md.clave}" data-ptipo="${md.tipo}" class="${P.portada?.clave === md.clave ? "on" : ""}" title="${esc(md.de || "")}">${md.tipo === "video" ? `<video src="${medioURL(md.clave)}#t=1" muted playsinline preload="metadata"></video>` : `<img src="${medioURL(md.clave)}" alt="">`}</button>`).join("")}<label class="port-sub">${icon("mas", 16)} Subir<input type="file" id="portfile" accept="image/*,video/*" hidden></label></div>`)}</div>`; };
+      ${grupo("Portada de la presentación", `<div class="port-opc">${opcPortada.map((md) => `<button type="button" data-portada="${md.clave}" data-ptipo="${md.tipo}" class="${P.portada?.clave === md.clave ? "on" : ""}" title="${esc(md.de || "")}">${miniHTML(md)}</button>`).join("")}<label class="port-sub">${icon("mas", 16)} Subir<input type="file" id="portfile" accept="image/*,video/*" hidden></label></div>`)}</div>`; };
   const revision = () => `<div class="grid2"><div class="card"><div class="cardhead"><h3>Comentarios</h3><span class="hint">de gerencia y del equipo</span></div><div style="padding:0 var(--s5) var(--s5);display:grid;gap:var(--s3)">
       ${comentarios.map((c) => `<div class="com ${c.resuelto ? "res" : ""}"><div class="hd2"><b>${esc(c.por)}</b><span>${c.rol === "gerencia" ? "gerencia" : "equipo"}</span>${c.pieza ? `<span>· ${esc(P.piezas.find((p) => p.id === c.pieza)?.nombre || "pieza")}</span>` : ""}<span style="margin-left:auto">${hace(c.en)}</span><button class="btn sm ghost" data-res="${c.id}">${c.resuelto ? "Reabrir" : "Resuelto"}</button></div><p>${esc(c.texto)}</p></div>`).join("") || `<p class="muted small">Sin comentarios todavía.</p>`}
       <div class="fl"><textarea id="ncom" rows="2" placeholder="Comentario interno…"></textarea></div><button class="btn sm" id="addcom" style="justify-self:start">Comentar</button></div></div>
@@ -155,7 +161,7 @@ export async function editor({ S, M, args, api, nav, render }) {
       <div class="card"><div class="cardhead"><h3>Enlaces enviados</h3></div><div style="padding:0 var(--s5) var(--s5);display:grid;gap:var(--s2)">${enlaces.map((e) => `<div class="mitem" style="box-shadow:none;background:var(--bg)"><div><b>${e.activo ? "Activo" : "Revocado"}</b><small>${esc(e.por)} · ${hace(e.creado)}</small></div>${e.activo ? `<button class="btn sm" data-copy="${e.token}">${icon("copiar", 14)} Copiar</button><button class="btn sm ghost danger" data-rev="${e.token}">Revocar</button>` : ""}</div>`).join("") || `<p class="muted small">Todavía no se envía a gerencia.</p>`}</div></div></div></div>`;
 
   const grillaPiezas = () => `<div class="pz-grilla">${P.piezas.map((p, i) => { const md = (p.medios || []).find((x) => x.ratio === "9:16") || (p.medios || [])[0]; const ok = revisar({ titulo: "x", piezas: [p] }).length === 0;
-      return `<button class="pzc" data-pz="${p.id}"><span class="pzc-m">${md ? (md.tipo?.startsWith("video") ? `<video src="${medioURL(md.clave)}#t=1" muted playsinline preload="metadata"></video>` : `<img src="${medioURL(md.clave)}" alt="">`) : `<i>${i + 1}</i>`}</span><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><small>${{ video: "Video", estatico: "Estático", carrusel: "Carrusel" }[p.formato]} · <span class="chk ${ok ? "ok" : "warn"}">${ok ? "lista" : "incompleta"}</span></small></button>`; }).join("")}
+      return `<button class="pzc" data-pz="${p.id}"><span class="pzc-m">${md ? miniHTML(md) : `<i>${i + 1}</i>`}</span><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><small>${{ video: "Video", estatico: "Estático", carrusel: "Carrusel" }[p.formato]} · <span class="chk ${ok ? "ok" : "warn"}">${ok ? "lista" : "incompleta"}</span></small></button>`; }).join("")}
       <button class="pzc nueva" id="addpz"><span class="pzc-m">${icon("mas", 26)}</span><b>Agregar pieza</b></button></div>`;
   const cuerpo = tabPlan === "publicacion" ? tecnica() : tabPlan === "revision" ? revision() : tabPlan === "piezas" ? (piezaAbierta && pz ? htmlPieza(pz) : grillaPiezas()) : campanaSec();
   const html = `<div class="plan-top"><div class="plan-cab"><div><h1>${esc(P.titulo || "Plan sin título")}</h1><div class="sub">${esc(m.nombreServicio(M, P.servicio))} · ${P.lanzamiento ? "lanza " + fecha(P.lanzamiento, true) : "sin fecha"} · <span id="guardado">guardado ${hace(doc.actualizado)}</span></div></div>
@@ -167,8 +173,8 @@ export async function editor({ S, M, args, api, nav, render }) {
   let sucio = false;
   const hacer = async (estado) => {
     try { const r = await api(`/doc/plan/${id}`, { method: "PUT", body: { datos: P, estado, titulo: P.titulo, version: VERS[id] } });
-      if (r._status === 409) { aviso("Otra persona guardó este plan recién. Recargo para no pisar su trabajo.", true); VERS[id] = r.version; setTimeout(render, 1200); return false; }
-      VERS[id] = r.version; doc.estado = estado; sucio = false; const g = document.getElementById("guardado"); if (g) g.textContent = `guardado ${hace(r.actualizado)}`; return true; } catch (e) { aviso(e.message, true); return false; }
+      if (r._status === 409) { aviso("Otra persona guardó este plan recién. Recargo para no pisar su trabajo.", true); VERS[id] = r.version; CACHE_ED = null; setTimeout(render, 1200); return false; }
+      VERS[id] = r.version; doc.estado = estado; doc.version = r.version; doc.actualizado = r.actualizado; sucio = false; const g = document.getElementById("guardado"); if (g) g.textContent = `guardado ${hace(r.actualizado)}`; return true; } catch (e) { aviso(e.message, true); return false; }
   };
   const guardar = (estado = doc.estado) => { clearTimeout(pendiente); pendiente = null; alVaciar = null; return (cola = cola.then(() => hacer(estado))); };
   const autoguardar = () => { clearTimeout(pendiente); alVaciar = () => guardar(); pendiente = setTimeout(() => guardar(), 1200); };
@@ -187,7 +193,7 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelectorAll("[data-tec]").forEach((i) => i.addEventListener("input", () => { P.tecnica ||= {}; P.tecnica[i.dataset.tec] = i.value; cambio(); }));
     el.querySelectorAll("[data-ubi]").forEach((c) => c.addEventListener("change", () => { P.tecnica ||= {}; P.tecnica.ubic = [...el.querySelectorAll("[data-ubi]:checked")].map((x) => x.dataset.ubi); c.parentElement.classList.toggle("on", c.checked); cambio(); }));
     el.querySelectorAll("[data-portada]").forEach((b) => (b.onclick = async () => { P.portada = P.portada?.clave === b.dataset.portada ? null : { clave: b.dataset.portada, tipo: b.dataset.ptipo }; await guardar(); render(); }));
-    el.querySelector("#portfile")?.addEventListener("change", async (e) => { const fl = e.target.files[0]; if (!fl) return; try { const r = await api("/medios", { method: "POST", raw: fl, headers: { "Content-Type": fl.type, "X-Nombre": encodeURIComponent(fl.name) } }); P.portada = { clave: r.clave, tipo: r.tipo }; await guardar(); render(); } catch (er) { aviso(er.message, true); } });
+    el.querySelector("#portfile")?.addEventListener("change", async (e) => { const fl = e.target.files[0]; if (!fl) return; try { const r = await subirConMini(api, fl); P.portada = { clave: r.clave, tipo: r.tipo }; await guardar(); render(); } catch (er) { aviso(er.message, true); } });
     el.querySelectorAll("[data-pz]").forEach((b) => (b.onclick = async () => { if (sucio) await guardar(); piezaSel = b.dataset.pz; piezaAbierta = true; subPieza = "creativo"; render(); }));
     el.querySelector("#addpz")?.addEventListener("click", async () => { const p = { id: uid(), formato: "video", medios: [], hooks: [{ id: uid(), texto: "", notas: {} }, { id: uid(), texto: "", notas: {} }, { id: uid(), texto: "", notas: {} }], autor: {} }; P.piezas.push(p); piezaSel = p.id; piezaAbierta = true; subPieza = "creativo"; await guardar(); render(); });
     if (pz && tabPlan === "piezas" && piezaAbierta) {
@@ -207,7 +213,7 @@ export async function editor({ S, M, args, api, nav, render }) {
       const drop = el.querySelector("#drop"), file = el.querySelector("#file");
       const subir = async (files) => { for (const fl of files) { if (fl.size > 95 * 1048576) { aviso(`${fl.name}: pesa más de 95 MB`, true); continue; }
         drop.innerHTML = `<span>Subiendo ${esc(fl.name)}… ${(fl.size / 1048576).toFixed(1)} MB</span>`;
-        try { const dim = await dimensiones(fl); const r = await api("/medios", { method: "POST", raw: fl, headers: { "Content-Type": fl.type, "X-Nombre": encodeURIComponent(fl.name) } }); pz.medios ||= []; pz.medios.push({ clave: r.clave, tipo: r.tipo, nombre: fl.name, bytes: r.bytes, ...dim, ratio: ratioDe(dim.w, dim.h) || "9:16" }); } catch (e) { aviso(`${fl.name}: ${e.message}`, true); } }
+        try { const dim = await dimensiones(fl); const r = await subirConMini(api, fl); pz.medios ||= []; pz.medios.push({ clave: r.clave, tipo: r.tipo, nombre: fl.name, bytes: r.bytes, ...dim, ratio: ratioDe(dim.w, dim.h) || "9:16" }); } catch (e) { aviso(`${fl.name}: ${e.message}`, true); } }
         await guardar(); render(); };
       if (file) { file.onchange = () => subir([...file.files]);
       drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); }); drop.addEventListener("dragleave", () => drop.classList.remove("over"));
@@ -217,17 +223,17 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelectorAll("[data-usar]").forEach((b) => (b.onclick = async () => { const s = sugerencias.find((x) => x.id === b.dataset.usar); const p = P.piezas.find((x) => x.id === s.pieza_id); if (!p) return;
       if (s.campo === "hook") { p.hooks ||= []; const vacio = p.hooks.find((h) => !h.texto?.trim()); const h = vacio || { id: uid(), notas: {} }; h.texto = s.texto; h.ia = s.texto; h.por = "IA"; if (!vacio) p.hooks.push(h); }
       else { p[s.campo] = s.texto; p.autor ||= {}; p.autor[s.campo] = { por: S.nombre, en: new Date().toISOString(), ia: s.texto }; }
-      await api(`/sugerencias/${s.id}/estado`, { method: "POST", body: { estado: "usada" } }); await guardar(); render(); }));
-    el.querySelectorAll("[data-desc]").forEach((b) => (b.onclick = async () => { await api(`/sugerencias/${b.dataset.desc}/estado`, { method: "POST", body: { estado: "descartada" } }); render(); }));
-    el.querySelectorAll("[data-res]").forEach((b) => (b.onclick = async () => { await api(`/comentarios/${b.dataset.res}/resolver`, { method: "POST" }); render(); }));
-    el.querySelector("#addcom")?.addEventListener("click", async () => { const t = el.querySelector("#ncom").value.trim(); if (!t) return; await api("/comentarios", { method: "POST", body: { tipo: "plan", ref: id, texto: t } }); render(); });
+      await api(`/sugerencias/${s.id}/estado`, { method: "POST", body: { estado: "usada" } }); await guardar(); CACHE_ED = null; render(); }));
+    el.querySelectorAll("[data-desc]").forEach((b) => (b.onclick = async () => { await api(`/sugerencias/${b.dataset.desc}/estado`, { method: "POST", body: { estado: "descartada" } }); CACHE_ED = null; render(); }));
+    el.querySelectorAll("[data-res]").forEach((b) => (b.onclick = async () => { await api(`/comentarios/${b.dataset.res}/resolver`, { method: "POST" }); CACHE_ED = null; render(); }));
+    el.querySelector("#addcom")?.addEventListener("click", async () => { const t = el.querySelector("#ncom").value.trim(); if (!t) return; await api("/comentarios", { method: "POST", body: { tipo: "plan", ref: id, texto: t } }); CACHE_ED = null; render(); });
     el.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copiarEnlace(b.dataset.copy)));
-    el.querySelectorAll("[data-rev]").forEach((b) => (b.onclick = async () => { if (!confirm("¿Revocar este enlace? Quien lo tenga ya no podrá abrirlo.")) return; await api(`/enlaces/${b.dataset.rev}/revocar`, { method: "POST" }); render(); }));
+    el.querySelectorAll("[data-rev]").forEach((b) => (b.onclick = async () => { if (!confirm("¿Revocar este enlace? Quien lo tenga ya no podrá abrirlo.")) return; await api(`/enlaces/${b.dataset.rev}/revocar`, { method: "POST" }); CACHE_ED = null; render(); }));
     el.querySelector("#ver").onclick = async () => { if (sucio) await guardar(); deckPlan({ ...doc, datos: P }, { M, api, comentarios }); };
     el.querySelector("#enviar").onclick = async () => { P.contexto_prev = contextoPrevio(M, P); P.servicio_nombre = m.nombreServicio(M, P.servicio); await guardar(); const faltas = revisar(P);
       if (faltas.length) return modal(`<h2>Antes de enviar a gerencia</h2><p class="muted">El plan tiene que estar completo y escrito por personas.</p><ul style="margin:0;padding-left:18px;display:grid;gap:6px">${faltas.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><div class="acts"><button class="btn pri" data-cerrar>Entendido</button></div>`);
       const activo = enlaces.find((e) => e.activo); let token = activo?.token;
-      if (!token) token = (await api("/enlaces", { method: "POST", body: { tipo: "plan", ref: id } })).token;
+      if (!token) { token = (await api("/enlaces", { method: "POST", body: { tipo: "plan", ref: id } })).token; CACHE_ED = null; }
       if (doc.estado === "borrador" || doc.estado === "cambios") await guardar("revision");
       const url = enlacePublico(token);
       modal(`<h2>Listo para gerencia</h2><p class="muted">Este enlace abre la presentación sin clave. Gerencia puede comentar cada pieza y aprobar o pedir cambios. Se puede revocar cuando quieras.</p><div class="fl"><input readonly value="${esc(url)}" id="lk"></div><div class="acts"><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${icon("ojo", 16)} Abrir</a><button class="btn pri" id="cp">${icon("copiar", 16)} Copiar enlace</button></div>`, { alCerrar: render }).el.querySelector("#cp").onclick = () => copiarEnlace(token); };
@@ -242,6 +248,21 @@ export async function editor({ S, M, args, api, nav, render }) {
 }
 export const enlacePublico = (t) => `${location.origin}${location.pathname}#/p/${t}`;
 function copiarEnlace(t) { navigator.clipboard.writeText(enlacePublico(t)).then(() => aviso("Enlace copiado"), () => aviso("No se pudo copiar: selecciónalo a mano", true)); }
+// Miniatura JPEG (480 px de ancho) hecha en el navegador al subir: un cuadro del segundo 1 si es video
+async function miniDe(f) {
+  const u = URL.createObjectURL(f);
+  try {
+    const el = await new Promise((res, rej) => { if (f.type.startsWith("video")) { const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.src = u; v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); }; v.onseeked = () => res(v); v.onerror = rej; } else { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; } });
+    const w0 = el.videoWidth || el.naturalWidth, h0 = el.videoHeight || el.naturalHeight; if (!w0) return null;
+    const w = Math.min(480, w0), h = Math.round((h0 * w) / w0), c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(el, 0, 0, w, h);
+    return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
+  } catch { return null; } finally { URL.revokeObjectURL(u); }
+}
+async function subirConMini(api, fl) {
+  const r = await api("/medios", { method: "POST", raw: fl, headers: { "Content-Type": fl.type, "X-Nombre": encodeURIComponent(fl.name) } });
+  const b = await miniDe(fl); if (b) await api(`/medios/${r.clave}/mini`, { method: "POST", raw: b, headers: { "Content-Type": "image/jpeg" } }).catch(() => {});
+  return r;
+}
 function dimensiones(f) {
   return new Promise((res) => { const u = URL.createObjectURL(f); const fin = (w, h) => { URL.revokeObjectURL(u); res({ w, h }); };
     if (f.type.startsWith("video")) { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => fin(v.videoWidth, v.videoHeight); v.onerror = () => fin(0, 0); v.src = u; }

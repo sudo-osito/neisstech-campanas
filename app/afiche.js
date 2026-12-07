@@ -89,7 +89,7 @@ export function simulado(pieza, k) {
   // Disposición copiada de las vistas previas oficiales de Meta (GET /{ad}/previews), dic-2026
   const tit = esc(corto(pieza.titular || pieza.texto, 40)), txt = pieza.texto ? esc(corto(pieza.texto, 44)) : "";
   const foto = `<img class="af-pf" src="isotipo.svg" alt="">`, md0 = medioPara(pieza, k);
-  const mini = md0?.src ? (md0.tipo === "video" ? `<video src="${esc(md0.src)}#t=1" muted playsinline preload="metadata"></video>` : `<img src="${esc(md0.src)}" alt="">`) : "";
+  const mini = md0?.mini ? `<img src="${esc(md0.mini)}" alt="">` : md0?.src && md0.tipo !== "video" ? `<img src="${esc(md0.src)}" alt="">` : "";
   const av2 = u.red === "tiktok" || u.red === "youtube" ? foto : foto;
   let ov;
   if (u.ui === "stories" && u.red === "instagram") ov = `<div class="af-ov m-igs"><i class="m-prog"></i><div class="m-top">${foto}<div><b>${cuenta}</b><small>${pieza.anuncio ? "Publicidad" : "2 h"}</small></div><span class="m-x">•••</span><span class="m-x">✕</span></div>${cta ? `<div class="m-pill">${icon("enlace", 15)}<span>${esc(cta)}</span></div>` : ""}</div>`;

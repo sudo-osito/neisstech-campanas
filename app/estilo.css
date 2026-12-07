@@ -1100,3 +1100,7 @@ svg.lg { flex: none; display: block; }
 .plan-cuerpo { margin-top: 0; }
 .pz-grilla { grid-template-columns: repeat(auto-fill, 150px); gap: var(--s4) var(--s3); }
 @media (max-width: 700px) { .secc { gap: 14px; flex-wrap: wrap; overflow: visible; } .secc a i { display: none; } .fases { flex-wrap: wrap; } }
+/* Marca: Optimizo Marketing · by Optimizo */
+.by-opt { display: flex; align-items: center; gap: 7px; margin-top: 10px; font: 500 11px var(--body); color: var(--faint); text-decoration: none; }
+.by-opt img { height: 15px; width: auto; opacity: .85; } a.by-opt:hover img { opacity: 1; }
+.lcard .by-opt { justify-content: center; margin-top: 18px; }

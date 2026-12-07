@@ -31,10 +31,10 @@ function salir() { localStorage.removeItem(LS.tok); S.token = ""; S.datos = null
 // ── Entrada ──
 function entrar(error = "") {
   app.innerHTML = `<div class="login"><form class="lcard" autocomplete="on">
-    <img src="logo.svg" alt="Neisstech"><h1>Marketing Neisstech</h1><p>Campañas pagadas y redes orgánicas: medición, presentación y conversación.</p>
+    <img src="logo.svg" alt="Neisstech"><h1>Optimizo Marketing</h1><p>Campañas pagadas y redes orgánicas de Neisstech.</p>
     <label for="nom">Tu nombre</label><input id="nom" name="nombre" required value="${esc(S.nombre)}" placeholder="Para firmar lo que edites" autocomplete="name">
     <label for="cl">Clave del equipo</label><input id="cl" type="password" name="password" required autocomplete="current-password">
-    <p class="err">${esc(error)}</p><button class="btn pri">Entrar</button></form></div>`;
+    <p class="err">${esc(error)}</p><button class="btn pri">Entrar</button><div class="by-opt"><span>by</span><img src="optimizo-logo.svg" alt="Optimizo"></div></form></div>`;
   const f = app.querySelector("form"); (S.nombre ? f.cl : f.nom).focus();
   f.addEventListener("submit", async (e) => {
     e.preventDefault(); const b = f.querySelector("button"); b.disabled = true; b.textContent = "Entrando…";
@@ -93,9 +93,9 @@ function ruta() {
   return { k: seg[0] || "panorama", args: seg.slice(1) };
 }
 function pintarShell() {
-  app.innerHTML = `<div class="shell"><aside class="side" id="side"><a class="brand" href="#/panorama"><img src="logo.svg" alt="Neisstech"><span id="brandsub">Marketing<br>Neisstech</span></a>
+  app.innerHTML = `<div class="shell"><aside class="side" id="side"><a class="brand" href="#/panorama"><img src="logo.svg" alt="Neisstech"><span id="brandsub">Optimizo<br>Marketing</span></a>
     <div class="sistema" role="tablist" aria-label="Sistema"><a href="#/panorama" id="sis-mkt" role="tab">Marketing</a><a href="#/org/resumen" id="sis-org" role="tab">Orgánico</a></div><nav class="nav" id="nav"></nav>
-    <div class="sidefoot"><div class="row"><span>${esc(S.nombre)}</span><button id="salir">Salir</button></div><div class="row" id="frescura"></div><div class="row"><a id="pielink"></a></div></div></aside>
+    <div class="sidefoot"><div class="row"><span>${esc(S.nombre)}</span><button id="salir">Salir</button></div><div class="row" id="frescura"></div><div class="row"><a id="pielink"></a></div><a class="by-opt" href="https://optimizo.ai" target="_blank" rel="noopener"><span>by</span><img src="optimizo-logo.svg" alt="Optimizo"></a></div></aside>
     <main class="main" id="main"><header class="top"><button class="btn ghost ic menu" id="menu" aria-label="Menú">${icon("menu")}</button><div class="crumbs" id="crumbs"></div><div class="tools" id="tools"></div></header><div class="content" id="content"></div></main></div>`;
   app.querySelector("#salir").onclick = salir;
   app.querySelector("#menu").onclick = () => app.querySelector("#side").classList.toggle("open");
@@ -172,7 +172,6 @@ export async function render() {
   pintarNav(k, args);
   document.getElementById("side").classList.remove("open");
   const org = k === "org", r = org ? RUTAS_ORG.find((x) => x.k === (args[0] || "resumen")) || RUTAS_ORG[0] : RUTAS.find((x) => x.k === k), v = r?.v || OTRAS[k] || T.panorama;
-  document.getElementById("brandsub").innerHTML = org ? "Orgánico<br>Redes" : "Marketing<br>Campañas";
   pintarFrescura(org);
   const pl = document.getElementById("pielink"); pl.href = org ? "#/org/cuentas" : "#/definiciones"; pl.textContent = org ? "Cuentas conectadas" : "Cómo se mide"; pl.className = (org ? args[0] === "cuentas" : k === "definiciones") ? "on" : "";
   document.title = (org ? "Orgánico" : "Marketing") + " · Neisstech";
