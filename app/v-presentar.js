@@ -40,7 +40,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
 
   if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
-  if (mariaVisible(P)) out.push(slideMariaPlan(P), slideMariaLlamada(P), slideMariaObjeciones(P));
+  if (mariaVisible(P)) { out.push(slideMariaPlan(P), slideMariaLlamada(P)); if (P.maria?.objeciones?.length) out.push(slideMariaObjeciones(P)); }
   if (api && piezas.length) out.push(slideMaria(P, piezas, api, M));
   if (piezas.length) { const r = hoja("Resumen"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
@@ -257,7 +257,7 @@ const numPaso = (t, k) => { const m2 = String(t || "").match(/^\s*(\d+[a-z]?)\s*
 function slideMariaLlamada(P) {
   const R = P.maria || {}, ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [];
   return { html: `<div class="sl mp ml">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">La llamada</div>
-      <ol class="ml-pasos">${ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k); return `<li><i>${esc(nu)}</i><div>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(ti)}</b>`, { tag: "b", ph: "Etapa" })}${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", multi: true, ph: "Qué dice o pregunta" })}</div></li>`; }).join("")}</ol></div></div></div>`,
+      <ol class="ml-pasos ${ll.length > 5 ? "dos" : ""}">${ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k); return `<li><i>${esc(nu)}</i><div>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(ti)}</b>`, { tag: "b", ph: "Etapa" })}${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", multi: true, ph: "Qué dice o pregunta" })}</div></li>`; }).join("")}</ol></div></div></div>`,
     wire: (sl) => encajar(sl.querySelector(".mp-g")) };
 }
 function slideMariaObjeciones(P) {
