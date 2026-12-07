@@ -1151,3 +1151,10 @@ svg.lg { flex: none; display: block; }
 .sl.ml .ml-ob b { font: 600 19px/1.25 var(--display); color: var(--ink); }
 .sl.ml .ml-ob p { margin: 0; font: 400 16.5px/1.45 var(--body); color: var(--muted); text-wrap: pretty; }
 .sl.mp .mp-der > .mp-t:first-child { margin-top: 74px; }
+/* Sección María del plan */
+.mr-l { display: grid; gap: var(--s3); }
+.mr-f { display: grid; grid-template-columns: minmax(200px, 1.15fr) minmax(160px, .85fr) 2fr auto; gap: var(--s2); align-items: start; padding-bottom: var(--s3); border-bottom: 1px solid var(--line-2); }
+.mr-f:has(> :nth-child(3):last-child) { grid-template-columns: minmax(200px, 1fr) 3fr auto; }
+.mr-f input, .mr-f textarea { width: 100%; font: inherit; font-size: 14px; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink); resize: vertical; }
+.mr-f textarea { overflow: hidden; resize: none; } .mr-f input:focus, .mr-f textarea:focus { outline: 2px solid var(--blue-mid); border-color: var(--blue); }
+@media (max-width: 760px) { .mr-f, .mr-f:has(> :nth-child(3):last-child) { grid-template-columns: 1fr auto; } .mr-f > :not(button) { grid-column: 1; } .mr-f > button { grid-column: 2; grid-row: 1; } }

@@ -96,13 +96,13 @@ export async function editor({ S, M, args, api, nav, render }) {
   if (!doc) return { html: `<div class="empty"><h3>Este plan no existe</h3><a class="btn" href="#/planes">Volver</a></div>`, tools: "" };
   const P = doc.datos; VERS[id] = Math.max(VERS[id] || 0, doc.version);
   P.piezas ||= []; if (!P.piezas.find((p) => p.id === piezaSel)) { piezaSel = P.piezas[0]?.id || null; piezaAbierta = false; }
-  if (!["campana", "piezas", "publicacion", "revision"].includes(tabPlan)) tabPlan = "campana";
+  if (!["campana", "piezas", "publicacion", "maria", "revision"].includes(tabPlan)) tabPlan = "campana";
   const pz = P.piezas.find((p) => p.id === piezaSel);
   const pend = sugerencias.filter((s) => s.estado === "nueva"), comAb = comentarios.filter((c) => !c.resuelto);
   // Fase: la elige la persona con un clic (gerencia la mueve sola al aprobar o pedir cambios)
   const faseAct = doc.estado === "cambios" ? "revision" : doc.estado;
   const fases = `<div class="fases" role="group" aria-label="Fase del plan">${ESTADOS.map(([k, t]) => `<button data-fase="${k}" class="${faseAct === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
-  const SECC = [["campana", "Campaña"], ["piezas", `Piezas<span class="c">${P.piezas.length}</span>`], ["publicacion", "Publicación"], ["revision", `Revisión${comAb.length ? `<span class="c">${comAb.length}</span>` : ""}`]];
+  const SECC = [["campana", "Campaña"], ["piezas", `Piezas<span class="c">${P.piezas.length}</span>`], ["publicacion", "Publicación"], ["maria", "María"], ["revision", `Revisión${comAb.length ? `<span class="c">${comAb.length}</span>` : ""}`]];
   const tabs = `<nav class="secc">${SECC.map(([k, t], i) => `<a href="#" data-tab="${k}" class="${tabPlan === k ? "on" : ""}"><i>${i + 1}</i>${t}</a>`).join("")}</nav>`;
 
   const htmlPieza = (p) => {
@@ -159,6 +159,17 @@ export async function editor({ S, M, args, api, nav, render }) {
       ${grupo("La campaña", `<div class="form"><div class="fl"><label>Nombre</label><input data-plan="titulo" value="${esc(P.titulo || "")}"></div><div class="row2"><div class="fl"><label>Servicio</label><select data-plan="servicio">${(S.datos.catalogo || []).map((s) => `<option value="${s.codigo}" ${P.servicio === s.codigo ? "selected" : ""}>${esc(s.nombre)}</option>`).join("")}</select></div><div class="fl"><label>Lanzamiento</label><input type="date" data-plan="lanzamiento" value="${esc(P.lanzamiento || "")}"></div></div></div>`)}
       ${grupo("Para qué y por qué ahora", `<div class="form"><div class="fl"><label>Objetivo</label><textarea data-plan="objetivo" rows="2">${esc(P.objetivo || "")}</textarea></div><div class="fl"><label>Contexto</label><textarea data-plan="contexto" rows="5" placeholder="Lo escribe una persona. Los números de la campaña anterior los agrega el sistema.">${esc(P.contexto || "")}</textarea></div></div>`)}
       ${grupo("Portada de la presentación", `<div class="port-opc">${opcPortada.map((md) => `<button type="button" data-portada="${md.clave}" data-ptipo="${md.tipo}" class="${P.portada?.clave === md.clave ? "on" : ""}" title="${esc(md.de || "")}">${miniHTML(md)}</button>`).join("")}<label class="port-sub">${icon("mas", 16)} Subir<input type="file" id="portfile" accept="image/*,video/*" hidden></label></div>`)}</div>`; };
+  // María: lo que hace con los leads de esta campaña y cómo es la llamada. Sale en la presentación (antes de Test María).
+  const mariaSec = () => { const R = P.maria || {};
+    const ta = (k, filas, ph) => `<textarea data-mr="${k}" rows="${filas}" placeholder="${esc(ph)}">${esc(R[k] || "")}</textarea>`;
+    const lista = (k, cols, vacio) => `<div class="mr-l">${(R[k] || []).map((x, i) => `<div class="mr-f">${cols.map(([c, ph, filas]) => filas ? `<textarea data-mrl="${k}|${i}|${c}" rows="${filas}" placeholder="${esc(ph)}">${esc(x[c] || "")}</textarea>` : `<input data-mrl="${k}|${i}|${c}" value="${esc(x[c] || "")}" placeholder="${esc(ph)}">`).join("")}<button class="btn sm ghost ic" data-mrdel="${k}|${i}" title="Quitar" aria-label="Quitar">${icon("basura", 14)}</button></div>`).join("") || `<p class="small muted">${vacio}</p>`}
+      <button class="btn sm" data-mradd="${k}" style="justify-self:start">${icon("mas", 14)} Agregar</button></div>`;
+    return `<div class="grps">
+      ${grupo("Objetivo", `<div class="form"><div class="fl"><label>Qué cuenta como éxito</label>${ta("objetivo", 4, "La primera línea es el objetivo principal; las siguientes, lo que hace después.")}</div></div>`)}
+      ${grupo("Cómo habla", `<div class="form"><div class="fl"><label>Una regla por línea</label>${ta("voz", 8, "Directa, segura y con chispa…")}</div></div>`)}
+      ${grupo("Qué hace con cada lead", lista("flujos", [["t", "Quién (ej.: Envió el formulario)"], ["cuando", "Qué hace (ej.: Llamada inmediata)"], ["d", "Detalle", 2]], "Sin flujos todavía."))}
+      ${grupo("La llamada", lista("llamada", [["t", "Etapa (ej.: Saludo)"], ["d", "Qué dice o pregunta", 3]], "Sin pasos todavía."))}
+      ${grupo("Objeciones", lista("objeciones", [["t", "El cliente dice…"], ["d", "María responde…", 2]], "Sin objeciones todavía."))}</div>`; };
   const revision = () => `<div class="grid2"><div class="card"><div class="cardhead"><h3>Comentarios</h3><span class="hint">de gerencia y del equipo</span></div><div style="padding:0 var(--s5) var(--s5);display:grid;gap:var(--s3)">
       ${comentarios.map((c) => `<div class="com ${c.resuelto ? "res" : ""}"><div class="hd2"><b>${esc(c.por)}</b><span>${c.rol === "gerencia" ? "gerencia" : "equipo"}</span>${c.pieza ? `<span>· ${esc(P.piezas.find((p) => p.id === c.pieza)?.nombre || "pieza")}</span>` : ""}<span style="margin-left:auto">${hace(c.en)}</span><button class="btn sm ghost" data-res="${c.id}">${c.resuelto ? "Reabrir" : "Resuelto"}</button></div><p>${esc(c.texto)}</p></div>`).join("") || `<p class="muted small">Sin comentarios todavía.</p>`}
       <div class="fl"><textarea id="ncom" rows="2" placeholder="Comentario interno…"></textarea></div><button class="btn sm" id="addcom" style="justify-self:start">Comentar</button></div></div>
@@ -168,7 +179,7 @@ export async function editor({ S, M, args, api, nav, render }) {
   const grillaPiezas = () => `<div class="pz-grilla">${P.piezas.map((p, i) => { const md = (p.medios || []).find((x) => x.ratio === "9:16") || (p.medios || [])[0]; const ok = revisar({ titulo: "x", piezas: [p] }).length === 0;
       return `<button class="pzc" data-pz="${p.id}"><span class="pzc-m">${md ? miniHTML(md) : `<i>${i + 1}</i>`}</span><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><small>${{ video: "Video", estatico: "Estático", carrusel: "Carrusel" }[p.formato]} · <span class="chk ${ok ? "ok" : "warn"}">${ok ? "lista" : "incompleta"}</span></small></button>`; }).join("")}
       <button class="pzc nueva" id="addpz"><span class="pzc-m">${icon("mas", 26)}</span><b>Agregar pieza</b></button></div>`;
-  const cuerpo = tabPlan === "publicacion" ? tecnica() : tabPlan === "revision" ? revision() : tabPlan === "piezas" ? (piezaAbierta && pz ? htmlPieza(pz) : grillaPiezas()) : campanaSec();
+  const cuerpo = tabPlan === "publicacion" ? tecnica() : tabPlan === "revision" ? revision() : tabPlan === "maria" ? mariaSec() : tabPlan === "piezas" ? (piezaAbierta && pz ? htmlPieza(pz) : grillaPiezas()) : campanaSec();
   const html = `<div class="plan-top"><div class="plan-cab"><div><h1>${esc(P.titulo || "Plan sin título")}</h1><div class="sub">${esc(m.nombreServicio(M, P.servicio))} · ${P.lanzamiento ? "lanza " + fecha(P.lanzamiento, true) : "sin fecha"} · <span id="guardado">guardado ${hace(doc.actualizado)}</span></div></div>
       <div class="acts"><button class="btn" id="ver">${icon("presentar", 16)} Presentación</button><button class="btn pri" id="enviar">${icon("enlace", 16)} Enviar a gerencia</button><button class="btn ghost ic" id="mas" title="Más opciones">${icon("ajustes", 16)}</button></div></div>
     <div class="plan-fase">${fases}${doc.estado === "cambios" ? `<span class="pill warn">Gerencia pidió cambios</span>` : ""}${pend.length ? `<span class="pill">${icon("ia", 13)} ${pend.length} sugerencia${pend.length === 1 ? "" : "s"} de la IA</span>` : ""}</div>
@@ -195,6 +206,12 @@ export async function editor({ S, M, args, api, nav, render }) {
       if (f === "campana" && !P.tecnica?.meta_campana_id) aviso("Queda como campaña. Pega el ID de Meta en Publicación para que lleguen sus métricas.");
       await guardar(f); render(); }));
     el.querySelectorAll("[data-plan]").forEach((i) => i.addEventListener("input", () => { P[i.dataset.plan] = i.value; cambio(); }));
+    el.querySelectorAll("[data-mr]").forEach((t) => t.addEventListener("input", () => { P.maria ||= {}; P.maria[t.dataset.mr] = t.value; cambio(); }));
+    const alto = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };   // los textos de María crecen con lo escrito
+    el.querySelectorAll(".mr-f textarea, textarea[data-mr]").forEach((t) => { alto(t); t.addEventListener("input", () => alto(t)); });
+    el.querySelectorAll("[data-mrl]").forEach((t) => t.addEventListener("input", () => { const [k, i, c] = t.dataset.mrl.split("|"); P.maria[k][+i][c] = t.value; cambio(); }));
+    el.querySelectorAll("[data-mradd]").forEach((b) => (b.onclick = async () => { P.maria ||= {}; (P.maria[b.dataset.mradd] ||= []).push({}); await guardar(); render(); }));
+    el.querySelectorAll("[data-mrdel]").forEach((b) => (b.onclick = async () => { const [k, i] = b.dataset.mrdel.split("|"); P.maria[k].splice(+i, 1); await guardar(); render(); }));
     el.querySelectorAll("[data-tec]").forEach((i) => i.addEventListener("input", () => { P.tecnica ||= {}; P.tecnica[i.dataset.tec] = i.value; cambio(); }));
     el.querySelectorAll("[data-ubi]").forEach((c) => c.addEventListener("change", () => { P.tecnica ||= {}; P.tecnica.ubic = [...el.querySelectorAll("[data-ubi]:checked")].map((x) => x.dataset.ubi); c.parentElement.classList.toggle("on", c.checked); cambio(); }));
     el.querySelectorAll("[data-portada]").forEach((b) => (b.onclick = async () => { P.portada = P.portada?.clave === b.dataset.portada ? null : { clave: b.dataset.portada, tipo: b.dataset.ptipo }; await guardar(); render(); }));
