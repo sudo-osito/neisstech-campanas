@@ -20,6 +20,8 @@ const horas = (h) => (h == null ? "—" : h < 1 ? `${Math.max(1, Math.round(h * 
 const sinDato = (t = "—") => `<span class="sd" title="La red todavía no entrega este dato. Ver Cuentas.">${t}</span>`;
 const fl = (S) => m.periodo(S.fil.per);
 const vistas = (p) => (p.m?.vistas == null ? "—" : (p.datos?.vistas_aprox ? "≈" : "") + n(p.m.vistas));
+// Hora corta para la lista: minutos u horas si es de hoy, días si es de esta semana, si no la fecha.
+const cuando = (x) => { const h = (Date.now() - new Date(x.en)) / 36e5; return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 24 ? `${Math.round(h)} h` : h < 24 * 7 ? `${Math.round(h / 24)} d` : fecha(x.f, x.f.slice(0, 4) !== new Date().toISOString().slice(0, 4)); };
 const autorDe = (c) => c.autor || `Usuario de ${o.red(c.red).t}`;
 const inicial = (c) => esc((c.autor || "?").replace(/^@/, "")[0].toUpperCase());
 
@@ -29,9 +31,14 @@ function barra(S, { periodo = true, extra = "" } = {}) {
   const custom = /_/.test(S.fil.per);
   const per = periodo ? `<select class="ctl" id="f-per" aria-label="Período">${P.map(([k, t]) => `<option value="${k}" ${S.fil.per === k ? "selected" : ""}>${t}</option>`).join("")}<option value="custom" ${custom ? "selected" : ""}>Rango…</option></select>
     ${custom ? `<input class="ctl" type="date" id="f-d" value="${S.fil.per.split("_")[0]}"><input class="ctl" type="date" id="f-h" value="${S.fil.per.split("_")[1]}">` : ""}` : "";
-  const chips = `<div class="seg redseg" role="group" aria-label="Red"><button data-red="" class="${OF.red ? "" : "on"}">Todas</button>${o.REDES.map((r) => `<button data-red="${r.k}" class="${OF.red === r.k ? "on" : ""}" title="${r.t}">${logo(r.k, 15)}<span class="rn">${r.t}</span></button>`).join("")}</div>`;
+  const r = OF.red ? o.red(OF.red) : null;
+  const chips = `<details class="kmenu redsel"><summary class="ctl" aria-label="Red">${r ? `${logo(r.k, 15)} ${r.t}` : "Todas las redes"} ${icon("bajar", 14)}</summary><div class="kpop">
+    <button data-red="" class="${OF.red ? "" : "on"}">Todas las redes</button>${o.REDES.map((x) => `<button data-red="${x.k}" class="${OF.red === x.k ? "on" : ""}">${logo(x.k, 15)} ${x.t}</button>`).join("")}</div></details>`;
   return chips + extra + per;
 }
+// Menús de 3 puntos (y el de red): se cierran al hacer clic afuera o con Escape.
+document.addEventListener("click", (e) => { for (const d of document.querySelectorAll("details.kmenu[open]")) if (!d.contains(e.target) || e.target.closest(".kpop button, .kpop a")) d.open = false; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") for (const d of document.querySelectorAll("details.kmenu[open]")) d.open = false; });
 function conectarBarra(tl, render) { tl.querySelectorAll("[data-red]").forEach((b) => (b.onclick = () => { OF.red = b.dataset.red; render(); })); }
 
 // ── Gráficos ─────────────────────────────────────────────────────────────────
@@ -129,33 +136,38 @@ export function mensajes(ctx) {
   const ancho = window.innerWidth > 900;
   if (!sel && L.length && ancho) { history.replaceState(null, "", `#/org/mensajes/${encodeURIComponent(L[0].id)}`); return mensajes({ ...ctx, args: [L[0].id] }); }
   const equipo = [...new Set([S.nombre, ...O.msjs.map((x) => x.asignado), ...O.respuestas.map((r) => r.por)].filter(Boolean))];
-  const item = (c) => `<a class="ci ${c.id === sel?.id ? "on" : ""} ${c.estado}" href="#/org/mensajes/${encodeURIComponent(c.id)}">
+  const ult = (c) => c.msgs.at(-1);
+  const origen = (c) => c.tipo === "mensaje" ? "Mensaje privado" : esAnuncio(c) ? `Anuncio · ${nombreAnuncio(c)}` : c.pub ? `Publicación del ${fecha(c.pub.f)}` : "Comentario";
+  const item = (c) => `<a class="ci ${c.id === sel?.id ? "on" : ""} ${c.estado === "pendiente" ? "nuevo" : ""}" href="#/org/mensajes/${encodeURIComponent(c.id)}">
       ${avatar(c)}
-      <span class="cb"><span class="c1"><b>${esc(autorDe(c))}</b><time>${hace(c.msgs.at(-1).en).replace("hace ", "")}</time></span>
-      <span class="c2">${c.msgs.at(-1).de_marca ? "Tú: " : ""}${esc(corto(c.msgs.at(-1).texto, 70)) || "(sin texto)"}</span>
-      <span class="c3">${redTag(c.red)}<span>${c.tipo === "mensaje" ? "Privado" : esAnuncio(c) ? "Anuncio" : "Comentario"}</span>${c.estado === "pendiente" ? `<span class="tarde">· sin responder</span>` : ""}${c.asignado ? `<span>· ${esc(c.asignado.split(" ")[0])}</span>` : ""}${c.espera != null && c.espera > 24 ? `<span class="ew tarde">espera ${espera(c.espera)}</span>` : ""}</span></span></a>`;
-  const lista = `<div class="ilist"><div class="ihead"><div class="carp">${TIPOS.map(([k, t]) => `<button data-tipo="${k}" class="${MS.tipo === k ? "on" : ""}">${t}<span>${cuenta(k)}</span></button>`).join("")}</div>
-      <div class="isearch">${icon("buscar", 15)}<input id="q" placeholder="Buscar persona, texto o anuncio" value="${esc(MS.q)}" aria-label="Buscar"></div></div>
+      <span class="cb"><span class="c1"><b>${esc(autorDe(c))}</b><time>${cuando(ult(c))}</time></span>
+      <span class="c2"><span>${ult(c).de_marca ? "Tú: " : ""}${esc(corto(ult(c).texto, 80)) || "(sin texto)"}</span>${c.estado === "pendiente" ? `<i class="punto" title="Sin responder"></i>` : ""}</span>
+      <span class="c3">${esc(corto(origen(c), 48))}${c.asignado ? ` · ${esc(c.asignado.split(" ")[0])}` : ""}</span></span></a>`;
+  const lista = `<div class="ilist"><div class="ihead"><div class="tabs2" role="tablist">${TIPOS.map(([k, t]) => `<button role="tab" aria-selected="${MS.tipo === k}" data-tipo="${k}" class="${MS.tipo === k ? "on" : ""}">${t}<span>${cuenta(k)}</span></button>`).join("")}</div>
+      <label class="isearch">${icon("buscar", 15)}<input id="q" placeholder="Buscar" value="${esc(MS.q)}" aria-label="Buscar persona, texto o anuncio"></label></div>
     <div class="iscroll" id="iscroll">${L.length ? L.map(item).join("") : `<div class="empty small"><h3>${MS.tipo === "mensaje" ? "Sin mensajes" : "Sin comentarios"}</h3><p>${MS.q ? "Prueba con otra búsqueda." : "Todavía no llega nada aquí."}</p></div>`}</div></div>`;
-  let centro = `<div class="ithread vacio"><div class="empty"><span class="bigic">${icon("bandeja", 28)}</span><h3>Elige un mensaje</h3><p>J y K para moverte · R para responder</p></div></div>`, lado = "";
+  let centro = `<div class="ithread vacio"><div class="empty"><span class="bigic">${icon("bandeja", 28)}</span><h3>Elige una conversación</h3><p>J y K para moverte · R para responder</p></div></div>`, lado = "";
   if (sel) {
-    const pr = puedeResponder(O, sel), url = sel.pub?.enlace || o.red(sel.red).url;
-    const burbujas = sel.msgs.map((x) => `<div class="msg ${x.de_marca ? "nos" : ""}"><div class="mtx">${esc(x.texto) || "<i>(sin texto: puede ser un sticker o una imagen)</i>"}</div><div class="mm">${x.de_marca ? esc(x.autor || "Neisstech") : esc(x.autor || autorDe(sel))} · ${fechaHora(x.en)}${x.de_marca ? ` · <button class="mborrar" data-borrar="${esc(x.id)}" title="${x.tipo === "mensaje" ? "Quitar de la plataforma" : "Borrar el comentario en la red"}">Borrar</button>` : ""}</div></div>`).join("");
+    const pr = puedeResponder(O, sel), url = sel.pub?.enlace || o.red(sel.red).url, rt = o.red(sel.red).t;
+    const burbujas = sel.msgs.map((x) => `<div class="msg ${x.de_marca ? "nos" : ""}"><div class="mtx">${esc(x.texto) || "<i>(sin texto: puede ser un sticker o una imagen)</i>"}</div><div class="mm">${x.de_marca ? esc((x.autor || "Neisstech").replace(/^Neisstech · /, "")) : esc(x.autor || autorDe(sel))} · ${fechaHora(x.en)}${x.de_marca ? `<button class="mborrar" data-borrar="${esc(x.id)}" title="${x.tipo === "mensaje" ? "Quitar de la plataforma" : "Borrar el comentario en la red"}">${icon("basura", 13)}<span>Borrar</span></button>` : ""}</div></div>`).join("");
     const respondidoPor = sel.items.find((x) => x.respondido_por);
-    centro = `<div class="ithread"><div class="thead">${ancho ? "" : `<a class="btn ghost ic" href="#/org/mensajes" aria-label="Volver">${icon("atras")}</a>`}${avatar(sel)}
-        <div class="tt"><b>${esc(autorDe(sel))}</b><span>${redTag(sel.red)} ${sel.tipo === "mensaje" ? "Mensaje privado" : esAnuncio(sel) ? "Comentario en un anuncio" : "Comentario"} · ${fechaHora(sel.primero.en)}</span></div>
-        <div class="ta"><select class="ctl sm" id="asig" aria-label="Asignar a"><option value="">Sin asignar</option>${equipo.map((p) => `<option ${sel.asignado === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
-          ${sel.estado === "pendiente" ? `<button class="btn sm ghost" data-est="respondido" title="Ya se respondió por otro lado">${icon("check", 15)} Ya lo respondí</button>` : ""}</div></div>
-      <div class="tbody" id="tbody">${sel.pub ? `<a class="tpost" href="${esc(sel.pub.enlace)}" target="_blank" rel="noopener">${mini(sel.pub)}<span><small>${esAnuncio(sel) ? `Comentó en el anuncio ${esc(nombreAnuncio(sel))}` : `Comentó en la publicación del ${fecha(sel.pub.f, true)}`}</small>${esc(corto(sel.pub.texto, 140)) || (esAnuncio(sel) ? "" : tipoT(sel.pub.tipo))}</span>${icon("enlace", 14)}</a>` : ""}
+    const menu = `<details class="kmenu"><summary class="kbtn" aria-label="Más opciones" title="Más opciones">${icon("puntos", 18)}</summary><div class="kpop">
+        <a href="${esc(url)}" target="_blank" rel="noopener">${icon("enlace", 15)} Abrir en ${rt}</a>
+        ${sel.ultimo.de_marca ? "" : sel.estado === "pendiente" ? `<button data-est="respondido">${icon("check", 15)} Marcar como respondido</button>` : `<button data-est="pendiente">${icon("bandeja", 15)} Marcar sin responder</button>`}
+        <hr><small>Asignar a</small>
+        ${equipo.map((p) => `<button data-asig="${esc(p)}" class="${sel.asignado === p ? "on" : ""}">${sel.asignado === p ? icon("check", 15) : `<span class="ini">${esc(p[0])}</span>`} ${esc(p)}</button>`).join("")}
+        ${sel.asignado ? `<button data-asig="">${icon("cerrar", 15)} Quitar asignación</button>` : ""}</div></details>`;
+    centro = `<div class="ithread"><div class="thead">${ancho ? "" : `<a class="kbtn" href="#/org/mensajes" aria-label="Volver">${icon("atras", 18)}</a>`}${avatar(sel)}
+        <div class="tt"><b>${esc(autorDe(sel))}</b><span>${rt} · ${sel.tipo === "mensaje" ? "Mensaje privado" : esAnuncio(sel) ? "Comentario en un anuncio" : "Comentario"}${sel.asignado ? ` · <em class="asig">${esc(sel.asignado)}</em>` : ""}</span></div>${menu}</div>
+      <div class="tbody" id="tbody">${sel.pub ? `<a class="tpost" href="${esc(sel.pub.enlace)}" target="_blank" rel="noopener">${mini(sel.pub)}<span><small>${esAnuncio(sel) ? `En el anuncio ${esc(nombreAnuncio(sel))}` : `En la publicación del ${fecha(sel.pub.f, true)}`}</small>${esc(corto(sel.pub.texto, 120)) || (esAnuncio(sel) ? "" : tipoT(sel.pub.tipo))}</span>${icon("enlace", 14)}</a>` : ""}
         ${burbujas}${sel.estado === "respondido" && respondidoPor ? `<div class="tnote">${icon("check", 14)} Respondido por ${esc(respondidoPor.respondido_por)}${respondidoPor.respondido_en ? " · " + fechaHora(respondidoPor.respondido_en) : ""}</div>` : ""}</div>
       ${sel.sugerencia ? `<div class="tsug">${icon("ia", 15)}<div><small>Borrador de la IA · hay que editarlo antes de enviar</small><p>${esc(sel.sugerencia.texto)}</p></div><button class="btn sm" id="usar">Usar</button><button class="btn sm ghost" id="desc">Descartar</button></div>` : ""}
-      ${sel.ultimo.de_marca ? "" : pr ? `<div class="tcomp"><textarea id="resp" rows="3" placeholder="Responder como Neisstech…"></textarea><div class="tcb"><span class="muted small">Sale con la cuenta de Neisstech y queda registrado que la escribiste tú · ⌘ Enter envía</span><button class="btn pri" id="enviar">${icon("enviar", 15)} Responder</button></div></div>`
-        : `<div class="tcomp no"><div><b>Responder desde aquí todavía no está activo en ${o.red(sel.red).t}.</b><span>Falta el permiso de Meta que entrega quién comentó y deja responder (ver Cuentas). Mientras tanto, responde en la red y márcalo aquí.</span></div><div class="tcb"><a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">Abrir en ${o.red(sel.red).t}</a>${sel.estado === "pendiente" ? `<button class="btn" data-est="respondido">Ya lo respondí</button>` : ""}</div></div>`}</div>`;
+      ${sel.ultimo.de_marca ? "" : pr ? `<div class="tcomp"><div class="tbox"><textarea id="resp" rows="2" placeholder="Responder como Neisstech" aria-label="Respuesta"></textarea><button class="btn pri" id="enviar" title="Enviar (⌘ Enter)">${icon("enviar", 15)} Enviar</button></div><span class="thint">⌘ Enter para enviar · queda registrado con tu nombre</span></div>`
+        : `<div class="tcomp no"><span>Responder ${sel.tipo === "mensaje" ? "este mensaje" : "comentarios"} de ${rt} desde aquí todavía no está activo: falta un permiso de Meta.</span><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">${icon("enlace", 14)} Abrir en ${rt}</a></div>`}</div>`;
     const otros = sel.autor ? C.filter((c) => c.autor === sel.autor && c.id !== sel.id) : [];
-    lado = `<aside class="ictx"><div class="cx"><h4>${esAnuncio(sel) ? "Anuncio" : "Publicación"}</h4>${sel.pub ? `<a class="cxp" href="${esc(sel.pub.enlace)}" target="_blank" rel="noopener">${mini(sel.pub)}</a><div class="cxm"><span>${icon("corazon", 14)} ${n(sel.pub.m?.likes)}</span><span>${icon("coment", 14)} ${n(sel.pub.m?.comentarios)}</span>${sel.pub.m?.vistas != null ? `<span>${icon("ojo", 14)} ${n(sel.pub.m.vistas)}</span>` : ""}</div><small class="muted">${esAnuncio(sel) ? esc(nombreAnuncio(sel)) + (sel.pub.datos?.estado === "ACTIVE" ? " · encendido" : "") : tipoT(sel.pub.tipo) + " · " + fecha(sel.pub.f, true)}</small>` : `<p class="muted small">Mensaje privado, sin publicación.</p>`}</div>
-      <div class="cx"><h4>Nota interna</h4><textarea id="nota" rows="3" placeholder="Solo la ve el equipo. Ej.: es lead, se derivó a César.">${esc(sel.nota || "")}</textarea></div>
-      <div class="cx"><h4>Estado</h4><div class="cxl"><span>${sel.estado === "pendiente" ? `<b class="tarde">Sin responder</b> · espera ${espera(sel.espera)}` : "Respondido"}</span><span>${sel.asignado ? "Asignado a " + esc(sel.asignado) : "Sin asignar"}</span></div></div>
-      ${otros.length ? `<div class="cx"><h4>Otros mensajes de ${esc(sel.autor)}</h4>${otros.slice(0, 5).map((c) => `<a class="cxo" href="#/org/mensajes/${encodeURIComponent(c.id)}">${esc(corto(c.ultimo.texto, 60))}<small>${fecha(c.f, true)}</small></a>`).join("")}</div>` : ""}</aside>`;
+    lado = `<aside class="ictx">${sel.pub ? `<div class="cx"><h4>${esAnuncio(sel) ? "Anuncio" : "Publicación"}</h4><a class="cxp" href="${esc(sel.pub.enlace)}" target="_blank" rel="noopener">${mini(sel.pub)}</a>${esAnuncio(sel) ? `<p class="cxa"><b>${esc(nombreAnuncio(sel))}</b>${sel.pub.datos?.estado === "ACTIVE" ? `<span class="pill-ok">Encendido</span>` : ""}</p>` : `<div class="cxm"><span>${icon("corazon", 14)} ${n(sel.pub.m?.likes)}</span><span>${icon("coment", 14)} ${n(sel.pub.m?.comentarios)}</span>${sel.pub.m?.vistas != null ? `<span>${icon("ojo", 14)} ${n(sel.pub.m.vistas)}</span>` : ""}<small>${fecha(sel.pub.f, true)}</small></div>`}</div>` : ""}
+      <div class="cx"><h4>Nota interna</h4><textarea id="nota" rows="3" placeholder="Solo la ve el equipo">${esc(sel.nota || "")}</textarea></div>
+      ${otros.length ? `<div class="cx"><h4>Más de ${esc(sel.autor)}</h4>${otros.slice(0, 5).map((c) => `<a class="cxo" href="#/org/mensajes/${encodeURIComponent(c.id)}">${esc(corto(c.ultimo.texto, 60))}<small>${fecha(c.f, true)}</small></a>`).join("")}</div>` : ""}</aside>`;
   }
   const html = `<div class="inbox ${sel ? "consel" : ""}">${lista}${centro}${lado}</div>`;
   return { html, crumbs: `<b>Mensajes</b>`, tools: barra(S, { periodo: false }), wire: (el, tl) => {
@@ -174,15 +186,15 @@ export function mensajes(ctx) {
       catch (err) { aviso(err.message, true); await recargarOrg(); render(); }
     };
     el.querySelectorAll("[data-est]").forEach((b) => (b.onclick = () => estado(b.dataset.est)));
-    el.querySelector("#asig").onchange = async (e) => { const v = e.target.value || null; for (const x of sel.items) x.asignado = v; render(); try { for (const x of sel.items) await api(`/org/msj/${encodeURIComponent(x.id)}`, { method: "POST", body: { asignado: v || "" } }); aviso(v ? `Asignado a ${v}` : "Sin asignar"); } catch (err) { aviso(err.message, true); } };
+    el.querySelectorAll("[data-asig]").forEach((b) => b.onclick = async () => { const v = b.dataset.asig || null; for (const x of sel.items) x.asignado = v; render(); try { for (const x of sel.items) await api(`/org/msj/${encodeURIComponent(x.id)}`, { method: "POST", body: { asignado: v || "" } }); aviso(v ? `Asignado a ${v}` : "Sin asignar"); } catch (err) { aviso(err.message, true); } });
     // Borrar lo nuestro: el comentario se borra en la red; un privado solo se quita de aquí (Meta no deja anularlo por API).
     el.querySelectorAll("[data-borrar]").forEach((bt) => bt.onclick = async () => {
       const x = sel.msgs.find((m) => m.id === bt.dataset.borrar); if (!x) return;
       const dm = x.tipo === "mensaje";
       if (!confirm(dm ? "Meta no permite borrar mensajes privados desde aquí: el cliente lo seguirá viendo. Para anularlo, hazlo desde la app de Instagram o Messenger.\n\n¿Quitarlo solo de la plataforma?" : `¿Borrar este comentario de ${x.red === "instagram" ? "Instagram" : x.red === "facebook" ? "Facebook" : "YouTube"}? No se puede deshacer.`)) return;
-      bt.disabled = true; bt.textContent = "Borrando…";
+      bt.disabled = true; bt.lastChild.textContent = "Borrando…";
       try { await api("/org/borrar", { method: "POST", body: { id: x.id, solo_aqui: dm } }); aviso(dm ? "Quitado de la plataforma" : "Comentario borrado"); await recargarOrg(); render(); }
-      catch (err) { aviso(err.message, true); bt.disabled = false; bt.textContent = "Borrar"; }
+      catch (err) { aviso(err.message, true); bt.disabled = false; bt.lastChild.textContent = "Borrar"; }
     });
     const nota = el.querySelector("#nota"); nota?.addEventListener("change", async () => { sel.ultimo.nota = nota.value; try { await api(`/org/msj/${encodeURIComponent(sel.ultimo.id)}`, { method: "POST", body: { nota: nota.value } }); aviso("Nota guardada"); } catch (err) { aviso(err.message, true); } });
     const ta = el.querySelector("#resp"); let sugId = null;
@@ -192,7 +204,7 @@ export function mensajes(ctx) {
       const t = ta.value.trim(); if (!t) return ta.focus();
       const b = el.querySelector("#enviar"); b.disabled = true; b.textContent = "Enviando…";
       try { await api("/org/responder", { method: "POST", body: { id: sel.ultimo.id, texto: t, sugerencia_id: sugId } }); aviso("Respuesta publicada"); await recargarOrg(); render(); }
-      catch (err) { aviso(err.message, true); b.disabled = false; b.innerHTML = `${icon("enviar", 15)} Responder`; }
+      catch (err) { aviso(err.message, true); b.disabled = false; b.innerHTML = `${icon("enviar", 15)} Enviar`; }
     };
     el.querySelector("#enviar")?.addEventListener("click", enviar);
     ta?.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); enviar(); } });
