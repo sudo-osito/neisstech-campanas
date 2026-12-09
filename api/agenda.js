@@ -50,11 +50,34 @@ async function grilla(env, w) {
 }
 // Link para AGENDAR (sin reunión): vale 30 días. Lo usa María por WhatsApp cuando no logra agendar en el chat o el cliente prefiere elegir él.
 export async function linkAgendar(env, base, leadId, nombre, w = HOV[0]) {
-  return `${base}/agenda/${await firmarAgenda(env, { l: leadId, w, n: String(nombre || "").trim().split(/\s+/)[0], x: Date.now() + 30 * 864e5 })}`;
+  return linkCorto(env, { l: leadId, w, n: String(nombre || "").trim().split(/\s+/)[0], x: Date.now() + 30 * 864e5 });
+}
+
+// 9-dic (Max: "no podemos tener este link, debe ser bajo el dominio oficial de neisstech"): el lead recibe un link corto de neisstech.com
+// (www.neisstech.com/pages/agenda?c=CODIGO, una página del tema de Shopify). El código de 8 letras apunta al token firmado, guardado en D1.
+export const PAGINA_AGENDA = "https://www.neisstech.com/pages/nosotros?view=agenda&c="; // provisorio: pasa a /pages/agenda?c= apenas exista la página "Agenda" en Shopify
+const ABC = "abcdefghjkmnpqrstuvwxyz23456789";
+export async function codigoCorto(env, token) {
+  for (let k = 0; k < 5; k++) {
+    const r = crypto.getRandomValues(new Uint8Array(8)); const c = Array.from(r, (x) => ABC[x % ABC.length]).join("");
+    const ya = await env.DB.prepare("SELECT id FROM docs WHERE tipo = 'agenda-corto' AND id = ?").bind(c).first();
+    if (ya) continue;
+    await env.DB.prepare("INSERT INTO docs (tipo, id, estado, titulo, datos, version, por, creado, actualizado) VALUES ('agenda-corto', ?, 'ok', 'Link de agenda', ?, 1, 'agenda', ?, ?)")
+      .bind(c, JSON.stringify({ token }), new Date().toISOString(), new Date().toISOString()).run();
+    return c;
+  }
+  throw new Error("sin_codigo");
+}
+export const linkCorto = async (env, datos) => PAGINA_AGENDA + (await codigoCorto(env, await firmarAgenda(env, datos)));
+async function resolver(env, t) {
+  if (String(t || "").includes(".")) return t;
+  if (!/^[a-z0-9]{8}$/.test(String(t || ""))) return "";
+  const r = await env.DB.prepare("SELECT datos FROM docs WHERE tipo = 'agenda-corto' AND id = ?").bind(t).first();
+  try { return JSON.parse(r?.datos || "{}").token || ""; } catch { return ""; }
 }
 
 export async function ruta(env, req, seg) {
-  const tk = await leerToken(env, seg[1]);
+  const tk = await leerToken(env, await resolver(env, seg[1]));
   if (!tk) return seg[2] ? jsonR({ error: "Este link ya no está vigente. Escríbenos por WhatsApp y lo vemos." }, 404) : pagina(null);
   if (req.method === "GET" && !seg[2]) return pagina(seg[1]);
   // 9-dic (Max: "en el peor de los casos se debería poder agendar desde el chat con un link a un calendario"): un token sin reunión (tk.m vacío)
@@ -62,7 +85,7 @@ export async function ruta(env, req, seg) {
   if (req.method === "GET" && seg[2] === "horarios" && !tk.m) {
     const rs = await nx(env, `/leads/${tk.l}/meetings`);
     const ya = (rs.d.meetings || []).find((x) => x.status === "scheduled" && Date.parse(x.starts_at) > Date.now());
-    if (ya) { const t2 = await firmarAgenda(env, { l: tk.l, m: ya.id, w: tk.w, n: tk.n, x: Date.parse(ya.starts_at) }); return jsonR({ ya: true, nombre: tk.n || "", actual_txt: cuando(ya.starts_at), cambiar: `${new URL(req.url).origin}/agenda/${t2}` }); }
+    if (ya) return jsonR({ ya: true, nombre: tk.n || "", actual_txt: cuando(ya.starts_at), cambiar: await linkCorto(env, { l: tk.l, m: ya.id, w: tk.w, n: tk.n, x: Date.parse(ya.starts_at) }) });
     const ld = await nx(env, `/leads/${tk.l}`); const L = ld.d.lead || {};
     return jsonR({ modo: "nueva", nombre: tk.n || "", pide_correo: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(L.email || "")), dias: await grilla(env, tk.w) });
   }
@@ -189,8 +212,7 @@ export async function avisosAntes(env, base) {
     if (!hechos[kl]) {
       const L = await lead(lid), md = L.metadata || {};
       if (!esManip(L)) { hechos[kl] = "no_manip"; continue; }
-      const tk = await firmarAgenda(env, { l: lid, m: m.id, w: HOV[0], n: String(L.first_name || "").trim().split(/\s+/)[0], x: Date.parse(m.starts_at) });
-      const link = `${base}/agenda/${tk}`;
+      const link = await linkCorto(env, { l: lid, m: m.id, w: HOV[0], n: String(L.first_name || "").trim().split(/\s+/)[0], x: Date.parse(m.starts_at) });
       const up = await nx(env, `/leads/${lid}`, "PATCH", { metadata: { ...md, link_reagendar: link, reunion_cuando: cuando(m.starts_at), contexto_campana: sinSituacion(md.contexto_campana) } });
       hechos[kl] = up.ok ? "ok" : "error " + up.status; if (up.ok) { md.link_reagendar = link; out.enlaces.push(m.id); }
     }
@@ -206,7 +228,7 @@ export async function avisosAntes(env, base) {
     if (!esManip(L)) { hechos[ka] = "no_manip"; continue; }
     if (L.do_not_contact || L.is_unsubscribed) { hechos[ka] = "no_contactar"; continue; }
     if (md.maria_reagendo_link && Date.now() - Date.parse(String(md.maria_reagendo_link).slice(0, 24)) < 48 * 36e5) { hechos[ka] = "reagendo_el"; continue; }
-    const link = md.link_reagendar || `${base}/agenda/${await firmarAgenda(env, { l: lid, m: m.id, w: HOV[0], n: String(L.first_name || "").trim().split(/\s+/)[0], x: Date.parse(m.starts_at) })}`;
+    const link = String(md.link_reagendar || "").startsWith(PAGINA_AGENDA) ? md.link_reagendar : await linkCorto(env, { l: lid, m: m.id, w: HOV[0], n: String(L.first_name || "").trim().split(/\s+/)[0], x: Date.parse(m.starts_at) });
     const nombre = String(L.first_name || "").trim().split(/\s+/)[0];
     const wf = L.active_workflow_run?.workflow?.id || "";
     const envio = await nx(env, "/messages", "POST", { lead_id: lid, ...(wf ? { workflow_id: wf } : {}), channel: "whatsapp", template_id: PLANTILLA_ANTES_ID,

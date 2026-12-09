@@ -210,6 +210,10 @@ async function mcp(env, b) {
 export default {
   async fetch(req, env, ctx) {
     const o = req.headers.get("Origin") || "";
+    // 9-dic: la página de agenda vive en neisstech.com (tema de Shopify) y llama a /agenda/* desde ahí.
+    const NEISS = ["https://www.neisstech.com", "https://neisstech.com"];
+    const corsAgenda = { "Access-Control-Allow-Origin": NEISS.includes(o) ? o : NEISS[0], "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+    if (req.method === "OPTIONS" && new URL(req.url).pathname.startsWith("/agenda/")) return new Response(null, { headers: corsAgenda });
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(o) });
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, "") || "/", seg = p.split("/").filter(Boolean);
     const cuerpo = async () => { try { return await req.json(); } catch { return null; } };
@@ -243,7 +247,7 @@ export default {
         }
         return json({ error: "Ruta no encontrada" }, 404, o);
       }
-      if (seg[0] === "agenda" && seg[1]) return AGENDA.ruta(env, req, seg); // 9-dic: reagendar con un toque (link firmado, público)
+      if (seg[0] === "agenda" && seg[1]) { const r = await AGENDA.ruta(env, req, seg); const h = new Headers(r.headers); for (const [k, v] of Object.entries(corsAgenda)) h.set(k, v); return new Response(r.body, { status: r.status, headers: h }); } // 9-dic: agendar o reagendar con un toque (link corto de neisstech.com)
       if (p === "/org/oauth/google" && req.method === "GET") return ORG.retornoGoogle(env, url);
       if (p === "/org/webhook/meta") return ORG.webhookMeta(env, req, ctx);
       if (req.method === "POST" && p === "/auth") {

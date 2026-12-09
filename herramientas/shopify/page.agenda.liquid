@@ -1,0 +1,37 @@
+{% layout none %}{% comment %}
+  Agenda de Neisstech (9-dic-2026, Max): el lead elige con un toque la hora de su reunión (nueva o para cambiarla).
+  El link que recibe es www.neisstech.com/pages/agenda?c=CODIGO; los horarios reales y la reserva salen del servidor de campañas.
+{% endcomment %}<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Tu reunión · Neisstech</title><link rel="icon" href="https://soluciones.neisstech.com/logo/neisstech-logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 Poppins,system-ui,sans-serif;color:#181818;background:#f5f6f8}
+.w{max-width:560px;margin:0 auto;padding:28px 18px 120px}.logo{height:30px;margin-bottom:26px}
+h1{font-size:24px;line-height:1.2;margin:0 0 8px;font-weight:600}.sub{color:#6c6c6c;margin:0 0 22px}
+.dia{background:#fff;border-radius:16px;padding:14px 14px 10px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.dia b{display:block;text-transform:capitalize;font-weight:600;margin:0 0 10px}
+.hs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.h{border:1.5px solid #056cf2;color:#056cf2;background:#fff;border-radius:999px;padding:9px 0;width:100%;font:500 15px Poppins,sans-serif;cursor:pointer}
+.h[disabled]{border-color:#e6e8ec;color:#b8bcc4;background:#f5f6f8;text-decoration:line-through;cursor:default}.h.on{background:#056cf2;color:#fff}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;box-shadow:0 -6px 24px rgba(0,0,0,.08);padding:14px 18px;display:none}.bar.on{display:block}
+.go{display:block;width:100%;max-width:560px;margin:0 auto;border:0;border-radius:999px;background:#056cf2;color:#fff;font:600 16px Poppins,sans-serif;padding:15px}
+#correo{display:none;width:100%;max-width:560px;margin:0 auto 10px;padding:13px 16px;border:1.5px solid #d9dce2;border-radius:14px;font:15px Poppins,sans-serif}
+.ok{background:#fff;border-radius:16px;padding:26px 20px;text-align:center}.ok i{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#e6f0fe;color:#056cf2;font-style:normal;font-size:28px;margin-bottom:12px}
+.ok a{color:#056cf2;font-weight:600}.err{color:#b42318;margin:10px 0}
+.ley{display:flex;gap:16px;color:#6c6c6c;font-size:13px;margin:-8px 0 16px}.ley span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1.5px solid #056cf2}.ley span+span::before{border-color:#d9dce2;background:#f5f6f8}
+</style></head><body><div class="w"><a href="https://www.neisstech.com"><img class="logo" src="https://soluciones.neisstech.com/logo/neisstech-logo.svg" alt="Neisstech"></a><div id="c"><p class="sub">Cargando…</p></div></div>
+<div class="bar" id="bar"><input id="correo" type="email" autocomplete="email" placeholder="Tu correo, para mandarte la invitación"><button class="go" id="go"></button></div>
+<script>(()=>{const API="https://neisstech-campanas-api.maxpino.workers.dev/agenda/",C=new URLSearchParams(location.search).get("c")||"";
+const c=document.getElementById("c"),bar=document.getElementById("bar"),go=document.getElementById("go"),correo=document.getElementById("correo");let elegido=null,nueva=false,pideCorreo=false;
+const esc=s=>String(s).replace(/[&<>"]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]));
+const vencido=()=>{c.innerHTML='<h1>Este link ya no está vigente</h1><p class="sub">Escríbenos por WhatsApp y vemos otro horario.</p>'};
+if(!/^[a-z0-9]{8}$/.test(C))return vencido();
+fetch(API+C+"/horarios").then(r=>r.json()).then(d=>{if(d.error){c.innerHTML='<h1>'+esc(d.error)+'</h1>';return}
+if(d.ya){c.innerHTML='<div class="ok"><i>✓</i><h1>Ya tienes tu reunión</h1><p class="sub">Está para el '+esc(d.actual_txt)+'.</p><p><a href="'+esc(d.cambiar)+'">Quiero cambiar la hora</a></p></div>';return}
+nueva=d.modo==="nueva";pideCorreo=!!d.pide_correo;
+c.innerHTML='<h1>'+(d.nombre?esc(d.nombre)+', elige':'Elige')+(nueva?' un horario para tu reunión':' otro horario')+'</h1><p class="sub">'+(nueva?'Es una reunión cortita por Google Meet con uno de nuestros ejecutivos. Toca el horario que te acomode y listo.':'Tu reunión está para el '+esc(d.actual_txt)+'. Toca el horario que te acomode y listo.')+'</p><div class="ley"><span>Libre</span><span>Ocupado</span></div>'+
+d.dias.map(x=>'<div class="dia"><b>'+esc(x.nombre)+'</b><div class="hs">'+x.horas.map(h=>'<button class="h" '+(h.starts_at?'data-s="'+h.starts_at+'" data-t="'+esc(x.nombre+' a las '+h.hora)+'"':'disabled')+'>'+h.hora+'</button>').join("")+'</div></div>').join("");
+c.querySelectorAll(".h[data-s]").forEach(b=>b.onclick=()=>{c.querySelectorAll(".h.on").forEach(x=>x.classList.remove("on"));b.classList.add("on");elegido=b.dataset.s;go.textContent=(nueva?"Agendar el ":"Cambiar al ")+b.dataset.t;bar.classList.add("on");if(pideCorreo)correo.style.display="block"});
+}).catch(vencido);
+go.onclick=()=>{if(!elegido)return;go.disabled=true;go.textContent=nueva?"Agendando…":"Cambiando…";
+fetch(API+C,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({starts_at:elegido,correo:correo.value})}).then(r=>r.json()).then(d=>{
+if(d.ok){bar.classList.remove("on");c.innerHTML='<div class="ok"><i>✓</i><h1>Listo, quedó el '+esc(d.txt)+'</h1><p class="sub">'+(nueva?'Te llega la invitación al correo, con el link de la reunión.':'Te llega la invitación nueva al correo.')+'</p></div>'}
+else{go.disabled=false;go.textContent="Elegir otro";c.querySelector(".err")?.remove();c.insertAdjacentHTML("afterbegin",'<p class="err">'+esc(d.error)+'</p>')}}).catch(()=>{go.disabled=false;go.textContent="Intentar de nuevo"})}})();</script></body></html>
