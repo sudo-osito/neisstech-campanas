@@ -571,9 +571,9 @@ details.sec .in { padding: 0 var(--s4) var(--s4); }
 .inbox .msg .mtx { background: var(--panel); border: 1px solid var(--line-2); padding: 10px 14px; border-radius: 16px 16px 16px 4px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .inbox .msg.nos .mtx { background: var(--blue); border-color: var(--blue); color: #fff; border-radius: 16px 16px 4px 16px; }
 .inbox .msg .mm { font-size: 11px; color: var(--faint); display: flex; align-items: center; gap: 6px; min-height: 22px; }
-.inbox .msg .mborrar { background: none; border: 0; padding: 2px 6px; border-radius: 6px; font: inherit; color: var(--faint); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; opacity: 0; transition: opacity .15s; }
-.inbox .msg:hover .mborrar, .inbox .msg .mborrar:focus-visible, .inbox .msg .mborrar:disabled { opacity: 1; } .inbox .msg .mborrar:hover { color: #c0392b; background: #FDECEA; } .inbox .msg .mborrar:disabled { cursor: default; }
-@media (hover: none) { .inbox .msg .mborrar { opacity: 1; } }
+.inbox .mborrar { background: none; border: 0; padding: 2px 6px; border-radius: 6px; font: inherit; color: var(--faint); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; opacity: 0; transition: opacity .15s; }
+.inbox .msg:hover .mborrar, .inbox .cm:hover .mborrar, .inbox .mborrar:focus-visible, .inbox .mborrar:disabled { opacity: 1; } .inbox .mborrar:hover { color: #c0392b; background: #FDECEA; } .inbox .mborrar:disabled { cursor: default; }
+@media (hover: none) { .inbox .mborrar { opacity: 1; } }
 .inbox .tnote { align-self: center; font-size: 12px; color: var(--ok); display: inline-flex; gap: 6px; align-items: center; }
 .inbox .tsug { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3) var(--s4); background: var(--blue-soft); color: var(--blue); border-top: 1px solid var(--line-2); flex-wrap: wrap; }
 .inbox .tsug > div { flex: 1; min-width: 180px; } .inbox .tsug small { font-weight: 600; font-size: 11.5px; } .inbox .tsug p { margin: 4px 0 0; color: var(--ink); font-size: 13px; white-space: pre-wrap; }
@@ -1580,3 +1580,18 @@ svg.lg { flex: none; display: block; }
 .kpop hr { border: 0; border-top: 1px solid var(--line-2); margin: 4px 2px; } .kpop small { padding: 6px 10px 2px; font: 600 10.5px var(--body); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
 .kpop .ini { width: 15px; height: 15px; border-radius: 99px; background: var(--off-soft); color: var(--muted); font: 700 9px var(--body); display: grid; place-items: center; flex: none; }
 .redsel > summary.ctl { display: inline-flex; align-items: center; gap: 8px; } .redsel .kpop { min-width: 200px; } .redsel > summary svg:last-child { color: var(--muted); }
+
+/* ── Comentarios con forma de comentario (hilo como en la red); los privados siguen como chat ── */
+.inbox .tbody.escom { gap: var(--s3); }
+.inbox .tbody.escom .tpost { padding: 12px; } .inbox .tbody.escom .tpost img, .inbox .tbody.escom .tpost .ph { width: 56px; height: 70px; }
+.inbox .hilo { display: grid; gap: 14px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 14px; padding: 16px 16px 14px; }
+.inbox .cm { display: flex; gap: 10px; align-items: flex-start; min-width: 0; } .inbox .cm.hijo { margin-left: 44px; }
+.inbox .cm .av { width: 32px; height: 32px; font-size: 13px; } .inbox .cm.hijo .av { width: 28px; height: 28px; font-size: 12px; }
+.av.marca { background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); } .av.marca img { width: 62%; height: 62%; object-fit: contain; }
+.inbox .cmb { min-width: 0; flex: 1; display: grid; gap: 4px; justify-items: start; }
+.inbox .cmt { background: #F0F2F5; border-radius: 16px; padding: 8px 12px; max-width: 100%; } .inbox .cm.nos .cmt { background: var(--blue-soft); }
+.inbox .cmt b { display: block; font-size: 13px; font-weight: 600; } .inbox .cmt p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inbox .cma { display: flex; gap: 12px; align-items: center; padding-left: 12px; min-height: 22px; font-size: 12px; } .inbox .cma time { color: var(--faint); }
+.inbox .lnkr { border: 0; background: none; padding: 0; font: 600 12px var(--body); color: var(--muted); cursor: pointer; } .inbox .lnkr:hover { color: var(--blue); }
+.inbox .cmform .cmb { justify-items: stretch; } .inbox .cmform .tbox { border-radius: 18px; padding: 4px 4px 4px 12px; background: #F7F8FA; } .inbox .cmform .tbox textarea { min-height: 2.2em; padding: 6px 0; }
+.inbox .cmno { display: flex; gap: var(--s3); align-items: center; justify-content: space-between; margin-left: 44px; padding: 10px 12px; border-radius: 12px; background: var(--off-soft); font-size: 13px; color: var(--ink-2); flex-wrap: wrap; }

@@ -143,11 +143,11 @@ export async function recoger(env, por = "cron", { liviano = false } = {}) {
   // Comentarios de los anuncios (Meta Ads): sus posts no salen en el perfil ni en la página, así que se buscan desde la
   // cuenta publicitaria. Cada 30 min solo los anuncios encendidos; la corrida diaria, todos. Una consulta en lote por red.
   await intento(permisos, "ads_comentarios", async () => {
-    const ads = await todasLasPaginas(env, `act_${CUENTAS.ads}/ads`, { fields: "id,name,effective_status,creative{effective_instagram_media_id,effective_object_story_id,instagram_permalink_url,thumbnail_url,body,title}", limit: "200",
+    const ads = await todasLasPaginas(env, `act_${CUENTAS.ads}/ads`, { fields: "id,name,effective_status,creative{effective_instagram_media_id,effective_object_story_id,instagram_permalink_url,thumbnail_url,image_url,body,title}", limit: "200",
       ...(liviano ? { effective_status: JSON.stringify(["ACTIVE", "PENDING_REVIEW", "IN_PROCESS", "WITH_ISSUES"]) } : {}) }, 5);
     const yaIg = new Set((medios || []).map((m) => m.id)), yaFb = new Set((posts || []).map((p) => p.id)), ig = new Map(), fb = new Map();
     for (const a of ads) {
-      const c = a.creative || {}, info = { anuncio: a.name, ad_id: a.id, estado: a.effective_status, texto: c.body || c.title || "", miniatura: c.thumbnail_url || "", enlace: c.instagram_permalink_url || "" };
+      const c = a.creative || {}, info = { anuncio: a.name, ad_id: a.id, estado: a.effective_status, texto: c.body || c.title || "", miniatura: c.image_url || c.thumbnail_url || "", enlace: c.instagram_permalink_url || "" };
       // Un post orgánico promocionado ya se recoge como orgánico: aquí solo los posts propios del anuncio.
       if (c.effective_instagram_media_id && !yaIg.has(c.effective_instagram_media_id) && !ig.has(c.effective_instagram_media_id)) ig.set(c.effective_instagram_media_id, info);
       if (c.effective_object_story_id && !yaFb.has(c.effective_object_story_id) && !fb.has(c.effective_object_story_id)) fb.set(c.effective_object_story_id, info);
@@ -162,11 +162,11 @@ export async function recoger(env, por = "cron", { liviano = false } = {}) {
       return out;
     };
     const pubAnuncio = (id, red, info) => pub({ id, red, fecha: info.fecha || null, tipo: "anuncio", texto: info.texto, enlace: info.enlace, miniatura: info.miniatura, extra: { anuncio: info.anuncio, ad_id: info.ad_id, estado: info.estado } });
-    const igIds = [...ig.keys()], igRes = await enLote(igIds.map((m) => `${m}?fields=id,timestamp,permalink,media_url,thumbnail_url,comments_count,comments.limit(50){id,text,timestamp,username,from,like_count,replies{id,text,timestamp,username,from}}`));
+    const igIds = [...ig.keys()], igRes = await enLote(igIds.map((m) => `${m}?fields=id,timestamp,permalink,media_type,media_url,thumbnail_url,comments_count,comments.limit(50){id,text,timestamp,username,from,like_count,replies{id,text,timestamp,username,from}}`));
     igRes.forEach((d, k) => {
       if (d.error) return;
       const info = ig.get(igIds[k]), pid = "ig_" + igIds[k];
-      pubAnuncio(pid, "instagram", { ...info, fecha: d.timestamp, enlace: d.permalink || info.enlace, miniatura: info.miniatura || d.thumbnail_url || d.media_url });
+      pubAnuncio(pid, "instagram", { ...info, fecha: d.timestamp, enlace: d.permalink || info.enlace, miniatura: d.thumbnail_url || (d.media_type !== "VIDEO" ? d.media_url : "") || info.miniatura });
       for (const c of d.comments?.data || []) {
         const u = c.username || c.from?.username;
         msj({ id: "igc_" + c.id, red: "instagram", tipo: "comentario", pub_id: pid, autor: u, autor_id: c.from?.id, texto: c.text, en: c.timestamp, de_marca: u === perfil?.username, extra: { comment_id: c.id, likes: c.like_count, anuncio: info.anuncio } });
