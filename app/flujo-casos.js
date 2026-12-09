@@ -23,11 +23,14 @@ const CARRILES_HOV = [
   { id: "p", col: 0, t: "Antes de la reunión", s: "Se queda con María", c: "#0E7490", filas: 2 },
   { id: "r", col: 0, t: "Reunión", s: "Aquí entra Claudio", c: "#0F766E", filas: 2 },
   { id: "x", col: 0, t: "Se cae del camino", s: "Cada salida con su motivo", c: "#B42318", filas: 1 },
-  // Reagendar
-  { id: "g0", col: 1, t: "Entrada", s: "No puede, canceló o no se conectó", c: "#0E7490", filas: 2 },
-  { id: "g1", col: 1, t: "Paso 1 · al tiro", s: "El link para elegir otra hora", c: "#0E7490", filas: 1 },
-  { id: "g2", col: 1, t: "Paso 2 · a las 24 h", s: "Si no eligió, María lo llama", c: "#0E7490", filas: 1 },
-  { id: "gx", col: 1, t: "Salida", s: "No contesta", c: "#B45309", filas: 1 },
+  // Reagendar (Max: "un funnel nuevo donde en distintas situaciones entran en distintos lugares, así no llenamos el principal")
+  { id: "g0", col: 1, t: "Entrada", s: "Cada situación entra en su lugar", c: "#0E7490", filas: 2 },
+  { id: "g1", col: 1, t: "Llamada a los 15 minutos", s: "Si no se conectó o canceló", c: "#0E7490", filas: 1 },
+  { id: "g2", col: 1, t: "Llamada a la hora", s: "Si no contestó la anterior", c: "#0E7490", filas: 1 },
+  { id: "g3", col: 1, t: "Llamada al día siguiente", s: "Último intento por teléfono", c: "#0E7490", filas: 1 },
+  { id: "g4", col: 1, t: "Link para elegir otra hora", s: "Por WhatsApp", c: "#0E7490", filas: 1 },
+  { id: "g5", col: 1, t: "A las 24 horas", s: "Si no eligió", c: "#0E7490", filas: 1 },
+  { id: "gx", col: 1, t: "Salida", s: "Sin nueva fecha", c: "#B45309", filas: 1 },
   // Si no contesta
   { id: "s0", col: 2, t: "Día 0", s: "No contestó la primera llamada", c: "#D97706", filas: 1 },
   { id: "s1", col: 2, t: "Días 1 a 7", s: "Una llamada al día", c: "#D97706", filas: 2 },
@@ -79,11 +82,10 @@ const PASOS_HOV = [
   P("prereunion", "p", 2, 0, "1 día antes: le recuerda la reunión", "El día hábil anterior", ["Un recordatorio, no una pregunta: le recuerda el día y la hora.", "Si responde que no puede: entra a Reagendar y ahí recién recibe su link para elegir otra hora."], { est: "meta", wa: { plantilla: "maria_manipuladores_recordatorio_dia_antes_v1 (enviada a Meta)", texto: "Hola Juan, te recuerdo nuestra reunión de mañana a las 9 por los manipuladores. Nos vemos ahí." } }),
   P("m30", "p", 3, 0, "30 minutos antes: recordatorio", "Sea la hora que sea", ["Un recordatorio corto. Reemplaza al \"buenos días\" que hoy manda el servidor de reuniones a primera hora aunque la reunión sea en la tarde (eso se saca).", "Si responde que no puede: entra a Reagendar."], { est: "meta", wa: { plantilla: "maria_manipuladores_recordatorio_30min_v1 (enviada a Meta)", texto: "Hola Juan, en 30 minutos es nuestra reunión por los manipuladores. Nos vemos." } }),
   P("pregunta", "p", 1, 1, "Hace una pregunta antes de la reunión", "María le contesta corto", ["Si antes de la reunión escribe con una duda, María le contesta corto.", "Si manda fotos o planos de su operación, María no los recibe: le dice que se los muestre al ejecutivo en la reunión, para verlos juntos.", "Si pregunta precio o algo técnico: lo ve el ejecutivo en la reunión."]),
-  P("nopuede", "p", 2, 1, "Dice que no puede", "En cualquier aviso", ["Responde que no puede al recordatorio de 1 día, al de 30 minutos o en el chat.", "Entra a Reagendar: María le manda al tiro el link para elegir otra hora."], PROP()),
   P("m5", "p", 3, 1, "5 minutos antes: el link", "Solo si no respondió el de 30", ["Un WhatsApp con el link para entrar directo.", "Si ya respondió el recordatorio de 30 minutos, no sale: no hace falta recordarle de nuevo."], { est: "meta", wa: { plantilla: "maria_manipuladores_recordatorio_5min_v1 (enviada a Meta)", texto: "Hola Juan, ya vamos a partir. Entra aquí: [link de la reunión] y te esperamos." } }),
 
   P("reunion", "r", 3, 0, "Se hace la reunión", "Con un ejecutivo", ["Queda grabada y resumida; desde aquí sigue Claudio."]),
-  P("noshow", "r", 3, 1, "No se conecta", "Entra a Reagendar", ["A los 3 y 8 minutos: \"ya estamos dentro\" con el link.", "Si no entra: María lo llama a los 10 minutos para saber qué pasó, y entra a Reagendar."], { est: "joaco", prueba: { caso: "no_show" } , llega: "La SITUACIÓN \"no llegó a la reunión\" y su MEMORIA: qué conversaron y para qué era la reunión." }),
+  P("noshow", "r", 3, 1, "No se conecta", "Entra a Reagendar", ["A los 3 y 8 minutos: \"ya estamos dentro\" con el link.", "Si no entra: pasa a Reagendar (María lo llama a los 15 minutos)."], { est: "joaco" }),
   P("tarde", "r", 2, 1, "Se conecta tarde", "La reunión sigue", ["Se anula la llamada de María."], { est: "joaco" }),
 
   P("humano", "x", 0, 0, "Pide una persona", "", ["Aviso al equipo para que un ejecutivo lo llame hoy."], { tipo: "salida" }),
@@ -91,15 +93,22 @@ const PASOS_HOV = [
   P("nointeres", "x", 2, 0, "No le interesa", "", ["Después de preguntar qué cambió y ofrecer verlo más adelante. Entra a la nutrición de Remarketing, sin llamadas."], { tipo: "salida" }),
   P("nocontactar", "x", 3, 0, "No lo contacten más", "", ["Nadie le escribe ni le llama nunca más."], { tipo: "salida" }),
 
-  // ═══ REAGENDAR ═══ (Max: "en caso de que diga que no puede, se abre otro flujo de reagendación con el calendario link")
-  P("g_nopuede", "g0", 5, 0, "Dijo que no puede", "En un aviso o en el chat", ["Ya está conversando: el link va en el mismo chat."], PROP()),
-  P("cancela", "g0", 6, 0, "Canceló la reunión", "Por WhatsApp o en el calendario", ["Si canceló desde el calendario sin decir nada, María además lo llama a los 10 minutos para entender qué pasó."], PROP({ prueba: { caso: "cancelo" } , llega: "La SITUACIÓN \"canceló la reunión\" y su MEMORIA: lo que habían conversado y la reunión que canceló." })),
-  P("g_noshow", "g0", 5, 1, "No se conectó", "Después de la llamada de María", ["Si María no lo pilló en la llamada de los 10 minutos."], PROP()),
-  P("g_link", "g1", 5, 0, "Le manda el link para elegir otra hora", "Por WhatsApp, al tiro", ["Su link personal: ve los horarios libres reales y elige uno con un toque. No llena nada.", "Si dijo por qué no puede, María reacciona en una frase antes del link."], PROP({ wa: { plantilla: "En el chat si respondió; si no, plantilla maria_manipuladores_reagendar (borrador)", texto: "Uy ya, no hay drama / aquí eliges otra hora con un toque / [link]" } })),
-  P("g_link_r", "g1", 6, 0, "Si elige una hora", "Vuelve a Le confirmamos", ["La reunión se mueve sola y le llega la confirmación nueva. Vuelve a los avisos de 1 día, 30 y 5 minutos."], PROP()),
-  P("g_llama", "g2", 5, 0, "Si no eligió, María lo llama", "Para dejar la hora en la llamada", ["María lo llama, entiende qué pasó y agenda en la misma llamada (puede ser en semanas o meses)."], PROP({ llega: "Su MEMORIA: la reunión que tenía, que dijo que no podía (y por qué, si lo dijo) y el link que le mandó. Busca otra fecha sin reproches." })),
-  P("g_llama_r", "g2", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos", ["Queda la reunión nueva y vuelven los avisos."], PROP()),
-  P("g_fin", "gx", 5, 0, "No elige ni contesta", "Entra a Si no contesta", ["Sigue la semana de llamadas; si tampoco contesta, Remarketing."], PROP()),
+  // ═══ REAGENDAR ═══ (Max: "si no entra, a los 15 minutos; si no responde, a la hora; si no, al día siguiente; si ahí no se concreta, link";
+  // cada situación entra en un lugar distinto del embudo)
+  P("g_noshow", "g0", 5, 0, "No se conectó a la reunión", "Entra a la llamada de 15 min", ["Después de los avisos de \"ya estamos dentro\" con el link."], PROP()),
+  P("cancela", "g0", 6, 0, "Canceló sin decir nada", "Entra a la llamada de 15 min", ["Canceló desde el calendario o la invitación sin escribir."], PROP({ prueba: { caso: "cancelo" } })),
+  P("g_nopuede", "g0", 5, 1, "Dijo que no puede", "Entra directo al link", ["Respondió un recordatorio o escribió que no puede: ya está conversando, así que el link va en el mismo chat."], PROP()),
+  P("g_l15", "g1", 5, 0, "María lo llama", "15 minutos después", ["Para saber qué pasó, sin reproches, y dejar otra fecha en la misma llamada (puede ser en semanas o meses)."], PROP({ prueba: { caso: "no_show" }, llega: "La SITUACIÓN (no llegó o canceló) y su MEMORIA: qué conversaron y para qué era la reunión." })),
+  P("g_l15_r", "g1", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva y vuelven los recordatorios."], PROP()),
+  P("g_l60", "g2", 5, 0, "María lo llama de nuevo", "Una hora después", ["Si no contestó la de los 15 minutos."], PROP({ llega: "Su MEMORIA y que no contestó hace una hora." })),
+  P("g_l60_r", "g2", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva."], PROP()),
+  P("g_ld", "g3", 5, 0, "María lo llama al día siguiente", "Entre 9 y 17 h", ["Último intento por teléfono."], PROP({ llega: "Su MEMORIA y que ayer no lo pilló." })),
+  P("g_ld_r", "g3", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva."], PROP()),
+  P("g_link", "g4", 5, 0, "Le manda el link para elegir otra hora", "Por WhatsApp", ["Su link personal en neisstech.com: ve los horarios libres reales y elige uno con un toque.", "Si dijo por qué no puede, María reacciona en una frase antes."], PROP({ wa: { plantilla: "En el chat si respondió; si no, plantilla de reagendar (borrador)", texto: "Uy ya, no hay drama / aquí eliges otra hora / [link]" } })),
+  P("g_link_r", "g4", 6, 0, "Si elige una hora", "Vuelve a Le confirmamos la reunión", ["La reunión se mueve sola y le llega la confirmación nueva."], PROP()),
+  P("g_llama", "g5", 5, 0, "Si no eligió, María lo llama", "Una vez más", ["Para dejar la fecha en la llamada."], PROP({ llega: "Su MEMORIA y el link que le mandó ayer." })),
+  P("g_llama_r", "g5", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva."], PROP()),
+  P("g_fin", "gx", 5, 0, "No se concreta nada", "Pasa a Remarketing", ["Sin más llamadas: sigue por mensajes en Remarketing."], PROP()),
 
   // ═══ SI NO CONTESTA ═══ (estándar: 6 a 8 intentos en varios canales; si contesta en cualquier etapa, vuelve al principal)
   P("snc1", "s0", 8, 0, "WhatsApp y otra llamada", "Al tiro y a la hora", ["Un WhatsApp corto al tiro y una segunda llamada una hora después."], { msg: "Hola Juan, soy María de Neisstech, por los manipuladores que consultaste. ¿Te llamo más tarde o prefieres que sigamos por aquí?" , llega: "Sabe que no contestó la primera llamada; si contesta, parte normal." }),
@@ -143,12 +152,7 @@ const FLECHAS_HOV = [
   // Embudo principal
   ["anuncio", "landing", "", "eje"], ["landing", "llamada1", "al tiro", "eje"], ["llamada1", "conversa", "contesta", "eje"], ["conversa", "agenda", "", "eje"],
   ["agenda", "confirmacion", "", "eje"], ["conversa", "link_agendar", "prefiere elegir él", "rama"], ["porwa", "link_agendar", "no se logra en el chat", "rama"], ["link_agendar", "confirmacion", "", "rama"], ["confirmacion", "prereunion", "", "eje"], ["prereunion", "m30", "", "eje"], ["m30", "m5", "si no respondió", "eje"], ["m30", "reunion", "si respondió", "rama"], ["m5", "reunion", "", "eje"],
-  ["confirmacion", "pregunta", "", "rama"], ["prereunion", "nopuede", "no puede", "rama"], ["m30", "nopuede", "no puede", "rama"],
-  // Al embudo Reagendar y de vuelta
-  ["nopuede", "g_nopuede", "", "rama"], ["noshow", "g_noshow", "no lo pilló", "vuelve"],
-  ["g_nopuede", "g_link", "", "rama"], ["cancela", "g_link", "", "rama"], ["g_noshow", "g_link", "", "rama"],
-  ["g_link", "g_link_r", "", "rama"], ["g_link", "g_llama", "24 h sin elegir", "rama"], ["g_llama", "g_llama_r", "", "rama"], ["g_llama", "g_fin", "", "rama"],
-  ["g_link_r", "confirmacion", "elige otra hora", "vuelve"], ["g_llama_r", "confirmacion", "agenda", "vuelve"], ["g_fin", "snc2", "", "rama"], 
+  ["confirmacion", "pregunta", "", "rama"], 
   ["whatsapp", "conversa", "es de manipuladores", "rama"],
   ["landing", "abandono", "lo deja a medias", "rama"], ["abandono", "abandono_seq", "", "rama"], ["abandono_seq", "abandono_form", "vuelve a la página", "rama"],
   ["abandono_seq", "llamada1", "3 h sin respuesta", "rama"], ["abandono_form", "llamada1", "", "vuelve"], ["abandono", "abandono_correo", "solo correo", "rama"],
@@ -157,6 +161,14 @@ const FLECHAS_HOV = [
   
   ["reunion", "noshow", "no se conecta", "rama"], ["noshow", "tarde", "", "rama"],
   ["conversa", "humano", "", "sale"], ["conversa", "nocal", "", "sale"], ["conversa", "nointeres", "", "sale"], ["conversa", "nocontactar", "", "sale"],
+  // Al embudo Reagendar: cada situación entra en su lugar
+  ["noshow", "g_noshow", "no se conecta", "rama"], ["prereunion", "g_nopuede", "no puede", "rama"], ["m30", "g_nopuede", "no puede", "rama"],
+  ["g_noshow", "g_l15", "", "rama"], ["cancela", "g_l15", "", "rama"], ["g_nopuede", "g_link", "directo al link", "rama"],
+  ["g_l15", "g_l15_r", "", "rama"], ["g_l15", "g_l60", "no contesta", "rama"], ["g_l60", "g_l60_r", "", "rama"], ["g_l60", "g_ld", "no contesta", "rama"],
+  ["g_ld", "g_ld_r", "", "rama"], ["g_ld", "g_link", "no se concreta", "rama"], ["g_link", "g_link_r", "", "rama"], ["g_link", "g_llama", "24 h sin elegir", "rama"],
+  ["g_llama", "g_llama_r", "", "rama"], ["g_llama", "g_fin", "", "rama"],
+  ["g_l15_r", "confirmacion", "agenda", "vuelve"], ["g_l60_r", "confirmacion", "agenda", "vuelve"], ["g_ld_r", "confirmacion", "agenda", "vuelve"],
+  ["g_link_r", "confirmacion", "elige otra hora", "vuelve"], ["g_llama_r", "confirmacion", "agenda", "vuelve"], ["g_fin", "rm_in2", "sin fecha", "rama"],
   // Al embudo Si no contesta
   ["llamada1", "snc1", "no contesta", "rama"], 
   ["snc1", "snc1_r", "", "rama"], ["snc1", "snc2", "", "rama"], ["snc2", "snc2_r", "", "rama"], ["snc2", "telmalo", "", "rama"], ["telmalo", "humano", "", "sale"],
