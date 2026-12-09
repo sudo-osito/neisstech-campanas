@@ -31,9 +31,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   out.push(portada(P, piezas, M));
   // Contexto: lo escribe una persona; los números de la campaña anterior del mismo servicio salen del sistema
   const ctxNums = M ? contextoPrevio(M, P) : P.contexto_prev || null;
-  if (P.contexto || ctxNums || EDITA) out.push({ html: `<div class="sl">${hdr(P.titulo, "Contexto")}<div class="bodyy"><h2 class="st">Por qué esta campaña ahora</h2>${ed("contexto", P.contexto, P.contexto ? `<p class="lead">${esc(P.contexto)}</p>` : "", { multi: true, cls: "lead", ph: "Por qué esta campaña ahora" })}
-    ${ctxNums ? `<p class="lead" style="margin-top:34px;font-size:19px;color:var(--muted)">La campaña anterior de este servicio: <b style="color:var(--ink)">${esc(ctxNums.nombre)}</b> (${fecha(ctxNums.desde)} → ${fecha(ctxNums.hasta, true)})</p>
-      <div class="kg k5"><div><span>Inversión real</span><b>${$c(ctxNums.costo)}</b></div><div><span>Leads</span><b>${n(ctxNums.leads)}</b><small>${$(ctxNums.cpl)} c/u</small></div><div><span>Reuniones hechas</span><b>${n(ctxNums.reuniones)}</b><small>${$(ctxNums.cReunion)} c/u</small></div><div><span>Pasaron a negocio</span><b>${n(ctxNums.negocios)}</b></div><div class="hl"><span>Ganados</span><b>${n(ctxNums.ganados)}</b><small>${$c(ctxNums.venta)}</small></div></div>` : ""}</div><div class="foot"><span>Neisstech · Marketing</span><span></span></div></div>` });
+  if (P.contexto || ctxNums || EDITA) out.push({ html: slideContexto(P, ctxNums), wire: (sl) => encajar(sl.querySelector(".cx-g")) });
   const destinos = [], hojas = [];
   const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo) }; hojas.push(h); return h; };
   if (piezas.length > 1) out.push(hoja("Las piezas"));
@@ -47,6 +45,19 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
   out.push(contraportada(P, piezas));
   return out;
+}
+// Contexto (Mejora 2.0, 9-dic, Max: «más profesional, de revista»): antetítulo, titular, cuerpo a dos columnas con letra capital,
+// cita destacada y un riel de datos clave. La cita y los datos se escriben en el editor (contexto_cita, contexto_datos); sin cita,
+// se usa la primera frase. Los números de la campaña anterior, si existen, van al pie.
+const primeraFrase = (t) => (String(t || "").match(/^[^.!?]+[.!?]/) || [""])[0].trim();
+function slideContexto(P, ctxNums) {
+  const cita = P.contexto_cita || primeraFrase(P.contexto), datos = (P.contexto_datos || []).filter((x) => x.n || x.t);
+  const dts = datos.length ? datos : EDITA ? [{}, {}, {}] : [];
+  return `<div class="sl cx">${hdr(P.titulo, "Contexto")}<div class="cx-g"><div class="cx-izq"><div class="cx-k">Contexto</div><h2>Por qué esta campaña ahora</h2>
+      ${ed("contexto", P.contexto, `<div class="cx-txt ${String(P.contexto || "").length < 650 ? "corto" : ""}">${lineas(P.contexto).map((l) => `<p>${esc(l)}</p>`).join("")}</div>`, { multi: true, cls: "cx-txt", ph: "Por qué esta campaña ahora" })}
+      ${ctxNums ? `<div class="cx-prev"><span>La campaña anterior · ${esc(ctxNums.nombre)}</span><div><b>${$c(ctxNums.costo)}</b><small>inversión</small></div><div><b>${n(ctxNums.leads)}</b><small>leads</small></div><div><b>${n(ctxNums.reuniones)}</b><small>reuniones</small></div><div><b>${n(ctxNums.ganados)}</b><small>ganados · ${$c(ctxNums.venta)}</small></div></div>` : ""}</div>
+    <aside class="cx-der">${cita || EDITA ? `<blockquote class="cx-cita">${ed("contexto_cita", P.contexto_cita, esc(cita), { ph: "La frase que resume el porqué (si queda vacía, la primera del contexto)" })}</blockquote>` : ""}
+      ${dts.length ? `<dl class="cx-datos">${dts.map((x, k) => `<div>${ed(`contexto_datos.${k}.n`, x.n, `<dt>${esc(x.n)}</dt>`, { tag: "dt", ph: "11" })}${ed(`contexto_datos.${k}.t`, x.t, `<dd>${esc(x.t)}</dd>`, { tag: "dd", ph: "Qué es ese número" })}</div>`).join("")}</dl>` : ""}</aside></div></div>`;
 }
 // Números de la campaña anterior del mismo servicio (en la vista pública se usan los guardados al enviar)
 export function contextoPrevio(M, P) {
@@ -70,26 +81,26 @@ function slidePiezas(piezas, P, titulo = "Las piezas") {
         <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><span>${FMT[p.formato] || ""} · ${[...new Set((p.medios || []).map((x) => x.ratio))].join(" y ") || "sin versión"}</span></figcaption></figure>`; }).join("")}</div></div>
     ${rev && titulo === "Resumen de creativos" ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
 }
-// Contraportada: cierra con la misma foto y el nombre de la campaña, sin más texto.
+// Portada y contraportada de revista (Mejora 2.0, 9-dic, Max: «una imagen portada completa de revista»). La foto va a sangre en
+// toda la lámina (la portada elegida en el plan; si no hay, el primer creativo), con cabecera arriba, titular grande, bajada con
+// el objetivo y las llamadas de portada al pie. La contraportada repite la foto (sin espejar: tiene equipos y a veces texto reales) con el nombre y el lanzamiento a la derecha.
+const fotoPortada = (P, piezas) => P.portada?.clave ? { tipo: P.portada.tipo, src: medioURL(P.portada.clave), mini: miniURL(P.portada.clave) } : (() => { const t = piezas.flatMap((p) => mediosDe(p)); return t.find((x) => x.tipo !== "video" && x.ratio === "4:5") || t.find((x) => x.tipo !== "video") || t[0]; })();
+const fotoHTML = (md) => md ? `<img src="${md.tipo === "video" ? md.mini : md.src}" alt="">` : "";
 function contraportada(P, piezas) {
-  const md = P.portada?.clave ? { tipo: P.portada.tipo, src: medioURL(P.portada.clave) } : (() => { const t = piezas.flatMap((p) => mediosDe(p)); return t.find((x) => x.tipo !== "video" && x.ratio === "9:16") || t.find((x) => x.tipo !== "video") || t[0]; })();
   const partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
-  return { html: `<div class="sl cov2 contra"><div class="cv-img">${md ? `<img src="${md.tipo === "video" ? md.mini : md.src}" alt="">` : ""}</div>
-    <div class="cv-txt"><div class="cv-top"><img src="logo.svg" alt="Neisstech"></div><div class="cv-mid"><div class="cv-k">${esc(partes.slice(1).join(" · "))}</div><h1>${esc(partes[0] || "")}</h1>${P.lanzamiento ? `<p>Lanzamiento · ${fecha(P.lanzamiento, true)}</p>` : ""}</div><div></div></div></div>` };
+  return { html: `<div class="sl cov3 contra"><div class="c3-foto">${fotoHTML(fotoPortada(P, piezas))}</div>
+    <div class="c3-masth"><img src="logo.svg" alt="Neisstech"><span>Planificación de campaña</span></div>
+    <div class="c3-mid"><div class="c3-k">${esc(partes.slice(1).join(" · "))}</div><h1>${esc(partes[0] || "")}</h1>${P.lanzamiento ? `<p>Lanzamiento · ${fecha(P.lanzamiento, true)}</p>` : ""}</div></div>` };
 }
-// Portada de revista: la foto (o un cuadro del video) a sangre a la derecha y el título a la izquierda.
-// La imagen es la portada elegida en Configuración técnica o, si no hay, el primer creativo.
 function portada(P, piezas, M) {
-  const T = P.tecnica || {}, md = P.portada?.clave ? { tipo: P.portada.tipo, src: medioURL(P.portada.clave) } : (() => { const todos = piezas.flatMap((p) => mediosDe(p)); return todos.find((x) => x.tipo !== "video" && x.ratio === "9:16") || todos.find((x) => x.tipo !== "video") || todos[0]; })();
-  const img = md ? `<img src="${md.tipo === "video" ? md.mini : md.src}" alt="">` : "";
-  const partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
+  const T = P.tecnica || {}, partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
   const redes = [...new Set(ubicacionesPlan(P).map((k) => UBIC[k]?.red).filter(Boolean))];
   const datos = [["Lanzamiento", P.lanzamiento ? fecha(P.lanzamiento, true) : "—"], ["Dónde", redes.map((r) => ({ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[r])).join(" y ") || "—"],
     ["Piezas", `${piezas.length} · ${[...new Set(piezas.map((p) => FMT[p.formato]))].join(", ").toLowerCase()}`], ["Inversión diaria", T.presupuesto ? $c(+T.presupuesto) : "—"]];
-  return { html: `<div class="sl cov2"><div class="cv-txt"><div class="cv-top"><img src="logo.svg" alt="Neisstech"><span>Planificación de campaña</span></div>
-    <div class="cv-mid"><div class="cv-k">${esc(partes.slice(1).join(" · ") || (P.servicio ? nombreServ(M, P) : "Campaña"))}</div><h1>${esc(partes[0] || "")}</h1>${ed("objetivo", P.objetivo, P.objetivo ? `<p>${esc(P.objetivo)}</p>` : "", { tag: "p", ph: "Objetivo de la campaña" })}</div>
-    <dl class="cv-datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
-    <div class="cv-img">${img}</div></div>` };
+  return { html: `<div class="sl cov3"><div class="c3-foto">${fotoHTML(fotoPortada(P, piezas))}</div>
+    <div class="c3-masth"><img src="logo.svg" alt="Neisstech"><span>Planificación de campaña</span><span class="r">${esc(partes.slice(1).join(" · ") || (P.servicio ? nombreServ(M, P) : ""))}</span></div>
+    <div class="c3-mid"><h1>${esc(partes[0] || "")}</h1>${ed("objetivo", P.objetivo, P.objetivo ? `<p>${esc(P.objetivo)}</p>` : "", { tag: "p", ph: "Objetivo de la campaña" })}</div>
+    <dl class="c3-datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>` };
 }
 
 // La pieza (Mejora 2.0, 9-dic, Max): solo el creativo y sus resoluciones, sin interfaz de la red. El único interruptor es la

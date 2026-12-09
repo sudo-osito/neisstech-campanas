@@ -1277,3 +1277,58 @@ svg.lg { flex: none; display: block; }
 @keyframes rc-pulso { 50% { box-shadow: 0 0 0 12px rgba(5,108,242,.08); } }
 @media (prefers-reduced-motion: reduce) { .sl.rc .anima * { animation: none !important; } }
 .deck .editando .sl.rc .anima * { animation: none !important; }
+
+/* Mejora 2.0 · Contexto de revista (9-dic): antetítulo, titular, cuerpo a dos columnas con capital, cita y riel de datos */
+.sl.cx { background: #fff; }
+.sl.cx .cx-g { position: absolute; left: 72px; right: 72px; top: 128px; bottom: 60px; display: grid; grid-template-columns: 1fr 470px; gap: 80px; overflow: hidden; --k: 1; }
+.sl.cx .cx-izq { min-height: 0; display: flex; flex-direction: column; }
+.sl.cx .cx-k { font: 600 13px var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--blue); margin-bottom: 14px; }
+.sl.cx h2 { margin: 0 0 30px; font: 700 calc(58px * var(--k))/1.02 var(--display); letter-spacing: -.03em; color: var(--ink); max-width: 820px; text-wrap: balance; }
+.sl.cx .cx-txt { columns: 2; column-gap: 44px; padding-top: 26px; border-top: 2px solid var(--ink); }
+.sl.cx .cx-txt p { margin: 0 0 14px; font: 400 calc(19px * var(--k))/1.6 var(--body); color: var(--ink-2); text-wrap: pretty; hyphens: auto; }
+.sl.cx .cx-txt p:first-child::first-letter { float: left; font: 700 calc(74px * var(--k))/.82 var(--display); color: var(--blue); margin: 6px 12px 0 0; }
+.sl.cx div.ed.cx-txt { columns: 1; font: 400 19px/1.6 var(--body); }
+.sl.cx .cx-prev { margin-top: auto; display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 6px 44px; padding-top: 18px; border-top: 1px solid var(--line); }
+.sl.cx .cx-prev > span { grid-column: 1 / -1; font: 600 12px var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.sl.cx .cx-prev b { display: block; font: 700 28px var(--display); color: var(--ink); } .sl.cx .cx-prev small { font-size: 14px; color: var(--muted); }
+.sl.cx .cx-der { display: flex; flex-direction: column; gap: 38px; padding-top: 34px; }
+.sl.cx .cx-cita { margin: 0; padding: 4px 0 4px 28px; border-left: 4px solid var(--blue); font: 600 calc(30px * var(--k))/1.28 var(--display); letter-spacing: -.015em; color: var(--ink); text-wrap: balance; }
+.sl.cx .cx-datos { margin: 0; display: grid; gap: 0; }
+.sl.cx .cx-datos > div { display: grid; grid-template-columns: 128px 1fr; align-items: baseline; gap: 18px; padding: calc(18px * var(--k)) 0; border-top: 1px solid var(--line); }
+.sl.cx .cx-datos dt { font: 700 calc(54px * var(--k))/1 var(--display); letter-spacing: -.03em; color: var(--blue); font-variant-numeric: tabular-nums; }
+.sl.cx .cx-datos dd { margin: 0; font: 500 calc(17px * var(--k))/1.4 var(--body); color: var(--ink-2); }
+.cx-ed { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
+.sl.cx .cx-txt.corto { columns: 1; max-width: 860px; }
+.sl.cx .cx-txt.corto p { font-size: calc(25px * var(--k)); line-height: 1.55; color: var(--ink); }
+.sl.cx .cx-txt.corto p:first-child::first-letter { font-size: calc(96px * var(--k)); margin: 8px 14px 0 0; }
+.sl.cx .cx-datos > div { grid-template-columns: 112px 1fr; align-items: center; }
+
+/* Mejora 2.0 · Portada de revista (9-dic): foto a sangre, cabecera, titular grande, bajada y llamadas al pie */
+.sl.cov3 { background: #07101F; color: #fff; overflow: hidden; }
+.sl.cov3 .c3-foto { position: absolute; inset: 0; }
+.sl.cov3 .c3-foto img { width: 100%; height: 100%; object-fit: cover; object-position: 70% 40%; display: block; }
+.sl.cov3 .c3-foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,10,22,.88) 0%, rgba(5,10,22,.62) 34%, rgba(5,10,22,0) 62%), linear-gradient(180deg, rgba(5,10,22,.55) 0%, rgba(5,10,22,0) 22%, rgba(5,10,22,0) 66%, rgba(5,10,22,.82) 100%); }
+.sl.cov3 .c3-masth { position: absolute; left: 72px; right: 72px; top: 48px; display: flex; align-items: center; gap: 22px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,.28); font: 600 15px var(--body); letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.78); z-index: 1; }
+.sl.cov3 .c3-masth img { height: 40px; filter: brightness(0) invert(1); }
+.sl.cov3 .c3-masth .r { margin-left: auto; color: #fff; }
+.sl.cov3 .c3-mid { position: absolute; left: 72px; top: 50%; transform: translateY(-46%); max-width: 860px; z-index: 1; }
+.sl.cov3 h1 { margin: 0; font: 800 128px/.92 var(--display); letter-spacing: -.045em; text-wrap: balance; text-shadow: 0 2px 30px rgba(0,0,0,.35); }
+.sl.cov3 .c3-mid p { margin: 30px 0 0; font: 400 26px/1.42 var(--body); color: rgba(255,255,255,.86); max-width: 640px; text-wrap: pretty; padding-left: 22px; border-left: 3px solid var(--blue); }
+.sl.cov3 .c3-k { display: inline-block; font: 600 17px var(--body); letter-spacing: .18em; text-transform: uppercase; color: #8DB8F7; margin-bottom: 22px; }
+.sl.cov3 .c3-datos { position: absolute; left: 72px; right: 72px; bottom: 50px; margin: 0; display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 0 64px; padding-top: 22px; border-top: 1px solid rgba(255,255,255,.28); z-index: 1; }
+.sl.cov3 .c3-datos dt { font: 600 13px var(--body); letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+.sl.cov3 .c3-datos dd { margin: 8px 0 0; font: 700 23px var(--display); color: #fff; }
+.sl.cov3.contra .c3-foto img { object-position: 30% 40%; }
+.sl.cov3.contra .c3-foto::after { background: linear-gradient(270deg, rgba(5,10,22,.9) 0%, rgba(5,10,22,.6) 40%, rgba(5,10,22,.1) 75%), linear-gradient(180deg, rgba(5,10,22,.5) 0%, rgba(5,10,22,0) 25%); }
+.sl.cov3.contra .c3-mid { left: auto; right: 72px; text-align: right; max-width: 760px; }
+.sl.cov3.contra h1 { font-size: 104px; }
+.sl.cov3.contra .c3-mid p { border: 0; padding: 0; font-size: 22px; }
+.sl.cov3 .ed { color: #fff; }
+/* La foto de portada deja el sujeto a la derecha: la contraportada también lleva el texto a la izquierda */
+.sl.cov3.contra .c3-mid { left: 72px; right: auto; text-align: left; }
+.sl.cov3.contra .c3-foto img { object-position: 70% 40%; }
+.sl.cov3.contra .c3-foto::after { background: linear-gradient(90deg, rgba(5,10,22,.9) 0%, rgba(5,10,22,.6) 36%, rgba(5,10,22,0) 62%), linear-gradient(180deg, rgba(5,10,22,.5) 0%, rgba(5,10,22,0) 25%); }
+.sl.cov3:not(.contra) h1 { font-size: 112px; } .sl.cov3 .c3-foto img { object-position: 82% 40%; }
+.sl.cov3.contra .c3-foto img { transform: scale(1.4); transform-origin: 80% 50%; }
+.sl.cov3.contra .c3-foto img { transform-origin: 100% 45%; } .sl.cov3.contra h1 { font-size: 92px; } .sl.cov3.contra .c3-mid { max-width: 640px; }
+.sl.cov3.contra .c3-foto img { transform: scale(1.2); } .sl.cov3.contra h1 { font-size: 84px; }
