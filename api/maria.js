@@ -83,6 +83,7 @@ export async function probar(env, b, por) {
   const HOV = { abandono: "9fead8f2-4d55-482c-841c-fb5547e304dd", remarketing: "f1f364e1-553d-4eb1-8f4f-be7015e0a6a2" };
   const SIT = {
     dias: "SITUACIÓN DE ESTA LLAMADA: LO LLAMASTE LOS DÍAS ANTERIORES Y NO CONTESTÓ. Sigue la sección LLAMADAS DE LOS DÍAS SIGUIENTES del guion.",
+    cancelo: "SITUACIÓN DE ESTA LLAMADA: CANCELÓ LA REUNIÓN que tenía para mañana. Llámalo para saber qué pasó (sin reproches) y dejar otra fecha. Sigue la sección CANCELÓ LA REUNIÓN del guion.",
     no_show: "SITUACIÓN DE ESTA LLAMADA: NO LLEGÓ A LA REUNIÓN de hoy. Llámalo para saber qué pasó (sin reproches) y dejar una nueva reunión agendada. Sigue la sección NO LLEGÓ A LA REUNIÓN del guion.",
   };
   if (HOV[caso] && destino === "40865267-5059-4880-9f0c-1c81f4982692") {

@@ -220,7 +220,7 @@ function slideMaria(P, piezas, api) {
   // Días siguientes y remarketing no son lo mismo: en el primero María sigue llamando; en el segundo ya terminaron las llamadas.
   const GRUPOS = [["Primer contacto", [["formulario", "Envió el formulario", "Recién dejó sus datos: María lo llama al tiro."], ["abandono", "Dejó el formulario a medias", "Alcanzó a dejar su teléfono y se fue."]]],
     ["Seguimiento", [["dias", "Sigue sin contestar", "Va en los días siguientes: María lo vuelve a llamar, uno por día."], ["remarketing", "Terminaron las llamadas", "Pasó a remarketing: María lo retoma después de días sin respuesta."]]],
-    ["Reunión", [["no_show", "No llegó a la reunión", "María lo llama para saber qué pasó y ofrecerle otro horario."]]]];
+    ["Reunión", [["cancelo", "Canceló la reunión", "La canceló y nadie lo retomó: María lo llama para entender qué pasó y dejar otra fecha."], ["no_show", "No llegó a la reunión", "María lo llama para saber qué pasó y ofrecerle otro horario."]]]];
   const html = `<div class="sl maria3">${hdr(P.titulo, "María")}<div class="m3"><div class="mp-k">Test María</div><div class="m3-b"><div class="m3-c"></div><div class="m3-cs"></div></div></div></div>`;
   const wire = async (sl) => {
     const c = sl.querySelector(".m3-c"), cs = sl.querySelector(".m3-cs");
