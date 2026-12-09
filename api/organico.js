@@ -70,7 +70,8 @@ export async function recoger(env, por = "cron", { liviano = false } = {}) {
   if (medios?.length && !liviano) await intento(permisos, "ig_metricas_pub", async () => {
     for (const m of medios) {
       const met = m.media_product_type === "REELS" || m.media_type === "VIDEO" ? "reach,saved,shares,views,total_interactions" : "reach,saved,shares,total_interactions";
-      const d = await graph(env, `${m.id}/insights`, { metric: met });
+      // Las publicaciones de antes de que la cuenta fuera de empresa no tienen métricas (Meta 100, subcódigo 2108006): se saltan.
+      let d; try { d = await graph(env, `${m.id}/insights`, { metric: met }); } catch (e) { if (e instanceof FaltaPermiso) throw e; continue; }
       const v = Object.fromEntries((d.data || []).map((x) => [x.name, x.values?.[0]?.value ?? x.total_value?.value]));
       pubDia("ig_" + m.id, { likes: m.like_count, comentarios: m.comments_count, alcance: v.reach, guardados: v.saved, compartidos: v.shares, vistas: v.views, interacciones: v.total_interactions });
     }
