@@ -46,7 +46,7 @@ salidas = [
  correo("snc-dia3-te-llame.html", "Te intenté llamar por los manipuladores", "Te dejo el video de cómo funcionan",
    ["Hola Juan,", "Te intenté llamar un par de veces por los manipuladores de carga que consultaste en Neisstech.",
     "Te dejo un video corto de cómo funcionan: el operador mueve la carga con el equipo, sin levantar el peso.",
-    "Si prefieres, respóndeme este correo con un día y una hora y te llamo ahí."],
+    "¿Qué día y a qué hora te acomoda que te llame?"],
    [("Ver el video", VIDEO), ("Escribirle a María", wa("Hola María, vi tu correo por los manipuladores"), True)],
    [("/images/hovmand/comparar-a-mano.jpg", "HOY, A MANO", "#e5242b"), ("/images/hovmand/comparar-hovmand.jpg", "CON EL EQUIPO", "#1188d6")]),
  correo("rmk-toque2-ley-del-saco.html", "¿Tu operación cumple con la ley del saco?", "25 kg es el máximo que una persona puede cargar a mano",
