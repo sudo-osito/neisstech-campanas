@@ -1456,6 +1456,7 @@ svg.lg { flex: none; display: block; }
 .sl.fl .fl-car-c { position: absolute; left: 18px; top: 6px; border: 0; background: none; padding: 0; cursor: pointer; display: flex; align-items: baseline; gap: 10px; text-align: left; white-space: nowrap; }
 .sl.fl .fl-car-c b { font: 800 20px var(--display); color: var(--c); }
 .sl.fl .fl-car-c span { font-size: 14px; color: #667085; }
+.sl.fl .fl-var { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 6px; font-size: 14px; color: #1d2939; } .sl.fl .fl-var code { font-size: 11px; color: #667085; }
 .sl.fl .fl-msg { background: #E7F8EE; border: 1px solid #CDEFD9; border-radius: 12px 12px 12px 3px; padding: 10px 13px; font-size: 14px; line-height: 1.45; color: #11331F; margin-bottom: 6px; }
 .sl.fl .fl-tit { background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: var(--sh2), 0 0 0 1px var(--line); padding: 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 15px; }
 .sl.fl .fl-tit b { font: 700 18px var(--display); }
