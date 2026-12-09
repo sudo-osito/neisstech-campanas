@@ -50,6 +50,11 @@ export async function probar(env, b, por) {
     if (!lead.ok || !id) return { error: `Nexor no creó el contacto (${lead.status})`, detalle: lead.d };
   }
   if (ensayo) return { ok: true, ensayo: true, lead: id, creado };
+  // 9-dic (Max): en las pruebas con su contacto, antes de cada llamada se cancelan sus reuniones agendadas, para que María parta limpia
+  // (si ya hay una, la reserva responde "ya tiene cita" y no crea la nueva). Solo el contacto de prueba de Max.
+  const rs = await nx(env, `/leads/${id}/meetings`);
+  const vivas = (rs.d?.meetings || []).filter((m) => m.status === "scheduled" && Date.parse(m.starts_at) > Date.now());
+  for (const m of vivas) await nx(env, `/meetings/${m.id}/cancel`, "POST", { reason: "Prueba de María: se limpia antes de una llamada nueva" });
   // 2. Corrida nueva en el flujo elegido (sin forzar todavía). La María general mueve sola al lead al flujo de su producto
   //    (función de contexto), y una llamada forzada en pleno traspaso se pierde (cadence_not_started, 7-dic).
   const asg = await nx(env, `/leads/${id}/assign-workflow`, "POST", { workflow_id: flujo, restart: true });
