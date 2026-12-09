@@ -42,10 +42,14 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (mariaVisible(P)) { out.push(slideMariaPlan(P), slideMariaCasos(P), slideMariaLlamada(P)); if (P.maria?.objeciones?.length) out.push(slideMariaObjeciones(P)); }
   if (api && piezas.length) out.push(slideMaria(P, piezas, api));
   // 9-dic (Max): el flujo se ve como un lienzo explorable de todo lo que funciona hoy (reemplaza al embudo).
-  if (piezas.length || EDITA) out.push(slideFlujo(P, { api, hdr, llamar: (caso) => pedirLlamada(P, piezas, api, caso) }));
+  if (piezas.length || EDITA) out.push(slideFlujo(P, { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso) }));
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
   out.push(contraportada(P, piezas));
+  // Clave estable de cada lámina, para las notas del presentador (no depende de la posición: las láminas cambian al editar).
+  const vistas = {};
+  for (const sl of out) { const cls = (String(sl.html).match(/class="sl ([^"]+)"/)?.[1] || "lamina").replace(/\s+/g, "-") + (sl.cierre ? "-cierre" : "");
+    const base = sl.pieza ? `${cls}:${sl.pieza.id}` : cls; vistas[base] = (vistas[base] || 0) + 1; sl.clave = vistas[base] > 1 ? `${base}#${vistas[base]}` : base; }
   return out;
 }
 // Contexto (Mejora 2.0, 9-dic, Max: «más profesional, de revista»): antetítulo, titular, cuerpo a dos columnas con letra capital,
@@ -396,13 +400,43 @@ export function abrirDeck(slides0, { titulo = "", inline = null, extra = "", alC
 // Presentación del plan dentro del sistema. Con guardar (el del editor) se pueden corregir los textos en vivo,
 // por ejemplo mientras gerencia comenta: se guarda al salir de cada campo, en el mismo plan.
 export function deckPlan(doc, { M, api, guardar, alCerrar } = {}) {
-  let edita = false;
+  let edita = false, notas = null;
   const hacer = () => slidesPlan(doc, { M, api, editable: edita });
   const boton = () => `<button class="btn sm ${edita ? "on" : ""}" data-a="editar">${icon("editar", 14)} ${edita ? "Listo" : "Editar textos"}</button><span class="ed-est"></span>`;
-  const dk = abrirDeck(hacer(), { titulo: doc.datos.titulo, alCerrar, extra: guardar ? `<span class="ed-w">${boton()}</span>` : "",
-    alBoton: (a) => { if (a !== "editar") return; edita = !edita; dk.el.classList.toggle("editando", edita); dk.el.querySelector(".ed-w").innerHTML = boton(); dk.rehacer(hacer()); },
+  const btnNotas = () => { const n2 = Object.values(doc.datos.notas_presentacion || {}).filter((t) => String(t).trim()).length; return `<button class="btn sm ${notas ? "on" : ""}" data-a="notas">${icon("coment", 14)} Notas${n2 ? ` <span class="nt-n">${n2}</span>` : ""}</button>`; };
+  const dk = abrirDeck(hacer(), { titulo: doc.datos.titulo, alCerrar, extra: guardar ? `<span class="nt-w">${btnNotas()}</span><span class="ed-w">${boton()}</span>` : "",
+    alCambiar: () => notas?.pintar(),
+    alBoton: (a) => { if (a === "notas") { notas ? notas.cerrar() : (notas = panelNotas()); dk.el.querySelector(".nt-w").innerHTML = btnNotas(); return; }
+      if (a !== "editar") return; edita = !edita; dk.el.classList.toggle("editando", edita); dk.el.querySelector(".ed-w").innerHTML = boton(); dk.rehacer(hacer()); },
     alEditar: async (ruta, v) => { ponerEn(doc.datos, ruta, v); const est = dk.el.querySelector(".ed-est"); est.textContent = "Guardando…"; est.className = "ed-est";
       const ok = await guardar(); est.textContent = ok === false ? "No se guardó" : "Guardado"; est.className = "ed-est " + (ok === false ? "mal" : "ok"); dk.rehacer(hacer(), false); } });
+  // Notas del presentador (9-dic, Max): una por lámina, para escribir mientras presenta y recibe feedback. Se guardan solas en
+  // el plan (notas_presentacion, por la clave de la lámina) y gerencia no las ve (el Worker las saca de la vista pública).
+  function panelNotas() {
+    const pn = document.createElement("aside"); pn.className = "nt-p"; dk.el.append(pn); dk.el.classList.add("con-notas");
+    let espera = null, clave = null;
+    const N = () => (doc.datos.notas_presentacion ||= {});
+    const nombreDe = (el) => (el?.querySelector(".mp-k, h2, h1, .hdr .r")?.textContent || "").trim().slice(0, 60);
+    const guardarYa = async () => { clearTimeout(espera); espera = null; const e = pn.querySelector(".nt-est"); if (e) { e.textContent = "Guardando…"; e.className = "nt-est"; }
+      const ok = await guardar(); if (e) { e.textContent = ok === false ? "No se guardó" : "Guardado"; e.className = "nt-est " + (ok === false ? "mal" : "ok"); } dk.el.querySelector(".nt-w").innerHTML = btnNotas(); };
+    const pintar = () => {
+      if (espera) guardarYa();
+      const sl = hacer(), i = dk.actual(); clave = sl[i]?.clave; const actual = dk.el.querySelector(".slide .sl");
+      const otras = sl.map((x, k) => [k, x]).filter(([k, x]) => k !== i && String(N()[x.clave] || "").trim());
+      pn.innerHTML = `<div class="nt-h"><b>Notas</b><span>Lámina ${i + 1}${nombreDe(actual) ? " · " + esc(nombreDe(actual)) : ""}</span><button class="nt-x" aria-label="Cerrar notas">${icon("cerrar", 14)}</button></div>
+        <textarea class="nt-t" placeholder="Lo que dicen, lo que hay que cambiar, lo que quedó pendiente…">${esc(N()[clave] || "")}</textarea><div class="nt-est"></div>
+        ${otras.length ? `<div class="nt-o"><div class="nt-ok">Otras láminas con notas</div>${otras.map(([k, x]) => `<button data-ir-nota="${k}"><b>${k + 1}</b><span>${esc(String(N()[x.clave]).trim().split("\n")[0].slice(0, 90))}</span></button>`).join("")}</div>` : ""}`;
+      const t = pn.querySelector(".nt-t");
+      t.addEventListener("keydown", (e) => e.stopPropagation());
+      t.addEventListener("input", () => { N()[clave] = t.value; clearTimeout(espera); pn.querySelector(".nt-est").textContent = "Escribiendo…"; espera = setTimeout(guardarYa, 900); });
+      t.addEventListener("blur", () => { if (espera) guardarYa(); });
+      pn.querySelector(".nt-x").onclick = () => cerrar();
+      pn.querySelectorAll("[data-ir-nota]").forEach((b) => (b.onclick = () => dk.ir(+b.dataset.irNota)));
+    };
+    const cerrar = () => { if (espera) guardarYa(); pn.remove(); dk.el.classList.remove("con-notas"); notas = null; dk.el.querySelector(".nt-w").innerHTML = btnNotas(); };
+    pintar(); setTimeout(() => pn.querySelector(".nt-t")?.focus(), 50);
+    return { pintar, cerrar };
+  }
   return dk;
 }
 

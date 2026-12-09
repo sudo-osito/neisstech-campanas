@@ -120,7 +120,7 @@ async function guardarDoc(env, tipo, id, b, por) {
 // Lo que ve gerencia: sin configuración técnica.
 function vistaPublica(doc) {
   if (doc.tipo !== "plan") return doc;
-  const d = structuredClone(doc.datos); delete d.tecnica;
+  const d = structuredClone(doc.datos); delete d.tecnica; delete d.notas_presentacion;   // las notas del presentador son del equipo
   for (const p of d.piezas || []) { delete p.tecnica; for (const k of Object.keys(p.autor || {})) if (p.autor[k]?.ia) delete p.autor[k].ia; }
   return { ...doc, datos: d };
 }
