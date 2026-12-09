@@ -228,7 +228,7 @@ export async function datos(env) {
     db.prepare("SELECT * FROM org_pubs ORDER BY fecha DESC"),
     db.prepare("SELECT pub_id p, fecha f, likes, comentarios, compartidos, guardados, vistas, alcance, interacciones FROM org_pub_dia ORDER BY fecha"),
     db.prepare("SELECT red, fecha, datos FROM org_cuenta_dia ORDER BY fecha"),
-    db.prepare("SELECT * FROM org_msjs ORDER BY en DESC"),
+    db.prepare("SELECT * FROM org_msjs WHERE estado IS NOT 'borrado' ORDER BY en DESC"),
     db.prepare("SELECT * FROM org_resp ORDER BY en DESC"),
     db.prepare("SELECT * FROM org_sug WHERE estado = 'nueva' ORDER BY en DESC"),
     db.prepare("SELECT en, por, resumen, permisos FROM org_corridas ORDER BY id DESC LIMIT 1"),
@@ -286,6 +286,39 @@ export async function responder(env, b, por) {
     ...(b.sugerencia_id ? [env.DB.prepare("UPDATE org_sug SET estado = 'usada' WHERE id = ?").bind(String(b.sugerencia_id))] : []),
   ]);
   return { ok: true, en, por };
+}
+
+// ── Borrar lo nuestro ──
+// Comentarios: se borran en la red (Instagram, Facebook o YouTube). Privados: Meta no permite borrarlos ni anularlos por API,
+// así que solo se quitan de la plataforma si la persona lo confirma (b.solo_aqui), y siguen visibles para el cliente.
+export async function borrar(env, b, por) {
+  const m = await env.DB.prepare("SELECT * FROM org_msjs WHERE id = ?").bind(String(b?.id || "")).first();
+  if (!m) return { error: "Ese mensaje ya no existe" };
+  if (!m.de_marca) return { error: "Solo se pueden borrar los mensajes de Neisstech" };
+  const d = JSON.parse(m.datos || "{}");
+  if (m.tipo === "mensaje") {
+    if (!b.solo_aqui) return { error: "Meta no permite borrar privados por API. Anúlalo desde Instagram o Messenger; aquí solo se puede quitar de la plataforma.", solo_aqui: true };
+  } else if (m.red === "youtube") {
+    const y = await borrarYoutube(env, d.comment_id); if (y.error) return y;
+  } else if (m.red === "instagram" || m.red === "facebook") {
+    if (!d.comment_id) return { error: "No se encontró el id del comentario en la red" };
+    const r = await fetch(`${G}/${d.comment_id}?access_token=${encodeURIComponent(env.META_PAGE_TOKEN || "")}`, { method: "DELETE" });
+    const out = await r.json().catch(() => ({}));
+    // 100 con «does not exist»: ya no estaba en la red (borrado desde la app): igual se quita de aquí.
+    if (out.error && !(out.error.code === 100 && /exist|not found/i.test(out.error.message || ""))) {
+      const falta = [10, 200, 230].includes(out.error.code);
+      return { error: falta ? `Meta no dejó borrar: al token le falta el permiso (${m.red === "instagram" ? "instagram_manage_comments" : "pages_manage_engagement"}).` : "Meta respondió: " + out.error.message };
+    }
+  } else return { error: "Esta red no permite borrar desde aquí" };
+  const en = ahora();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE org_msjs SET estado = 'borrado', nota = ? WHERE id = ?").bind(`Borrado por ${por} · ${en}${m.tipo === "mensaje" ? " (solo en la plataforma)" : ""}`, m.id),
+    env.DB.prepare("INSERT INTO org_resp (id, msj_id, texto, por, en, ok, externo) VALUES (?,?,?,?,?,1,?)").bind(crypto.randomUUID(), m.id, "[borrado] " + txt(m.texto, 1900), por, en, "borrado"),
+    // Si era la única respuesta nuestra a un comentario, ese comentario vuelve a quedar sin responder.
+    ...(m.padre ? [env.DB.prepare(`UPDATE org_msjs SET estado = 'pendiente', respondido_en = NULL, respondido_por = NULL WHERE id = ? AND estado = 'respondido'
+      AND NOT EXISTS (SELECT 1 FROM org_msjs r WHERE r.padre = ? AND r.de_marca = 1 AND r.estado IS NOT 'borrado')`).bind(m.padre, m.padre)] : []),
+  ]);
+  return { ok: true };
 }
 
 export async function gestionar(env, id, b, por) {
@@ -404,6 +437,11 @@ export async function recogerYoutube(env, { pub, pubDia, cuenta, msj, st, f }) {
   for (const row of a.rows || []) st.push(env.DB.prepare("INSERT OR REPLACE INTO org_cuenta_dia (red, fecha, datos) VALUES ('youtube', ?, ?)").bind(row[0], JSON.stringify({ vistas: row[1], minutos: row[2], duracion_media: row[3], ganados: row[4], perdidos: row[5] })));
   return true;
 }
+export async function borrarYoutube(env, id) {
+  const tok = await accesoYoutube(env).catch(() => null); if (!tok) return { error: "YouTube no está conectado" };
+  const r = await fetch(`${YT}/comments?id=${encodeURIComponent(id)}`, { method: "DELETE", headers: { Authorization: "Bearer " + tok } });
+  return r.ok || r.status === 404 ? { ok: true } : { error: "YouTube respondió " + r.status };
+}
 export async function responderYoutube(env, m, texto) {
   const tok = await accesoYoutube(env); if (!tok) return { error: "YouTube no está conectado (ver Cuentas)." };
   const d = JSON.parse(m.datos || "{}");
@@ -465,6 +503,10 @@ export async function guardarAviso(env, d) {
   // Un comentario nuestro cierra el pendiente al que responde (igual que en la recolección).
   await db.prepare(`UPDATE org_msjs SET estado = 'respondido', respondido_en = COALESCE(respondido_en, (SELECT MIN(r.en) FROM org_msjs r WHERE r.padre = org_msjs.id AND r.de_marca = 1)), respondido_por = COALESCE(respondido_por, 'En la red')
     WHERE estado = 'pendiente' AND EXISTS (SELECT 1 FROM org_msjs r WHERE r.padre = org_msjs.id AND r.de_marca = 1)`).run();
+  // Registro de los últimos 30 avisos tal como llegan (para diagnosticar lo que Meta manda y no se reconoce).
+  const reg = JSON.parse((await db.prepare("SELECT datos FROM docs WHERE tipo = 'config' AND id = 'org_avisos'").first().catch(() => null))?.datos || "[]");
+  reg.unshift({ en: new Date().toISOString(), n: st.length, aviso: txt(JSON.stringify(d), 3000) });
+  await db.prepare("INSERT OR REPLACE INTO docs (tipo, id, datos) VALUES ('config', 'org_avisos', ?)").bind(JSON.stringify(reg.slice(0, 30))).run().catch(() => {});
   await db.prepare("INSERT OR REPLACE INTO docs (tipo, id, datos) VALUES ('config', 'org_ultimo_aviso', ?)").bind(JSON.stringify({ en: new Date().toISOString(), objeto: d.object, n: st.length })).run().catch(() => {});
   return st.length;
 }

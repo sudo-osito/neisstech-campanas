@@ -139,7 +139,7 @@ export function mensajes(ctx) {
   let centro = `<div class="ithread vacio"><div class="empty"><span class="bigic">${icon("bandeja", 28)}</span><h3>Elige un mensaje</h3><p>J y K para moverte · R para responder · E para archivar</p></div></div>`, lado = "";
   if (sel) {
     const pr = puedeResponder(O, sel), url = sel.pub?.enlace || o.red(sel.red).url;
-    const burbujas = sel.msgs.map((x) => `<div class="msg ${x.de_marca ? "nos" : ""}"><div class="mtx">${esc(x.texto) || "<i>(sin texto: puede ser un sticker o una imagen)</i>"}</div><div class="mm">${x.de_marca ? esc(x.autor || "Neisstech") : esc(x.autor || autorDe(sel))} · ${fechaHora(x.en)}</div></div>`).join("");
+    const burbujas = sel.msgs.map((x) => `<div class="msg ${x.de_marca ? "nos" : ""}"><div class="mtx">${esc(x.texto) || "<i>(sin texto: puede ser un sticker o una imagen)</i>"}</div><div class="mm">${x.de_marca ? esc(x.autor || "Neisstech") : esc(x.autor || autorDe(sel))} · ${fechaHora(x.en)}${x.de_marca ? ` · <button class="mborrar" data-borrar="${esc(x.id)}" title="${x.tipo === "mensaje" ? "Quitar de la plataforma" : "Borrar el comentario en la red"}">Borrar</button>` : ""}</div></div>`).join("");
     const respondidoPor = sel.items.find((x) => x.respondido_por);
     centro = `<div class="ithread"><div class="thead">${ancho ? "" : `<a class="btn ghost ic" href="#/org/mensajes" aria-label="Volver">${icon("atras")}</a>`}${avatar(sel)}
         <div class="tt"><b>${esc(autorDe(sel))}</b><span>${redTag(sel.red)} ${sel.tipo === "mensaje" ? "Mensaje privado" : "Comentario"} · ${fechaHora(sel.primero.en)}</span></div>
@@ -178,6 +178,15 @@ export function mensajes(ctx) {
     };
     el.querySelectorAll("[data-est]").forEach((b) => (b.onclick = () => estado(b.dataset.est)));
     el.querySelector("#asig").onchange = async (e) => { const v = e.target.value || null; for (const x of sel.items) x.asignado = v; render(); try { for (const x of sel.items) await api(`/org/msj/${encodeURIComponent(x.id)}`, { method: "POST", body: { asignado: v || "" } }); aviso(v ? `Asignado a ${v}` : "Sin asignar"); } catch (err) { aviso(err.message, true); } };
+    // Borrar lo nuestro: el comentario se borra en la red; un privado solo se quita de aquí (Meta no deja anularlo por API).
+    el.querySelectorAll("[data-borrar]").forEach((bt) => bt.onclick = async () => {
+      const x = sel.msgs.find((m) => m.id === bt.dataset.borrar); if (!x) return;
+      const dm = x.tipo === "mensaje";
+      if (!confirm(dm ? "Meta no permite borrar mensajes privados desde aquí: el cliente lo seguirá viendo. Para anularlo, hazlo desde la app de Instagram o Messenger.\n\n¿Quitarlo solo de la plataforma?" : `¿Borrar este comentario de ${x.red === "instagram" ? "Instagram" : x.red === "facebook" ? "Facebook" : "YouTube"}? No se puede deshacer.`)) return;
+      bt.disabled = true; bt.textContent = "Borrando…";
+      try { await api("/org/borrar", { method: "POST", body: { id: x.id, solo_aqui: dm } }); aviso(dm ? "Quitado de la plataforma" : "Comentario borrado"); await recargarOrg(); render(); }
+      catch (err) { aviso(err.message, true); bt.disabled = false; bt.textContent = "Borrar"; }
+    });
     const nota = el.querySelector("#nota"); nota?.addEventListener("change", async () => { sel.ultimo.nota = nota.value; try { await api(`/org/msj/${encodeURIComponent(sel.ultimo.id)}`, { method: "POST", body: { nota: nota.value } }); aviso("Nota guardada"); } catch (err) { aviso(err.message, true); } });
     const ta = el.querySelector("#resp"); let sugId = null;
     el.querySelector("#usar")?.addEventListener("click", () => { sugId = sel.sugerencia.id; ta.value = sel.sugerencia.texto; ta.focus(); });
