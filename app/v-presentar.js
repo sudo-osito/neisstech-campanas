@@ -266,14 +266,21 @@ function slideTextos(p, i, total, P) {
   const izq = esVideo && (p.guion || EDITA) ? `<div class="tx-k">Guion</div>${ed(`${r}.guion`, p.guion, `<div class="cp">${copyHTML(p.guion)}</div>`, { multi: true, cls: "cp-ed", ph: "Escena por escena" })}`
     : enPieza.length ? `<div class="tx-k">Lo que dice la pieza</div><div class="enp">${enPieza.map(([n2, k, c]) => `<div class="enp-${c}"><span>${n2}</span>${ed(`${r}.${k}`, p[k], `<p>${esc(p[k])}</p>`, { tag: "p", multi: k === "en_bajada", ph: n2 })}</div>`).join("")}</div>`
     : `<div class="tx-k">Guion</div><p class="tx-falta">Falta escribir lo que dice la pieza.</p>`;
-  const lista = (k, arr) => (EDITA && !arr.length ? [""] : arr).map((c, j) => ed(`${r}.meta.${k}.${j}`, c, `<span>${esc(c)}</span>`, { tag: "span", ph: k === "titulos" ? "Titular" : "Descripción" })).join("");
+  // 9-dic (Max: "más legible, más estructurada"): a la izquierda lo que dice la pieza (gancho y guion, numerado por frase);
+  // a la derecha lo que acompaña al anuncio en Meta (texto principal, titulares y descripciones en listas numeradas, no en pastillas).
+  const lista = (k, arr) => `<ol class="tx4-ol">${(EDITA && !arr.length ? [""] : arr).map((c, j) => `<li>${ed(`${r}.meta.${k}.${j}`, c, `<span>${esc(c)}</span>`, { tag: "span", ph: k === "titulos" ? "Titular" : "Descripción" })}</li>`).join("")}</ol>`;
   const cu = EDITA && !cuerpos.length ? [""] : cuerpos;
-  return `<div class="sl tx3">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}<div class="tx3-g"><div class="tx3-izq"><h2>${esc(p.nombre || "")}</h2>${p.cargo || p.area ? `<div class="tx-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}${izq}</div>
-    <div class="tx3-der">${hk.length ? `<div class="tx-k">Hooks${hk.some((h) => puntaje(h) != null) ? " · ponderados" : ""}</div><ol class="tx-hk">${hk.map((h) => `<li>${ed(`${r}.hooks.${p.hooks.indexOf(h)}.texto`, h.texto, `<span>${esc(h.texto)}</span>`, { tag: "span", ph: "Hook" })}${puntaje(h) != null ? `<em>${puntaje(h)}</em>` : ""}</li>`).join("")}</ol>` : ""}
-      ${cu.length ? `<div class="tx-k">Texto principal${cu.length > 1 ? `<span class="tx-vs">${cu.map((_, k) => `<button data-go="tp${i}-${k}" class="${k ? "" : "on"}">${k + 1}</button>`).join("")}</span>` : ""}</div><div class="tx-cu">${cu.map((c, k) => `<div data-car="tp${i}-${k}" ${k ? "hidden" : ""}>${ed(`${r}.meta.textos_principales.${k}`, c, `<div class="cp">${copyHTML(c)}</div>`, { multi: true, cls: "cp-ed", ph: "Texto principal" })}</div>`).join("")}</div>` : ""}
-      ${tit.length || EDITA ? `<div class="tx-k">Titulares</div><div class="tx-ch">${lista("titulos", tit)}</div>` : ""}
-      ${des.length || EDITA ? `<div class="tx-k">Descripciones</div><div class="tx-ch">${lista("descripciones", des)}</div>` : ""}</div></div>
-</div>`;
+  const izq2 = esVideo && (p.guion || EDITA) ? `<div class="tx4-k">Guion</div>${ed(`${r}.guion`, p.guion, `<div class="cp tx4-gu">${copyHTML(p.guion)}</div>`, { multi: true, cls: "cp-ed", ph: "Escena por escena" })}` : izq;
+  return `<div class="sl tx4">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}
+    <div class="tx4-top"><h2>${esc(p.nombre || "")}</h2>${p.cargo || p.area ? `<div class="tx-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}</div>
+    <div class="tx4-g">
+      <section class="tx4-c"><div class="tx4-h">${esVideo ? "Lo que dice el video" : "Lo que dice la pieza"}</div>
+        ${hk.length ? `<div class="tx4-k">Gancho${hk.length > 1 ? "s" : ""}<small>los primeros segundos</small></div><ol class="tx4-ol tx4-hk">${hk.map((h) => `<li>${ed(`${r}.hooks.${p.hooks.indexOf(h)}.texto`, h.texto, `<span>${esc(h.texto)}</span>`, { tag: "span", ph: "Hook" })}${puntaje(h) != null ? `<em>${puntaje(h)}</em>` : ""}</li>`).join("")}</ol>` : ""}
+        ${izq2}</section>
+      <section class="tx4-c meta"><div class="tx4-h">Lo que acompaña al anuncio en Meta</div>
+        ${cu.length ? `<div class="tx4-k">Texto principal${cu.length > 1 ? `<span class="tx-vs">${cu.map((_, k) => `<button data-go="tp${i}-${k}" class="${k ? "" : "on"}" aria-label="Versión ${k + 1}">${k + 1}</button>`).join("")}</span>` : ""}</div><div class="tx-cu tx4-tp">${cu.map((c, k) => `<div data-car="tp${i}-${k}" ${k ? "hidden" : ""}>${ed(`${r}.meta.textos_principales.${k}`, c, `<div class="cp">${copyHTML(c)}</div>`, { multi: true, cls: "cp-ed", ph: "Texto principal" })}</div>`).join("")}</div>` : ""}
+        <div class="tx4-2">${tit.length || EDITA ? `<div><div class="tx4-k">Titulares</div>${lista("titulos", tit)}</div>` : ""}${des.length || EDITA ? `<div><div class="tx4-k">Descripciones</div>${lista("descripciones", des)}</div>` : ""}</div></section>
+    </div></div>`;
 }
 
 // ── María (Mejora 2.0, 9-dic, Max): tres láminas. El plan (objetivo y cómo habla), qué se hace con cada lead (caso → qué se
