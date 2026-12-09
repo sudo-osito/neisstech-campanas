@@ -322,6 +322,7 @@ export function slideFlujo(P, opts = {}) {
         <div class="fl-pe ${ESTADOS[e][1]}">${ESTADOS[e][0]}</div>
         ${conteo ? `<div class="fl-ph"><b>${cnt?.n || 0}</b><span>${p.tipo === "salida" ? ((cnt?.n || 0) === 1 ? "lead quedó aquí" : "leads quedaron aquí") : ((cnt?.n || 0) === 1 ? "lead en este paso" : "leads en este paso")}</span></div>` : ""}
         <h4>Qué pasa aquí</h4><ul class="fl-q">${p.d.map((x2) => `<li>${esc(x2)}</li>`).join("")}</ul>
+        ${p.llega ? `<h4>Con qué llega María</h4><div class="fl-llega">${esc(p.llega)}</div>` : ""}
         ${p.msg ? `<h4>Mensaje que sale</h4><div class="fl-msg">${esc(p.msg)}</div>` : ""}
         ${p.variantes ? `<h4>WhatsApp que sale, según hasta dónde llegó la llamada</h4>${p.variantes.map((w) => `<div class="fl-var"><b>${esc(w.cuando)}</b>${w.plantilla ? `<code>${esc(w.plantilla)}</code>` : ""}</div><div class="fl-wa"><p>${esc(w.texto)}</p>${(w.botones || []).length ? `<div class="fl-wa-b">${w.botones.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : ""}</div>`).join("")}` : ""}
         ${p.wa ? `<h4>WhatsApp que sale${p.wa.plantilla ? ` · <code>${esc(p.wa.plantilla)}</code>` : ""}</h4><div class="fl-wa">${p.wa.media ? `<div class="fl-wa-m${p.wa.media.tipo === "video" ? " vid" : ""}"><img src="${esc(p.wa.media.src)}" alt=""></div>` : ""}<p>${esc(p.wa.texto)}</p>${(p.wa.botones || []).length ? `<div class="fl-wa-b">${p.wa.botones.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : ""}</div>` : ""}
