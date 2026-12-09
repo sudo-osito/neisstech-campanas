@@ -18,7 +18,7 @@ async function leerToken(env, t) {
 const nx = async (env, ruta, metodo = "GET", cuerpo) => { const r = await fetch(NX + ruta, { method: metodo, headers: { "content-type": "application/json", "x-api-key": env.NEXOR_API_KEY }, ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}) }); let d = {}; try { d = await r.json(); } catch {} return { ok: r.ok, status: r.status, d }; };
 const tz = "America/Santiago";
 const fmt = (iso, o) => new Intl.DateTimeFormat("es-CL", { timeZone: tz, ...o }).format(new Date(iso));
-const cuando = (iso) => `${fmt(iso, { weekday: "long", day: "numeric", month: "long" })} a las ${fmt(iso, { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+const cuando = (iso) => `${fmt(iso, { weekday: "long", day: "numeric", month: "long" }).replace(",", "")} a las ${fmt(iso, { hour: "2-digit", minute: "2-digit", hour12: false }).replace(/^0/, "")}`;
 const ymd = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(t));
 const jsonR = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 
@@ -28,31 +28,68 @@ async function reunion(env, tk) {
   return m;
 }
 
+// Días hábiles de los próximos 14 días con su grilla de 9:00 a 16:00 (cada hora): libre si Nexor lo da como disponible, ocupado si no.
+async function grilla(env, w) {
+  const desde = ymd(Date.now() + 864e5), hasta = ymd(Date.now() + 14 * 864e5);
+  const s = await nx(env, `/workflows/${w}/slots?from=${desde}&to=${hasta}`);
+  const dias = [];
+  for (let k = 1; k <= 14 && dias.length < 8; k++) {
+    const t = Date.now() + k * 864e5, f = ymd(t), dow = new Date(f + "T12:00:00Z").getUTCDay();
+    if (dow === 0 || dow === 6 || FERIADOS.includes(f)) continue;
+    const dia = (s.d.days || []).find((x) => x.date === f);
+    if (!dia) continue;
+    const horas = [];
+    for (let h = 9; h <= 16; h++) {
+      const hh = String(h).padStart(2, "0") + ":00";
+      const slot = (dia.slots || []).find((x) => x.time_local === hh);
+      horas.push({ hora: hh, starts_at: slot ? slot.starts_at : null });
+    }
+    dias.push({ fecha: f, nombre: fmt(f + "T15:00:00Z", { weekday: "long", day: "numeric", month: "short" }), horas });
+  }
+  return dias;
+}
+// Link para AGENDAR (sin reunión): vale 30 días. Lo usa María por WhatsApp cuando no logra agendar en el chat o el cliente prefiere elegir él.
+export async function linkAgendar(env, base, leadId, nombre, w = HOV[0]) {
+  return `${base}/agenda/${await firmarAgenda(env, { l: leadId, w, n: String(nombre || "").trim().split(/\s+/)[0], x: Date.now() + 30 * 864e5 })}`;
+}
+
 export async function ruta(env, req, seg) {
   const tk = await leerToken(env, seg[1]);
   if (!tk) return seg[2] ? jsonR({ error: "Este link ya no está vigente. Escríbenos por WhatsApp y lo vemos." }, 404) : pagina(null);
   if (req.method === "GET" && !seg[2]) return pagina(seg[1]);
+  // 9-dic (Max: "en el peor de los casos se debería poder agendar desde el chat con un link a un calendario"): un token sin reunión (tk.m vacío)
+  // es para AGENDAR una reunión nueva. Si el lead ya tiene una reunión futura, la página se lo dice y le ofrece cambiarla.
+  if (req.method === "GET" && seg[2] === "horarios" && !tk.m) {
+    const rs = await nx(env, `/leads/${tk.l}/meetings`);
+    const ya = (rs.d.meetings || []).find((x) => x.status === "scheduled" && Date.parse(x.starts_at) > Date.now());
+    if (ya) { const t2 = await firmarAgenda(env, { l: tk.l, m: ya.id, w: tk.w, n: tk.n, x: Date.parse(ya.starts_at) }); return jsonR({ ya: true, nombre: tk.n || "", actual_txt: cuando(ya.starts_at), cambiar: `${new URL(req.url).origin}/agenda/${t2}` }); }
+    const ld = await nx(env, `/leads/${tk.l}`); const L = ld.d.lead || {};
+    return jsonR({ modo: "nueva", nombre: tk.n || "", pide_correo: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(L.email || "")), dias: await grilla(env, tk.w) });
+  }
+  if (req.method === "POST" && !seg[2] && !tk.m) {
+    let b = {}; try { b = await req.json(); } catch {}
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(String(b.starts_at || ""))) return jsonR({ error: "Elige un horario" }, 400);
+    const rs = await nx(env, `/leads/${tk.l}/meetings`);
+    if ((rs.d.meetings || []).some((x) => x.status === "scheduled" && Date.parse(x.starts_at) > Date.now())) return jsonR({ error: "Ya tienes una reunión agendada. Recarga la página para verla." }, 409);
+    const ld = await nx(env, `/leads/${tk.l}`); const L = ld.d.lead || {};
+    let correo = String(L.email || "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      correo = String(b.correo || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(correo)) return jsonR({ error: "Escribe tu correo para mandarte la invitación" }, 400);
+      await nx(env, `/leads/${tk.l}`, "PATCH", { email: correo, metadata: { ...(L.metadata || {}), correo_corporativo: correo } });
+    }
+    const dia = ymd(b.starts_at), sl = await nx(env, `/workflows/${tk.w}/slots?from=${dia}&to=${ymd(Date.parse(b.starts_at) + 864e5)}`);
+    const slot = (sl.d.days || []).flatMap((d) => d.slots || []).find((x) => Date.parse(x.starts_at) === Date.parse(b.starts_at));
+    if (!slot) return jsonR({ error: "Ese horario se acaba de ocupar, elige otro." }, 409);
+    const r = await mcp(env, "book_meeting", { workflow_id: tk.w, lead_id: tk.l, host_id: slot.host_id, starts_at: slot.starts_at, invite_lead: true, confirm: true, idempotency_key: `link:${tk.l}:${slot.starts_at}` });
+    let j = null; try { j = JSON.parse(r.texto || "null"); } catch {}
+    if (r.error || !j || j.success === false || j.error || j.status === "needs_confirmation") return jsonR({ error: "Ese horario ya no está disponible, elige otro.", detalle: String(r.texto || JSON.stringify(r.error || "")).slice(0, 200) }, 409);
+    await nx(env, `/leads/${tk.l}`, "PATCH", { metadata: { ...(L.metadata || {}), maria_agendo_link: new Date().toISOString() + " " + slot.starts_at } }).catch(() => {});
+    return jsonR({ ok: true, txt: cuando(slot.starts_at) });
+  }
   if (req.method === "GET" && seg[2] === "horarios") {
     const m = await reunion(env, tk); if (!m || m.status !== "scheduled") return jsonR({ error: "Esta reunión ya no está agendada. Escríbenos por WhatsApp y la vemos." }, 404);
-    const desde = ymd(Date.now() + 864e5), hasta = ymd(Date.now() + 14 * 864e5);
-    const s = await nx(env, `/workflows/${tk.w}/slots?from=${desde}&to=${hasta}`);
-    const libres = new Set(); const dias = [];
-    for (const d of s.d.days || []) { for (const x of d.slots || []) libres.add(x.starts_at); }
-    // Días hábiles con su grilla de 9:00 a 16:00 (cada hora): libre si Nexor lo da como disponible, ocupado si no.
-    for (let k = 1; k <= 14 && dias.length < 8; k++) {
-      const t = Date.now() + k * 864e5, f = ymd(t), dow = new Date(f + "T12:00:00Z").getUTCDay();
-      if (dow === 0 || dow === 6) continue;
-      const dia = (s.d.days || []).find((x) => x.date === f);
-      if (!dia) continue;
-      const horas = [];
-      for (let h = 9; h <= 16; h++) {
-        const hh = String(h).padStart(2, "0") + ":00";
-        const slot = (dia.slots || []).find((x) => x.time_local === hh);
-        horas.push({ hora: hh, starts_at: slot ? slot.starts_at : null });
-      }
-      dias.push({ fecha: f, nombre: fmt(f + "T15:00:00Z", { weekday: "long", day: "numeric", month: "short" }), horas });
-    }
-    return jsonR({ nombre: tk.n || "", actual: m.starts_at, actual_txt: cuando(m.starts_at), dias });
+    return jsonR({ modo: "cambiar", nombre: tk.n || "", actual: m.starts_at, actual_txt: cuando(m.starts_at), dias: await grilla(env, tk.w) });
   }
   if (req.method === "POST" && !seg[2]) {
     let b = {}; try { b = await req.json(); } catch {}
@@ -81,16 +118,18 @@ h1{font-size:24px;line-height:1.2;margin:0 0 8px;font-weight:600}.sub{color:#6c6
 .ok{background:#fff;border-radius:16px;padding:26px 20px;text-align:center}.ok i{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#e6f0fe;color:#056cf2;font-style:normal;font-size:28px;margin-bottom:12px}
 .err{color:#b42318;margin:10px 0}.ley{display:flex;gap:16px;color:#6c6c6c;font-size:13px;margin:-8px 0 16px}.ley span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1.5px solid #056cf2}.ley span+span::before{border-color:#d9dce2;background:#f5f6f8}
 </style></head><body><div class="w"><img class="logo" src="https://sudo-osito.github.io/maria-hovmand-mapa/logo.svg" alt="Neisstech"><div id="c"><p class="sub">Cargando…</p></div></div>
-<div class="bar" id="bar"><button class="go" id="go"></button></div>
-<script>(()=>{const T=${JSON.stringify(token)},c=document.getElementById("c"),bar=document.getElementById("bar"),go=document.getElementById("go");let elegido=null;
+<div class="bar" id="bar"><input id="correo" type="email" placeholder="Tu correo, para mandarte la invitación" style="display:none;width:100%;max-width:560px;margin:0 auto 10px;padding:13px 16px;border:1.5px solid #d9dce2;border-radius:14px;font:15px Poppins,sans-serif"><button class="go" id="go"></button></div>
+<script>(()=>{const T=${JSON.stringify(token)},c=document.getElementById("c"),bar=document.getElementById("bar"),go=document.getElementById("go");let elegido=null,pideCorreo=false,nueva=false;const correo=document.getElementById("correo");
 if(!T){c.innerHTML='<h1>Este link ya no está vigente</h1><p class="sub">Escríbenos por WhatsApp y vemos otro horario.</p>';return}
 const esc=s=>String(s).replace(/[&<>"]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]));
 fetch(location.pathname.replace(/\\/$/,"")+"/horarios").then(r=>r.json()).then(d=>{if(d.error){c.innerHTML='<h1>'+esc(d.error)+'</h1>';return}
-c.innerHTML='<h1>'+(d.nombre?esc(d.nombre)+', elige':'Elige')+' otro horario</h1><p class="sub">Tu reunión está para el '+esc(d.actual_txt)+'. Toca el horario que te acomode y listo.</p><div class="ley"><span>Libre</span><span>Ocupado</span></div>'+
+if(d.ya){c.innerHTML='<div class="ok"><i>✓</i><h1>Ya tienes tu reunión</h1><p class="sub">Está para el '+esc(d.actual_txt)+'.</p><p><a href="'+esc(d.cambiar)+'">Quiero cambiar la hora</a></p></div>';return}
+const nueva=d.modo==="nueva";pideCorreo=!!d.pide_correo;
+c.innerHTML='<h1>'+(d.nombre?esc(d.nombre)+', elige':'Elige')+(nueva?' un horario para tu reunión':' otro horario')+'</h1><p class="sub">'+(nueva?'Es una reunión cortita por Google Meet con uno de nuestros ejecutivos. Toca el horario que te acomode y listo.':'Tu reunión está para el '+esc(d.actual_txt)+'. Toca el horario que te acomode y listo.')+'</p><div class="ley"><span>Libre</span><span>Ocupado</span></div>'+
 d.dias.map(x=>'<div class="dia"><b>'+esc(x.nombre)+'</b><div class="hs">'+x.horas.map(h=>'<button class="h" '+(h.starts_at?'data-s="'+h.starts_at+'" data-t="'+esc(x.nombre+' a las '+h.hora)+'"':'disabled')+'>'+h.hora+'</button>').join("")+'</div></div>').join("");
-c.querySelectorAll(".h[data-s]").forEach(b=>b.onclick=()=>{c.querySelectorAll(".h.on").forEach(x=>x.classList.remove("on"));b.classList.add("on");elegido=b.dataset.s;go.textContent="Cambiar al "+b.dataset.t;bar.classList.add("on")});});
-go.onclick=()=>{if(!elegido)return;go.disabled=true;go.textContent="Cambiando…";fetch(location.pathname.replace(/\\/$/,""),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({starts_at:elegido})}).then(r=>r.json()).then(d=>{
-if(d.ok){bar.classList.remove("on");c.innerHTML='<div class="ok"><i>✓</i><h1>Listo, quedó el '+esc(d.txt)+'</h1><p class="sub">Te llega la invitación nueva al correo.</p></div>'}else{go.disabled=false;go.textContent="Elegir otro";c.insertAdjacentHTML("afterbegin",'<p class="err">'+esc(d.error)+'</p>')}})}})();</script></body></html>`;
+c.querySelectorAll(".h[data-s]").forEach(b=>b.onclick=()=>{c.querySelectorAll(".h.on").forEach(x=>x.classList.remove("on"));b.classList.add("on");elegido=b.dataset.s;go.textContent=(nueva?"Agendar el ":"Cambiar al ")+b.dataset.t;bar.classList.add("on");if(pideCorreo)correo.style.display="block"});});
+go.onclick=()=>{if(!elegido)return;go.disabled=true;go.textContent=nueva?"Agendando…":"Cambiando…";fetch(location.pathname.replace(/\\/$/,""),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({starts_at:elegido,correo:correo.value})}).then(r=>r.json()).then(d=>{
+if(d.ok){bar.classList.remove("on");c.innerHTML='<div class="ok"><i>✓</i><h1>Listo, quedó el '+esc(d.txt)+'</h1><p class="sub">'+(nueva?'Te llega la invitación al correo, con el link de la reunión.':'Te llega la invitación nueva al correo.')+'</p></div>'}else{go.disabled=false;go.textContent="Elegir otro";c.insertAdjacentHTML("afterbegin",'<p class="err">'+esc(d.error)+'</p>')}})}})();</script></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 }
 
