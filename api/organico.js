@@ -19,6 +19,14 @@ const txt = (v, n = 20000) => String(v ?? "").slice(0, n);
 async function lote(db, stmts) { for (let i = 0; i < stmts.length; i += 80) await db.batch(stmts.slice(i, i + 80)); }
 
 class FaltaPermiso extends Error {}
+// Un mensaje nuevo entra como pendiente; uno que ya existe solo actualiza su texto y sus datos (nunca pisa la gestión del equipo).
+// Sin el permiso de comentarios Meta no dice quién comentó: un comentario con los datos de contacto de Neisstech es de la marca.
+const DE_MARCA = /sac@neisstech\.com|www\.neisstech\.com/i;
+function sqlMsj(db, x) {
+  if (DE_MARCA.test(x.texto || "")) x.de_marca = true;
+  return db.prepare(`INSERT INTO org_msjs (id, red, tipo, pub_id, hilo, padre, autor, autor_id, texto, en, de_marca, estado, datos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET texto = excluded.texto, autor = COALESCE(excluded.autor, org_msjs.autor), datos = excluded.datos, de_marca = MAX(org_msjs.de_marca, excluded.de_marca)`).bind(x.id, x.red, x.tipo, x.pub_id || null, x.hilo || null, x.padre || null, x.autor || null, x.autor_id || null, txt(x.texto, 8000), x.en, x.de_marca ? 1 : 0, x.de_marca ? "marca" : "pendiente", JSON.stringify(x.extra || {}));
+}
 async function graph(env, ruta, params = {}) {
   const u = new URL(G + "/" + ruta.replace(/^\//, ""));
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
@@ -51,9 +59,7 @@ export async function recoger(env, por = "cron", { liviano = false } = {}) {
   const pubDia = (id, m) => st.push(db.prepare("INSERT OR REPLACE INTO org_pub_dia (pub_id, fecha, likes, comentarios, compartidos, guardados, vistas, alcance, interacciones) VALUES (?,?,?,?,?,?,?,?,?)").bind(id, f, m.likes ?? null, m.comentarios ?? null, m.compartidos ?? null, m.guardados ?? null, m.vistas ?? null, m.alcance ?? null, m.interacciones ?? null));
   // Un mensaje nuevo entra como pendiente; uno que ya existe solo actualiza su texto y sus datos (nunca pisa la gestión del equipo).
   // Sin el permiso de comentarios Meta no dice quién comentó: un comentario con los datos de contacto de Neisstech es de la marca.
-  const DE_MARCA = /sac@neisstech\.com|www\.neisstech\.com/i;
-  const msj = (x) => { resumen.msjs++; if (DE_MARCA.test(x.texto || "")) x.de_marca = true; st.push(db.prepare(`INSERT INTO org_msjs (id, red, tipo, pub_id, hilo, padre, autor, autor_id, texto, en, de_marca, estado, datos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(id) DO UPDATE SET texto = excluded.texto, autor = COALESCE(excluded.autor, org_msjs.autor), datos = excluded.datos, de_marca = MAX(org_msjs.de_marca, excluded.de_marca)`).bind(x.id, x.red, x.tipo, x.pub_id || null, x.hilo || null, x.padre || null, x.autor || null, x.autor_id || null, txt(x.texto, 8000), x.en, x.de_marca ? 1 : 0, x.de_marca ? "marca" : "pendiente", JSON.stringify(x.extra || {}))); };
+  const msj = (x) => { resumen.msjs++; st.push(sqlMsj(db, x)); };
 
   // Instagram
   const IG = CUENTAS.instagram;
@@ -141,6 +147,7 @@ export async function recoger(env, por = "cron", { liviano = false } = {}) {
       for (const h of hilos) for (const mm of h.messages?.data || []) {
         const marca = mm.from?.id === PG || mm.from?.id === CUENTAS.instagram;
         const otro = (h.participants?.data || []).find((x) => x.id !== PG && x.id !== CUENTAS.instagram);
+        if (otro?.id) st.push(db.prepare("UPDATE org_msjs SET hilo = ? WHERE hilo = ?").bind(h.id, "c_" + otro.id));
         msj({ id: `${red === "facebook" ? "fbm" : "igm"}_${mm.id}`, red, tipo: "mensaje", hilo: h.id, autor: mm.from?.name || mm.from?.username, autor_id: mm.from?.id, texto: mm.message, en: mm.created_time, de_marca: marca, extra: { contacto_id: otro?.id, contacto: otro?.name || otro?.username } });
       }
     });
@@ -404,7 +411,7 @@ export async function responderYoutube(env, m, texto) {
   return r.error ? { error: "YouTube respondió: " + r.error.message } : { id: r.id };
 }
 
-// ── Meta en tiempo real (webhooks): un comentario o mensaje nuevo dispara una recolección (máximo cada 2 min) ──
+// ── Meta en tiempo real (webhooks): cada comentario o privado nuevo llega con su contenido y se guarda al instante ──
 export async function webhookMeta(env, req, ctx) {
   const url = new URL(req.url);
   if (req.method === "GET") {   // verificación al suscribir
@@ -416,9 +423,50 @@ export async function webhookMeta(env, req, ctx) {
   const k = await crypto.subtle.importKey("raw", encU.encode(env.META_APP_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const esperado = "sha256=" + [...new Uint8Array(await crypto.subtle.sign("HMAC", k, encU.encode(cuerpo)))].map((x) => x.toString(16).padStart(2, "0")).join("");
   if ((req.headers.get("X-Hub-Signature-256") || "") !== esperado) return new Response("Firma inválida", { status: 401 });
-  const u = await env.DB.prepare("SELECT en FROM org_corridas ORDER BY id DESC LIMIT 1").first();
-  if (!u || Date.now() - new Date(u.en) > 2 * 60e3) ctx.waitUntil(recoger(env, "tiempo real", { liviano: true }));
+  let d; try { d = JSON.parse(cuerpo); } catch { return new Response("ok", { status: 200 }); }
+  ctx.waitUntil(guardarAviso(env, d).catch((e) => console.log("webhook", e.message)));
   return new Response("ok", { status: 200 });
+}
+
+// Guarda lo que trae el aviso, sin consultar a Meta. Única consulta: el nombre de un contacto de privados que no conocemos.
+// Los ids son los mismos que usa la recolección (igc_, fbc_, fbm_, igm_ + id de Meta), así que nada se duplica.
+export async function guardarAviso(env, d) {
+  const db = env.DB, st = [], PG = CUENTAS.pagina, IG = CUENTAS.instagram, plano = (t) => new Date(t > 1e12 ? t : t * 1000).toISOString();
+  for (const e of d.entry || []) {
+    // Comentarios: Instagram (field comments) y Facebook (field feed, item comment)
+    for (const c of e.changes || []) {
+      const v = c.value || {};
+      if (d.object === "instagram" && c.field === "comments" && v.id) {
+        const marca = v.from?.id === IG || v.from?.username === "neisstech";
+        st.push(sqlMsj(db, { id: "igc_" + v.id, red: "instagram", tipo: "comentario", pub_id: v.media?.id ? "ig_" + v.media.id : null, padre: v.parent_id ? "igc_" + v.parent_id : null, autor: v.from?.username, autor_id: v.from?.id, texto: v.text, en: new Date().toISOString(), de_marca: marca, extra: { comment_id: v.id } }));
+      }
+      if (d.object === "page" && c.field === "feed" && v.item === "comment" && v.comment_id) {
+        if (v.verb === "remove") { st.push(db.prepare("UPDATE org_msjs SET estado = 'archivado' WHERE id = ? AND estado = 'pendiente'").bind("fbc_" + v.comment_id)); continue; }
+        if (v.verb !== "add" && v.verb !== "edited") continue;
+        st.push(sqlMsj(db, { id: "fbc_" + v.comment_id, red: "facebook", tipo: "comentario", pub_id: v.post_id ? "fb_" + v.post_id : null, padre: v.parent_id && v.parent_id !== v.post_id ? "fbc_" + v.parent_id : null, autor: v.from?.name, autor_id: v.from?.id, texto: v.message, en: v.created_time ? plano(v.created_time) : new Date().toISOString(), de_marca: v.from?.id === PG, extra: { comment_id: v.comment_id } }));
+      }
+    }
+    // Privados: Messenger (object page) e Instagram Direct (object instagram)
+    for (const m of e.messaging || []) {
+      if (!m.message?.mid) continue;
+      const red = d.object === "instagram" ? "instagram" : "facebook", eco = !!m.message.is_echo;
+      const contacto = eco ? m.recipient?.id : m.sender?.id;
+      const prev = await db.prepare("SELECT hilo, autor FROM org_msjs WHERE tipo = 'mensaje' AND red = ? AND (autor_id = ? OR json_extract(datos, '$.contacto_id') = ?) AND hilo IS NOT NULL ORDER BY en DESC LIMIT 1").bind(red, contacto, contacto).first();
+      let nombre = prev ? (await db.prepare("SELECT autor FROM org_msjs WHERE tipo = 'mensaje' AND red = ? AND autor_id = ? AND autor IS NOT NULL LIMIT 1").bind(red, contacto).first())?.autor || null : null;
+      if (!prev && contacto) {   // contacto nuevo: una consulta para su nombre
+        const r = await fetch(`${G}/${contacto}?fields=${red === "instagram" ? "username,name" : "name"}&access_token=${encodeURIComponent(env.META_PAGE_TOKEN || "")}`).then((x) => x.json()).catch(() => ({}));
+        nombre = r.username || r.name || null;
+      }
+      const adj = (m.message.attachments || []).map((a) => a.type).join(", ");
+      st.push(sqlMsj(db, { id: `${red === "facebook" ? "fbm" : "igm"}_${m.message.mid}`, red, tipo: "mensaje", hilo: prev?.hilo || "c_" + contacto, autor: eco ? "Neisstech" : nombre, autor_id: m.sender?.id, texto: m.message.text || (adj ? `[${adj}]` : ""), en: plano(m.timestamp || Date.now()), de_marca: eco, extra: { contacto_id: contacto, contacto: nombre } }));
+    }
+  }
+  if (st.length) await db.batch(st);
+  // Un comentario nuestro cierra el pendiente al que responde (igual que en la recolección).
+  await db.prepare(`UPDATE org_msjs SET estado = 'respondido', respondido_en = COALESCE(respondido_en, (SELECT MIN(r.en) FROM org_msjs r WHERE r.padre = org_msjs.id AND r.de_marca = 1)), respondido_por = COALESCE(respondido_por, 'En la red')
+    WHERE estado = 'pendiente' AND EXISTS (SELECT 1 FROM org_msjs r WHERE r.padre = org_msjs.id AND r.de_marca = 1)`).run();
+  await db.prepare("INSERT OR REPLACE INTO docs (tipo, id, datos) VALUES ('config', 'org_ultimo_aviso', ?)").bind(JSON.stringify({ en: new Date().toISOString(), objeto: d.object, n: st.length })).run().catch(() => {});
+  return st.length;
 }
 
 // ── YouTube sin credenciales: el listado completo del canal (videos y shorts) como lo carga la página de YouTube ──

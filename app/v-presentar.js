@@ -326,21 +326,27 @@ export function slideRecorrido(P, piezas) {
   // 9-dic (Max): el recorrido se ve como un EMBUDO literal, por fases (bandas que se angostan) y, de cada fase, salen sus ramas hacia el lado.
   const { camino, ramas, propio } = recorridoDe(P, piezas), nC = camino.length, dur = 0.35 * nC + 0.3;
   const e = (ruta, v, tag, ph, cls = "") => propio ? ed(ruta, v, `<${tag}${cls ? ` class="${cls}"` : ""}>${esc(v || "")}</${tag}>`, { tag, ph }) : `<${tag}${cls ? ` class="${cls}"` : ""}>${esc(v || "")}</${tag}>`;
-  const ALTO = 640, H = ALTO / nC, CX = 430, W0 = 840, W1 = 420, ancho = (k) => W0 - (W0 - W1) * (k / nC), XR = 900;
+  const ALTO = 640, H = ALTO / nC, CX = 470, W0 = 900, W1 = 520, ancho = (k) => W0 - (W0 - W1) * (k / nC), XR = 960;
+  // 9-dic (Max: «deberían seguir una línea»): todos los textos parten en la misma vertical, dentro del borde de la banda más angosta.
+  const X0 = CX - W1 / 2 + 30, ANCHO_T = W1 - 60;
   const bandas = camino.map((c, k) => { const wt = ancho(k), wb = ancho(k + 1), d = (wt - wb) / 2, luz = 52 - k * (22 / Math.max(nC - 1, 1));
     return `<div class="emb-b${k === nC - 1 ? " fin" : ""}" style="--i:${k};left:${CX - wt / 2}px;top:${k * H}px;width:${wt}px;height:${H - 6}px;clip-path:polygon(0 0,100% 0,calc(100% - ${d}px) 100%,${d}px 100%);background:hsl(214 96% ${luz}%)">
-      <div class="emb-t" style="padding:0 ${d + 26}px"><span class="emb-n">${k + 1}</span><div>${e(`maria.camino.${k}.t`, c.t, "b", "Fase")}${e(`maria.camino.${k}.d`, c.d, "p", "Qué pasa")}</div></div></div>`; }).join("");
+      <div class="emb-t" style="left:${X0 - (CX - wt / 2)}px;width:${ANCHO_T}px"><span class="emb-n">${k + 1}</span><div>${e(`maria.camino.${k}.t`, c.t, "b", "Fase")}${e(`maria.camino.${k}.d`, c.d, "p", "Qué pasa")}</div></div></div>`; }).join("");
   // Las ramas se apilan a la derecha sin taparse: cada una quiere quedar a la altura de su fase; si choca con la anterior, baja.
   const lista = ramas.map((r, j) => ({ ...r, j, k: +r.desde })).filter((r) => r.k >= 0 && r.k < nC).sort((a, b) => a.k - b.k || a.j - b.j);
   let piso = -1e9; const lineas = [];
   const ramasH = lista.map((r, q) => { const k = r.k, yb = k * H + (H - 6) / 2, xb = CX + (ancho(k) + ancho(k + 1)) / 4 - 6;
-    const alto = 34 + 19 * Math.max(1, Math.ceil(String(r.va || "").length / 60)), top = Math.max(yb - alto / 2, piso + 10); piso = top + alto;
-    const yc = top + alto / 2; lineas.push(`<path d="M${xb} ${yb} H${XR - 40} L${XR} ${yc}" style="--i:${k};--q:${q}"/>`);
-    return `<div class="emb-r" style="--i:${k};--q:${q};left:${XR}px;top:${top}px;min-height:${alto}px">${e(`maria.ramas.${r.j}.cuando`, r.cuando, "em", "Si…")}${e(`maria.ramas.${r.j}.va`, r.va, "p", "Adónde va")}</div>`; }).join("")
+    const alto = 34 + 19 * Math.max(1, Math.ceil(String(r.va || "").length / 56)), top = Math.max(yb - alto / 2, piso + 12); piso = top + alto;
+    const yc = top + alto / 2; lineas.push(`<path data-q="${q}" data-xb="${xb}" data-yb="${yb}" d="M${xb} ${yb} H${XR - 40} L${XR} ${yc}" style="--i:${k};--q:${q}"/>`);
+    return `<div class="emb-r" data-q="${q}" data-yb="${yb}" style="--i:${k};--q:${q};left:${XR}px;top:${top}px">${e(`maria.ramas.${r.j}.cuando`, r.cuando, "em", "Si…")}${e(`maria.ramas.${r.j}.va`, r.va, "p", "Adónde va")}</div>`; }).join("")
     + `<svg class="emb-s" width="${XR + 2}" height="${ALTO}">${lineas.join("")}</svg>`;
   return { html: `<div class="sl rc emb">${hdr(P.titulo, "Recorrido")}<div class="rc-w" style="--n:${nC};--dur:${dur}s"><div class="rc-top"><div class="mp-k">Embudo del lead</div><button class="rc-rep" data-rep title="Ver de nuevo">${icon("play", 14)} Ver de nuevo</button></div>
       <div class="emb-g" style="height:${ALTO}px">${bandas}${ramasH}</div></div></div>`,
-    wire: (sl) => { const b = sl.querySelector("[data-rep]"), w = sl.querySelector(".rc-w"); if (b) b.onclick = (ev) => { ev.stopPropagation(); w.classList.remove("anima"); void w.offsetWidth; w.classList.add("anima"); }; requestAnimationFrame(() => w.classList.add("anima")); } };
+    wire: (sl) => { const b = sl.querySelector("[data-rep]"), w = sl.querySelector(".rc-w"); if (b) b.onclick = (ev) => { ev.stopPropagation(); w.classList.remove("anima"); void w.offsetWidth; w.classList.add("anima"); };
+      // Las ramas se reacomodan con su alto real: cada una lo más cerca de su fase, sin tocarse (12 px) y sin salirse por abajo.
+      const cajas = [...sl.querySelectorAll(".emb-r")]; let piso2 = -1e9; const pos = cajas.map((c) => { const h = c.offsetHeight, t = Math.max(+c.dataset.yb - h / 2, piso2 + 12); piso2 = t + h; return [c, t, h]; });
+      const sobra = Math.max(0, piso2 - ALTO); pos.forEach(([c, t, h]) => { const t2 = Math.max(0, t - sobra); c.style.top = t2 + "px"; const pa = sl.querySelector(`.emb-s path[data-q="${c.dataset.q}"]`); if (pa) pa.setAttribute("d", `M${pa.dataset.xb} ${pa.dataset.yb} H${XR - 40} L${XR} ${t2 + h / 2}`); });
+      requestAnimationFrame(() => w.classList.add("anima")); } };
 }
 
 // ── Motor del deck ──

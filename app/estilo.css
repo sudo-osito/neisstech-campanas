@@ -1350,3 +1350,7 @@ svg.lg { flex: none; display: block; }
 .sl.cov3.contra .c3-foto img { transform: scale(1.4); transform-origin: 80% 50%; }
 .sl.cov3.contra .c3-foto img { transform-origin: 100% 45%; } .sl.cov3.contra h1 { font-size: 92px; } .sl.cov3.contra .c3-mid { max-width: 640px; }
 .sl.cov3.contra .c3-foto img { transform: scale(1.2); } .sl.cov3.contra h1 { font-size: 84px; }
+/* Embudo: textos alineados a una misma vertical (9-dic, Max) */
+.sl.rc.emb .emb-t { position: absolute; top: 50%; transform: translateY(-50%); justify-content: flex-start; }
+.sl.rc.emb .emb-t p { max-width: none; }
+.sl.rc.emb .emb-r { width: 480px; }
