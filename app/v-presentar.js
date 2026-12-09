@@ -114,7 +114,7 @@ const zonaRiesgo = () => `<div class="zr" aria-hidden="true">
     <div class="zr-s"><i></i><i></i><i></i><i></i><em>Área segura</em></div></div>`;
 function slidePieza(p, i, total, P) {
   const med = mediosDe(p);
-  const est = { v: 0, zona: true };
+  const est = { v: 0, zona: false };   // 9-dic (Max): la zona de riesgo parte apagada
   const html = `<div class="sl pz5"><div class="pz-esc"></div><aside class="pz-lado">
       <div class="pz-k">Pieza ${i + 1} de ${total} · ${FMT[p.formato] || ""}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
       <div class="pz-ctl"></div>
