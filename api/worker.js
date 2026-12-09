@@ -14,7 +14,7 @@
 //   GET  /p/:token · POST /p/:token/comentar · POST /p/:token/decision   vista de gerencia, sin clave
 //   POST /mcp                        servidor MCP para Claude (Bearer IA_TOKEN): leer planes y métricas, dejar sugerencias
 //   /org/*                           Sistema Orgánico (redes, bandeja y respuestas): ver organico.js
-//   cron 10:40 UTC                   recolección diaria de redes
+//   cron 10:40 UTC                   recolección diaria de redes; cada 30 min solo la bandeja
 import * as ORG from "./organico.js";
 import * as MARIA from "./maria.js";
 const ORIGENES = ["https://sudo-osito.github.io", "http://localhost:4400"];
@@ -343,7 +343,7 @@ export default {
       if (p === "/actualizar" && req.method === "GET") { const pe = await env.DB.prepare("SELECT datos FROM docs WHERE tipo = 'config' AND id = 'pedido'").first(); const ing = await env.DB.prepare("SELECT en FROM ingestas ORDER BY id DESC LIMIT 1").first(); return json({ pedido: pe ? JSON.parse(pe.datos) : null, ultima: ing?.en || null }, 200, o); }
       if (p === "/org" && req.method === "GET") return json(await ORG.datos(env), 200, o);
       if (p === "/org/actualizar" && req.method === "POST") {
-        const u = await env.DB.prepare("SELECT en FROM org_corridas ORDER BY id DESC LIMIT 1").first();
+        const u = await env.DB.prepare("SELECT en FROM org_corridas WHERE por != 'bandeja' ORDER BY id DESC LIMIT 1").first();
         if (u && Date.now() - new Date(u.en) < 10 * 60e3) return json({ error: "Se actualizó hace menos de 10 minutos" }, 429, o);
         return json({ ok: true, ...(await ORG.recoger(env, por)) }, 200, o);
       }
@@ -359,5 +359,6 @@ export default {
       return json({ error: "Error interno", detalle: String(e?.message || e).slice(0, 300) }, 500, o);
     }
   },
-  async scheduled(ev, env, ctx) { ctx.waitUntil(ORG.recoger(env, "cron")); },
+  // 10:40 UTC: recolección completa. Cada 30 min: solo la bandeja (los privados se responden dentro de 24 h).
+  async scheduled(ev, env, ctx) { ctx.waitUntil(ev.cron === "40 10 * * *" ? ORG.recoger(env, "cron") : ORG.recoger(env, "cron", { liviano: true })); },
 };

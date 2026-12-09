@@ -39,8 +39,13 @@ async function intento(permisos, clave, fn) {
 }
 
 // ── Recolección ───────────────────────────────────────────────────────────────
-export async function recoger(env, por = "cron") {
+// liviano: solo la bandeja (comentarios y privados), cada 30 min. Salta métricas, YouTube, LinkedIn y TikTok, y no vuelve a
+// consultar lo que en la última corrida faltó por permiso (eso lo revisa la corrida completa diaria o «Actualizar ahora»).
+export async function recoger(env, por = "cron", { liviano = false } = {}) {
   const db = env.DB, f = hoyCL(), st = [], permisos = {}, resumen = { pubs: 0, msjs: 0 }, vigentes = {};
+  const previa = liviano ? await db.prepare("SELECT permisos FROM org_corridas WHERE por != 'bandeja' ORDER BY id DESC LIMIT 1").first() : null;
+  const antes = previa ? JSON.parse(previa.permisos || "{}") : {};
+  const saltar = (clave) => liviano && antes[clave]?.falta === true;
   const cuenta = (red, d) => st.push(db.prepare("INSERT OR REPLACE INTO org_cuentas (red, fecha, seguidores, siguiendo, publicaciones, datos) VALUES (?,?,?,?,?,?)").bind(red, f, d.seguidores ?? null, d.siguiendo ?? null, d.publicaciones ?? null, JSON.stringify(d.extra || {})));
   const pub = (p) => { resumen.pubs++; st.push(db.prepare("INSERT OR REPLACE INTO org_pubs (id, red, fecha, tipo, texto, enlace, miniatura, datos) VALUES (?,?,?,?,?,?,?,?)").bind(p.id, p.red, p.fecha, p.tipo, txt(p.texto, 4000), p.enlace || "", p.miniatura || "", JSON.stringify(p.extra || {}))); };
   const pubDia = (id, m) => st.push(db.prepare("INSERT OR REPLACE INTO org_pub_dia (pub_id, fecha, likes, comentarios, compartidos, guardados, vistas, alcance, interacciones) VALUES (?,?,?,?,?,?,?,?,?)").bind(id, f, m.likes ?? null, m.comentarios ?? null, m.compartidos ?? null, m.guardados ?? null, m.vistas ?? null, m.alcance ?? null, m.interacciones ?? null));
@@ -62,7 +67,7 @@ export async function recoger(env, por = "cron") {
     pubDia("ig_" + m.id, { likes: m.like_count, comentarios: m.comments_count });
   }
   // Métricas por publicación (alcance, guardados, compartidos, vistas): necesitan instagram_manage_insights.
-  if (medios?.length) await intento(permisos, "ig_metricas_pub", async () => {
+  if (medios?.length && !liviano) await intento(permisos, "ig_metricas_pub", async () => {
     for (const m of medios) {
       const met = m.media_product_type === "REELS" || m.media_type === "VIDEO" ? "reach,saved,shares,views,total_interactions" : "reach,saved,shares,total_interactions";
       const d = await graph(env, `${m.id}/insights`, { metric: met });
@@ -71,7 +76,7 @@ export async function recoger(env, por = "cron") {
     }
   });
   // Cuenta: alcance diario, visitas al perfil y público (necesitan instagram_manage_insights).
-  await intento(permisos, "ig_metricas_cuenta", async () => {
+  if (!liviano) await intento(permisos, "ig_metricas_cuenta", async () => {
     const d = await graph(env, `${IG}/insights`, { metric: "reach,profile_views,accounts_engaged,total_interactions,website_clicks", period: "day", metric_type: "total_value" });
     const v = Object.fromEntries((d.data || []).map((x) => [x.name, x.total_value?.value ?? x.values?.at(-1)?.value]));
     st.push(db.prepare("INSERT OR REPLACE INTO org_cuenta_dia (red, fecha, datos) VALUES ('instagram', ?, ?)").bind(f, JSON.stringify(v)));
@@ -85,12 +90,14 @@ export async function recoger(env, por = "cron") {
       const cs = await todasLasPaginas(env, `${m.id}/comments`, { fields: "id,text,timestamp,username,from,like_count,replies{id,text,timestamp,username,from}", limit: "50" }, 5);
       for (const c of cs) {
         const marca = (c.username || c.from?.username) === perfil?.username;
+        if (c.username || c.from?.username) resumen.ig_con_usuario = true;
         msj({ id: "igc_" + c.id, red: "instagram", tipo: "comentario", pub_id: "ig_" + m.id, autor: c.username || c.from?.username, autor_id: c.from?.id, texto: c.text, en: c.timestamp, de_marca: marca, extra: { comment_id: c.id, likes: c.like_count } });
         for (const r of c.replies?.data || []) msj({ id: "igc_" + r.id, red: "instagram", tipo: "comentario", pub_id: "ig_" + m.id, padre: "igc_" + c.id, autor: r.username || r.from?.username, autor_id: r.from?.id, texto: r.text, en: r.timestamp, de_marca: (r.username || r.from?.username) === perfil?.username, extra: { comment_id: r.id } });
       }
     }
   });
-  permisos.ig_usuario_comentario = { ok: false, falta: true, nota: "Sin instagram_manage_comments Meta no entrega quién comentó ni deja responder." };
+  // Con instagram_manage_comments Meta entrega el usuario de cada comentario (y deja responder).
+  permisos.ig_usuario_comentario = resumen.ig_con_usuario ? { ok: true } : { ok: false, falta: true, nota: "Sin instagram_manage_comments Meta no entrega quién comentó ni deja responder." };
 
   // Facebook
   const PG = CUENTAS.pagina;
@@ -99,13 +106,13 @@ export async function recoger(env, por = "cron") {
   const posts = await intento(permisos, "fb_publicaciones", () => todasLasPaginas(env, `${PG}/published_posts`, { fields: "id,created_time,message,story,full_picture,permalink_url,status_type", limit: "100" }));
   if (posts) vigentes.facebook = posts.map((p) => "fb_" + p.id);
   for (const p of posts || []) pub({ id: "fb_" + p.id, red: "facebook", fecha: p.created_time, tipo: /video/.test(p.status_type || "") ? "video" : /photo/.test(p.status_type || "") ? "imagen" : "texto", texto: p.message || p.story, enlace: p.permalink_url, miniatura: p.full_picture, extra: { post_id: p.id, status: p.status_type, es_cambio_perfil: !p.message && /updated their (cover|profile)/.test(p.story || "") } });
-  await intento(permisos, "fb_metricas_pub", async () => {
+  if (!liviano) await intento(permisos, "fb_metricas_pub", async () => {
     for (const p of posts || []) {
       const d = await graph(env, p.id, { fields: "reactions.summary(true).limit(0),comments.summary(true).limit(0),shares" });
       pubDia("fb_" + p.id, { likes: d.reactions?.summary?.total_count, comentarios: d.comments?.summary?.total_count, compartidos: d.shares?.count ?? 0 });
     }
   });
-  await intento(permisos, "fb_comentarios", async () => {
+  if (!saltar("fb_comentarios")) await intento(permisos, "fb_comentarios", async () => {
     for (const p of posts || []) {
       const cs = await todasLasPaginas(env, `${p.id}/comments`, { fields: "id,message,created_time,from,comment_count,comments{id,message,created_time,from}", limit: "50", filter: "toplevel" }, 5);
       for (const c of cs) {
@@ -116,7 +123,7 @@ export async function recoger(env, por = "cron") {
   });
   // Mensajes privados (Messenger e Instagram Direct): pages_messaging / instagram_manage_messages.
   for (const [red, plat, clave] of [["facebook", "messenger", "fb_mensajes"], ["instagram", "instagram", "ig_mensajes"]]) {
-    await intento(permisos, clave, async () => {
+    if (!saltar(clave)) await intento(permisos, clave, async () => {
       const hilos = await todasLasPaginas(env, `${PG}/conversations`, { platform: plat, fields: "id,updated_time,participants,messages.limit(25){id,message,created_time,from,to}", limit: "50" }, 5);
       for (const h of hilos) for (const mm of h.messages?.data || []) {
         const marca = mm.from?.id === PG || mm.from?.id === CUENTAS.instagram;
@@ -127,6 +134,7 @@ export async function recoger(env, por = "cron") {
   }
 
   // YouTube conectado por OAuth: todo el canal, comentarios y métricas. Si no, el feed público.
+  if (!liviano) {
   const ytOk = await intento(permisos, "yt_oauth", async () => { if (!(await recogerYoutube(env, { pub, pubDia, cuenta, msj, st, f }))) throw new FaltaPermiso("YouTube sin conectar"); return true; });
   if (!ytOk) {
   // YouTube sin credenciales: TODOS los videos y shorts del canal (listado de la página), con fecha exacta desde «player»
@@ -181,9 +189,10 @@ export async function recoger(env, por = "cron") {
   });
   permisos.linkedin = { ok: false, falta: true, nota: "Historial completo, impresiones, comentarios y responder necesitan la Community Management API." };
   permisos.tiktok = { ok: false, falta: true, nota: "Seguidores, me gusta, comentarios y audiencia necesitan la Display API de TikTok." };
+  }
 
-  for (const [red, ids] of Object.entries(vigentes)) if (ids.length) st.push(db.prepare("DELETE FROM org_pubs WHERE red = ? AND id NOT IN (SELECT value FROM json_each(?))").bind(red, JSON.stringify(ids)));
-  st.push(db.prepare("INSERT INTO org_corridas (en, por, resumen, permisos) VALUES (?,?,?,?)").bind(ahora(), por, JSON.stringify(resumen), JSON.stringify(permisos)));
+  if (!liviano) for (const [red, ids] of Object.entries(vigentes)) if (ids.length) st.push(db.prepare("DELETE FROM org_pubs WHERE red = ? AND id NOT IN (SELECT value FROM json_each(?))").bind(red, JSON.stringify(ids)));
+  st.push(db.prepare("INSERT INTO org_corridas (en, por, resumen, permisos) VALUES (?,?,?,?)").bind(ahora(), liviano ? "bandeja" : por, JSON.stringify(resumen), JSON.stringify(liviano ? { ...antes, ...permisos } : permisos)));
   await lote(db, st);
   // Un comentario nuestro (respondido desde la red) cierra el pendiente al que responde.
   await db.prepare(`UPDATE org_msjs SET estado = 'respondido', respondido_en = COALESCE(respondido_en, (SELECT MIN(r.en) FROM org_msjs r WHERE r.padre = org_msjs.id AND r.de_marca = 1)), respondido_por = COALESCE(respondido_por, 'En la red')
@@ -227,7 +236,8 @@ export async function responder(env, b, por) {
   if (m.tipo === "comentario" && m.red === "instagram") { ruta = `${d.comment_id}/replies`; cuerpo = { message: texto }; }
   else if (m.tipo === "comentario" && m.red === "facebook") { ruta = `${d.comment_id}/comments`; cuerpo = { message: texto }; }
   else if (m.tipo === "mensaje") {
-    if (Date.now() - new Date(m.en) > 24 * 36e5) return { error: "Pasaron más de 24 horas desde su último mensaje: Meta no deja responder por la API fuera de esa ventana. Respóndele desde la app de Meta Business Suite." };
+    const ult = m.hilo ? await env.DB.prepare("SELECT MAX(en) en FROM org_msjs WHERE hilo = ? AND de_marca = 0").bind(m.hilo).first() : null;
+    if (Date.now() - new Date(ult?.en || m.en) > 24 * 36e5) return { error: "Pasaron más de 24 horas desde su último mensaje: Meta no deja responder por la API fuera de esa ventana. Respóndele desde la app de Meta Business Suite." };
     ruta = `${CUENTAS.pagina}/messages`; cuerpo = { recipient: { id: d.contacto_id || m.autor_id }, messaging_type: "RESPONSE", message: { text: texto } };
   } else if (m.red === "youtube" && m.tipo === "comentario") {
     const y = await responderYoutube(env, m, texto);
@@ -394,7 +404,7 @@ export async function webhookMeta(env, req, ctx) {
   const esperado = "sha256=" + [...new Uint8Array(await crypto.subtle.sign("HMAC", k, encU.encode(cuerpo)))].map((x) => x.toString(16).padStart(2, "0")).join("");
   if ((req.headers.get("X-Hub-Signature-256") || "") !== esperado) return new Response("Firma inválida", { status: 401 });
   const u = await env.DB.prepare("SELECT en FROM org_corridas ORDER BY id DESC LIMIT 1").first();
-  if (!u || Date.now() - new Date(u.en) > 2 * 60e3) ctx.waitUntil(recoger(env, "tiempo real"));
+  if (!u || Date.now() - new Date(u.en) > 2 * 60e3) ctx.waitUntil(recoger(env, "tiempo real", { liviano: true }));
   return new Response("ok", { status: 200 });
 }
 

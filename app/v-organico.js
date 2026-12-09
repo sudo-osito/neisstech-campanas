@@ -113,6 +113,7 @@ function puedeResponder(O, c) {
   if (c.tipo === "mensaje") return true;
   if (c.red === "instagram") return O.msjs.some((x) => x.red === "instagram" && x.autor && !x.de_marca);
   if (c.red === "facebook") return !!O.permisos.fb_comentarios?.ok;
+  if (c.red === "youtube") return !!O.permisos.yt_oauth?.ok;
   return false;
 }
 let teclas = null;
