@@ -1223,6 +1223,7 @@ svg.lg { flex: none; display: block; }
 .sl.ml2 .ml2-fase b { font: 600 calc(20px * var(--k))/1.25 var(--display); color: var(--ink); }
 .sl.ml2 .ml2-f p { margin: 0; font: 400 calc(16.5px * var(--k))/1.45 var(--body); color: var(--ink-2); text-wrap: pretty; }
 .sl.ml2 .ml2-f p.ml2-obj { font-weight: 600; color: var(--ink); }
+.sl.ml2 .ml2-f p.ml2-ej { font-style: italic; color: var(--ink); border-left: 3px solid var(--blue); padding-left: 14px; }
 .sl .st small { font: 500 24px var(--body); color: var(--muted); letter-spacing: 0; margin-left: 12px; }
 
 /* Mejora 2.0 · Test María (9-dic): solo un botón; el número se cambia con un clic */
@@ -1237,9 +1238,6 @@ svg.lg { flex: none; display: block; }
 .sl.maria3 .m3-tel-f { display: flex; gap: 12px; align-items: center; }
 .sl.maria3 .m3-tel-i { font: 700 52px/1 var(--display); width: 520px; text-align: center; padding: 10px 14px; border: 2px solid var(--blue); border-radius: 14px; color: var(--ink); }
 .sl.maria3 .m3-ok { border: 0; background: var(--ink); color: #fff; font: 600 18px var(--body); padding: 18px 22px; border-radius: 12px; cursor: pointer; }
-.sl.maria3 .m3-casos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; max-width: 760px; }
-.sl.maria3 .m3-caso { border: 1px solid var(--line, #e6e8ec); background: #fff; color: var(--ink, #181818); font: 500 14px var(--body); padding: 9px 16px; border-radius: 999px; cursor: pointer; }
-.sl.maria3 .m3-caso.on { background: var(--ink, #181818); color: #fff; border-color: var(--ink, #181818); }
 .sl.maria3 .m3-go { margin-top: 26px; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 12px; background: var(--blue); color: #fff; font: 700 24px var(--display); padding: 24px 48px; border-radius: 999px; box-shadow: 0 18px 40px rgba(5,108,242,.32); transition: transform .15s, box-shadow .15s; }
 .sl.maria3 .m3-go:hover:not([disabled]) { transform: translateY(-2px); box-shadow: 0 22px 48px rgba(5,108,242,.4); }
 .sl.maria3 .m3-go[disabled] { opacity: .55; cursor: default; }
@@ -1488,3 +1486,15 @@ svg.lg { flex: none; display: block; }
 .deck .nt-o button { all: unset; cursor: pointer; display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #1A2130; font-size: 13.5px; color: #C7CED9; }
 .deck .nt-o button:hover { background: #232C3E; } .deck .nt-o button b { color: #fff; } .deck .nt-o button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck .bar .nt-w { display: contents; } .deck .bar .nt-n { background: var(--blue); color: #fff; border-radius: 99px; padding: 0 7px; font-size: 11.5px; margin-left: 4px; }
+
+/* Test María por caso, ordenado por momento del recorrido (9-dic) */
+.sl.maria3 .m3-b { display: grid; grid-template-columns: 1fr 560px; gap: 72px; min-height: 0; }
+.sl.maria3 .m3-cs { align-self: center; display: grid; gap: 22px; }
+.sl.maria3 .m3-kc { font: 600 14px var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.sl.maria3 .m3-g { display: grid; gap: 8px; }
+.sl.maria3 .m3-gt { font: 700 15px var(--body); color: var(--blue); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.sl.maria3 .m3-caso { all: unset; cursor: pointer; display: grid; grid-template-columns: 26px 1fr; column-gap: 12px; row-gap: 2px; padding: 12px 16px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; }
+.sl.maria3 .m3-caso i { grid-row: span 2; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--faint); margin-top: 3px; box-sizing: border-box; }
+.sl.maria3 .m3-caso b { font: 600 19px var(--display); color: var(--ink); } .sl.maria3 .m3-caso span { font-size: 15px; color: var(--muted); line-height: 1.35; }
+.sl.maria3 .m3-caso:hover { border-color: var(--blue-mid); }
+.sl.maria3 .m3-caso.on { border-color: var(--blue); background: var(--blue-soft); } .sl.maria3 .m3-caso.on i { border: 6px solid var(--blue); }

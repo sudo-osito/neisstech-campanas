@@ -216,16 +216,20 @@ async function pedirLlamada(P, piezas, api, caso = "formulario") {
 function slideMaria(P, piezas, api) {
   const est = { flujos: null, enviando: false, res: null, editando: false, caso: "formulario" };
   // 9-dic (Max): probar a María en cada caso del recorrido (María llama a cumplir su objetivo en ese caso).
-  const CASOS = [["formulario", "Envió el formulario"], ["abandono", "No terminó el formulario"], ["dias", "No contestó los días anteriores"], ["remarketing", "Remarketing"], ["no_show", "No llegó a la reunión"]];
-  const html = `<div class="sl maria3">${hdr(P.titulo, "María")}<div class="m3"><div class="mp-k">Test María</div><div class="m3-c"></div></div></div>`;
+  // 9-dic (Max: "más limpio y estructurado"): los casos van agrupados por momento del recorrido y cada uno dice cuándo pasa.
+  // Días siguientes y remarketing no son lo mismo: en el primero María sigue llamando; en el segundo ya terminaron las llamadas.
+  const GRUPOS = [["Primer contacto", [["formulario", "Envió el formulario", "Recién dejó sus datos: María lo llama al tiro."], ["abandono", "Dejó el formulario a medias", "Alcanzó a dejar su teléfono y se fue."]]],
+    ["Seguimiento", [["dias", "Sigue sin contestar", "Va en los días siguientes: María lo vuelve a llamar, uno por día."], ["remarketing", "Terminaron las llamadas", "Pasó a remarketing: María lo retoma después de días sin respuesta."]]],
+    ["Reunión", [["no_show", "No llegó a la reunión", "María lo llama para saber qué pasó y ofrecerle otro horario."]]]];
+  const html = `<div class="sl maria3">${hdr(P.titulo, "María")}<div class="m3"><div class="mp-k">Test María</div><div class="m3-b"><div class="m3-c"></div><div class="m3-cs"></div></div></div></div>`;
   const wire = async (sl) => {
-    const c = sl.querySelector(".m3-c");
+    const c = sl.querySelector(".m3-c"), cs = sl.querySelector(".m3-cs");
     const flujo = () => flujoPara(P, est.flujos || []);
     const pinta = () => {
       const tel = telGuardado();
+      cs.innerHTML = `<div class="m3-kc">¿En qué momento del recorrido?</div>${GRUPOS.map(([g, xs]) => `<div class="m3-g"><div class="m3-gt">${g}</div>${xs.map(([k, n, d]) => `<button class="m3-caso ${est.caso === k ? "on" : ""}" data-caso="${k}"><i></i><b>${n}</b><span>${d}</span></button>`).join("")}</div>`).join("")}`;
       c.innerHTML = `<p class="m3-q">María llama a</p>
         ${est.editando ? `<form class="m3-tel-f"><input class="m3-tel-i" value="${esc(telBonito(tel))}" inputmode="tel" aria-label="Número al que llama María"><button class="m3-ok">Listo</button></form>` : `<button class="m3-tel" title="Cambiar el número">${esc(telBonito(tel))}<span>${icon("editar", 18)}</span></button>`}
-        <div class="m3-casos">${CASOS.map(([k, n]) => `<button class="m3-caso ${est.caso === k ? "on" : ""}" data-caso="${k}">${n}</button>`).join("")}</div>
         <button class="m3-go" ${est.enviando || !flujo() ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : `${icon("fono", 22)} Llámame`}</button>
         ${est.res ? `<div class="m3-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? "María está llamando." : esc(est.res.error)}</div>` : ""}
         ${tel !== TEL_MAX && !est.editando ? `<button class="m3-def">Volver al número de Max</button>` : ""}`;
@@ -235,7 +239,7 @@ function slideMaria(P, piezas, api) {
         if (!/^569\d{8}$/.test(x)) { est.res = { error: "Tiene que ser un celular de Chile: +56 9 y 8 dígitos." }; est.editando = false; pinta(); return; }
         try { localStorage.setItem("nt-mk-tel-maria", "+" + x); } catch {} est.editando = false; est.res = null; pinta(); });
       fTel?.querySelector("input").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { est.editando = false; pinta(); } });
-      c.querySelectorAll(".m3-caso").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); est.caso = b.dataset.caso; est.res = null; pinta(); }));
+      cs.querySelectorAll(".m3-caso").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); est.caso = b.dataset.caso; est.res = null; pinta(); }));
       c.querySelector(".m3-def")?.addEventListener("click", (e) => { e.stopPropagation(); try { localStorage.removeItem("nt-mk-tel-maria"); } catch {} est.res = null; pinta(); });
       c.querySelector(".m3-go").onclick = async (e) => {
         e.stopPropagation(); est.enviando = true; est.res = null; pinta();
@@ -273,7 +277,7 @@ function slideTextos(p, i, total, P) {
 }
 
 // ── María (Mejora 2.0, 9-dic, Max): tres láminas. El plan (objetivo y cómo habla), qué se hace con cada lead (caso → qué se
-// hace, directo y sin vueltas) y la estructura de la llamada (cada fase con su objetivo, qué se hace y para qué sirve; sin
+// hace, directo y sin vueltas) y la estructura de la llamada (9-dic, Max: en vez de para qué sirve, un ejemplo de lo que dice María; cada fase con su objetivo, qué se hace y el ejemplo; sin
 // frases de ejemplo). Vive en P.maria y se edita en la sección María del plan o con «Editar textos».
 const mariaVisible = (P) => EDITA || !!(P.maria && (P.maria.objetivo || P.maria.llamada?.length || P.maria.casos?.length));
 const lineas = (t) => String(t || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
@@ -300,11 +304,11 @@ const numPaso = (t, k) => { const m2 = String(t || "").match(/^\s*(\d+[a-z]?)\s*
 function slideMariaLlamada(P) {
   const R = P.maria || {}, ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [];
   return { html: `<div class="sl mp ml2">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">Estructura de llamada</div>
-      <div class="ml2-tab"><div class="ml2-h"><span>Fase</span><span>Objetivo</span><span>Qué se hace</span><span>Para qué sirve</span></div>
+      <div class="ml2-tab"><div class="ml2-h"><span>Fase</span><span>Objetivo</span><span>Qué se hace</span><span>Cómo lo dice María</span></div>
       ${ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k); return `<div class="ml2-f"><div class="ml2-fase"><i>${esc(nu)}</i>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(ti)}</b>`, { tag: "b", ph: "Fase" })}</div>
         ${ed(`maria.llamada.${k}.objetivo`, x.objetivo, `<p class="ml2-obj">${esc(x.objetivo || "")}</p>`, { tag: "p", multi: true, cls: "ml2-obj", ph: "Objetivo" })}
         ${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d || "")}</p>`, { tag: "p", multi: true, ph: "Qué se hace" })}
-        ${ed(`maria.llamada.${k}.sirve`, x.sirve, `<p>${esc(x.sirve || "")}</p>`, { tag: "p", multi: true, ph: "Para qué sirve" })}</div>`; }).join("")}</div></div></div></div>`,
+        ${ed(`maria.llamada.${k}.ejemplo`, x.ejemplo, `<p class="ml2-ej">${esc(x.ejemplo || "")}</p>`, { tag: "p", multi: true, cls: "ml2-ej", ph: "Ejemplo de lo que dice María" })}</div>`; }).join("")}</div></div></div></div>`,
     wire: (sl) => encajar(sl.querySelector(".mp-g")) };
 }
 function slideMariaObjeciones(P) {
