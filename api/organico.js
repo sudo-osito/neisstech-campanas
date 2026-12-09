@@ -67,13 +67,25 @@ export async function recoger(env, por = "cron", { liviano = false } = {}) {
     pubDia("ig_" + m.id, { likes: m.like_count, comentarios: m.comments_count });
   }
   // Métricas por publicación (alcance, guardados, compartidos, vistas): necesitan instagram_manage_insights.
+  // Una sola consulta en lote a Meta (hasta 50 por lote): Cloudflare permite 50 consultas externas por ejecución y
+  // una por publicación dejaba sin cupo a YouTube, LinkedIn y TikTok.
   if (medios?.length && !liviano) await intento(permisos, "ig_metricas_pub", async () => {
-    for (const m of medios) {
-      const met = m.media_product_type === "REELS" || m.media_type === "VIDEO" ? "reach,saved,shares,views,total_interactions" : "reach,saved,shares,total_interactions";
-      // Las publicaciones de antes de que la cuenta fuera de empresa no tienen métricas (Meta 100, subcódigo 2108006): se saltan.
-      let d; try { d = await graph(env, `${m.id}/insights`, { metric: met }); } catch (e) { if (e instanceof FaltaPermiso) throw e; continue; }
-      const v = Object.fromEntries((d.data || []).map((x) => [x.name, x.values?.[0]?.value ?? x.total_value?.value]));
-      pubDia("ig_" + m.id, { likes: m.like_count, comentarios: m.comments_count, alcance: v.reach, guardados: v.saved, compartidos: v.shares, vistas: v.views, interacciones: v.total_interactions });
+    for (let i = 0; i < medios.length; i += 50) {
+      const grupo = medios.slice(i, i + 50);
+      const batch = grupo.map((m) => ({ method: "GET", relative_url: `${m.id}/insights?metric=${m.media_product_type === "REELS" || m.media_type === "VIDEO" ? "reach,saved,shares,views,total_interactions" : "reach,saved,shares,total_interactions"}` }));
+      const r = await fetch(G + "/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ access_token: env.META_PAGE_TOKEN || "", batch: JSON.stringify(batch) }) });
+      const res = await r.json();
+      if (!Array.isArray(res)) { const e = res.error || {}; if ([10, 200].includes(e.code)) throw new FaltaPermiso(e.message); throw new Error(`Meta ${e.code}: ${e.message}`); }
+      let conPermiso = 0;
+      res.forEach((x, k) => {
+        const m = grupo[k], d = (() => { try { return JSON.parse(x?.body || "{}"); } catch { return {}; } })();
+        // Las publicaciones de antes de que la cuenta fuera de empresa no tienen métricas (Meta 100, subcódigo 2108006): se saltan.
+        if (d.error) { if (d.error.code === 10) conPermiso--; return; }
+        conPermiso++;
+        const v = Object.fromEntries((d.data || []).map((z) => [z.name, z.values?.[0]?.value ?? z.total_value?.value]));
+        pubDia("ig_" + m.id, { likes: m.like_count, comentarios: m.comments_count, alcance: v.reach, guardados: v.saved, compartidos: v.shares, vistas: v.views, interacciones: v.total_interactions });
+      });
+      if (conPermiso < 0) throw new FaltaPermiso("Application does not have permission for this action");
     }
   });
   // Cuenta: alcance diario, visitas al perfil y público (necesitan instagram_manage_insights).
