@@ -17,6 +17,7 @@
 //   cron 10:40 UTC                   recolección diaria de redes; cada 30 min solo la bandeja
 import * as ORG from "./organico.js";
 import * as MARIA from "./maria.js";
+import * as FLUJO from "./flujo.js";
 import * as AGENDA from "./agenda.js";
 const ORIGENES = ["https://sudo-osito.github.io", "http://localhost:4400"];
 const TIPOS = new Set(["plan", "informe", "costos", "ficha", "config"]);
@@ -333,6 +334,7 @@ export default {
       }
       if (p === "/destino" && req.method === "GET") { const r = await MARIA.destino(url.searchParams.get("u") || ""); return json(r, r.error ? 400 : 200, o); }
       if (p === "/maria/flujos" && req.method === "GET") { const r = await MARIA.flujos(env); return json(r, r.error ? 503 : 200, o); }
+      if (p === "/flujo/estado" && req.method === "GET") { const r = await FLUJO.estado(env, url.searchParams.get("servicio") || ""); return json(r, r.error ? 400 : 200, o); }
       if (p === "/maria/probar" && req.method === "POST") { const r = await MARIA.probar(env, await cuerpo(), por); return json(r, r.error ? 400 : 200, o); }
       // Actualizar las métricas a mano: se deja un pedido y el recolector del Mac lo toma (revisa cada 2 minutos)
       if (p === "/actualizar" && req.method === "POST") {

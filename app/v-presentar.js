@@ -5,6 +5,7 @@ import { medioURL, miniURL, topHooks, puntaje, verZonas, ubicacionesPlan } from 
 import { slidesInforme } from "./v-informes.js";
 import { simulado, zonasHTML, zonasDoble, medioHTML, conectarVideos, UBIC } from "./afiche.js";
 import { logo } from "./logos-redes.js";
+import { slideFlujo } from "./flujo-mapa.js";
 
 const API = "https://neisstech-campanas-api.maxpino.workers.dev";
 const FMT = { video: "Video", estatico: "Estático", carrusel: "Carrusel" };
@@ -40,7 +41,8 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
   if (mariaVisible(P)) { out.push(slideMariaPlan(P), slideMariaCasos(P), slideMariaLlamada(P)); if (P.maria?.objeciones?.length) out.push(slideMariaObjeciones(P)); }
   if (api && piezas.length) out.push(slideMaria(P, piezas, api));
-  if (piezas.length || EDITA) out.push(slideRecorrido(P, piezas));
+  // 9-dic (Max): el flujo se ve como un lienzo explorable de todo lo que funciona hoy (reemplaza al embudo).
+  if (piezas.length || EDITA) out.push(slideFlujo(P, { api, hdr, llamar: (caso) => pedirLlamada(P, piezas, api, caso) }));
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
   out.push(contraportada(P, piezas));
@@ -189,15 +191,32 @@ const FLUJO_DE = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pint
 // y queda guardado en este navegador; por defecto, el de Max.
 const TEL_MAX = "+56998029260";
 const telBonito = (t) => t.replace(/^\+569(\d{4})(\d{4})$/, "+56 9 $1 $2");
+// La llamada de prueba (la usan Test María y el lienzo del flujo). Entra como lo haría un lead real de esta campaña: por la
+// landing si la campaña tiene landing; si no, directo al flujo del producto. Devuelve { cancelado } si la persona no confirma.
+let FLUJOS_M = null;
+const flujosMaria = async (api) => (FLUJOS_M ||= (await api("/maria/flujos")).flujos || []);
+const flujoPara = (P, f) => { const landing = /landing/i.test(P.tecnica?.destino || "Landing") && P.tecnica?.url; return (landing && f.find((x) => x.general)) || f.find((x) => x.nombre === "Directo a " + FLUJO_DE[P.servicio]) || f.find((x) => x.general); };
+const telGuardado = () => { try { return localStorage.getItem("nt-mk-tel-maria") || TEL_MAX; } catch { return TEL_MAX; } };
+async function pedirLlamada(P, piezas, api, caso = "formulario") {
+  const fl = flujoPara(P, await flujosMaria(api)); if (!fl) return { error: "No encontré el flujo de María para esta campaña." };
+  const p = piezas[0], tel = telGuardado(), esMax = tel === TEL_MAX;
+  let nombre = "";
+  if (!esMax) { try { nombre = localStorage.getItem("nt-mk-nom-" + tel) || ""; } catch {} nombre = prompt("¿Cómo se llama la persona que va a contestar?", nombre) || ""; if (!nombre.trim()) return { cancelado: true }; try { localStorage.setItem("nt-mk-nom-" + tel, nombre.trim()); } catch {} }
+  if (!confirm(`María va a llamar ahora al ${telBonito(tel)}. ¿Sigo?`)) return { cancelado: true };
+  const cuerpo = { flujo: fl.id, tel, nombre, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p?.nombre || "", landing: P.tecnica?.url || "", caso };
+  const r = await api("/maria/probar", { method: "POST", body: cuerpo });
+  if (!r.crear) return r;
+  if (!confirm(`El ${telBonito(tel)} no está en Nexor. Crear el contacto de prueba cuesta cerca de US$1 (una sola vez). ¿Lo creo y llamo?`)) return { cancelado: true };
+  return api("/maria/probar", { method: "POST", body: { ...cuerpo, crear: true } });
+}
 function slideMaria(P, piezas, api) {
   const est = { flujos: null, enviando: false, res: null, editando: false, caso: "formulario" };
   // 9-dic (Max): probar a María en cada caso del recorrido (María llama a cumplir su objetivo en ese caso).
   const CASOS = [["formulario", "Envió el formulario"], ["abandono", "No terminó el formulario"], ["dias", "No contestó los días anteriores"], ["remarketing", "Remarketing"], ["no_show", "No llegó a la reunión"]];
-  const telGuardado = () => { try { return localStorage.getItem("nt-mk-tel-maria") || TEL_MAX; } catch { return TEL_MAX; } };
   const html = `<div class="sl maria3">${hdr(P.titulo, "María")}<div class="m3"><div class="mp-k">Test María</div><div class="m3-c"></div></div></div>`;
   const wire = async (sl) => {
     const c = sl.querySelector(".m3-c");
-    const flujo = () => { const f = est.flujos || [], landing = /landing/i.test(P.tecnica?.destino || "Landing") && P.tecnica?.url; return (landing && f.find((x) => x.general)) || f.find((x) => x.nombre === "Directo a " + FLUJO_DE[P.servicio]) || f.find((x) => x.general); };
+    const flujo = () => flujoPara(P, est.flujos || []);
     const pinta = () => {
       const tel = telGuardado();
       c.innerHTML = `<p class="m3-q">María llama a</p>
@@ -215,21 +234,13 @@ function slideMaria(P, piezas, api) {
       c.querySelectorAll(".m3-caso").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); est.caso = b.dataset.caso; est.res = null; pinta(); }));
       c.querySelector(".m3-def")?.addEventListener("click", (e) => { e.stopPropagation(); try { localStorage.removeItem("nt-mk-tel-maria"); } catch {} est.res = null; pinta(); });
       c.querySelector(".m3-go").onclick = async (e) => {
-        e.stopPropagation(); const p = piezas[0], tel = telGuardado(), esMax = tel === TEL_MAX;
-        let nombre = "";
-        if (!esMax) { try { nombre = localStorage.getItem("nt-mk-nom-" + tel) || ""; } catch {} nombre = prompt("¿Cómo se llama la persona que va a contestar?", nombre) || ""; if (!nombre.trim()) return; try { localStorage.setItem("nt-mk-nom-" + tel, nombre.trim()); } catch {} }
-        if (!confirm(`María va a llamar ahora al ${telBonito(tel)}. ¿Sigo?`)) return;
-        const cuerpo = { flujo: flujo().id, tel, nombre, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p?.nombre || "", landing: P.tecnica?.url || "", caso: est.caso };
-        est.enviando = true; est.res = null; pinta();
-        try { est.res = await api("/maria/probar", { method: "POST", body: cuerpo });
-          if (est.res.crear) { est.res = null;
-            if (confirm(`El ${telBonito(tel)} no está en Nexor. Crear el contacto de prueba cuesta cerca de US$1 (una sola vez). ¿Lo creo y llamo?`)) est.res = await api("/maria/probar", { method: "POST", body: { ...cuerpo, crear: true } }); } }
-        catch (er) { est.res = { error: er.message }; }
-        est.enviando = false; pinta();
+        e.stopPropagation(); est.enviando = true; est.res = null; pinta();
+        const r = await pedirLlamada(P, piezas, api, est.caso).catch((er) => ({ error: er.message }));
+        est.enviando = false; est.res = r?.cancelado ? null : r; pinta();
       };
     };
     pinta();
-    if (!est.flujos) { try { est.flujos = (await api("/maria/flujos")).flujos || []; } catch (e) { est.flujos = []; est.res = { error: e.message }; } pinta(); }
+    if (!est.flujos) { try { est.flujos = await flujosMaria(api); } catch (e) { est.flujos = []; est.res = { error: e.message }; } pinta(); }
   };
   return { html, wire };
 }
