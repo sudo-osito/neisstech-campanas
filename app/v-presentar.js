@@ -40,9 +40,9 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
 
   if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
-  if (mariaVisible(P)) { out.push(slideMariaPlan(P), slideMariaLlamada(P)); if (P.maria?.objeciones?.length) out.push(slideMariaObjeciones(P)); }
+  if (mariaVisible(P)) { out.push(slideMariaPlan(P), slideMariaCasos(P), slideMariaLlamada(P)); if (P.maria?.objeciones?.length) out.push(slideMariaObjeciones(P)); }
   if (api && piezas.length) out.push(slideMaria(P, piezas, api, M));
-  if (piezas.length) { const r = hoja("Resumen"); r.cierre = true; out.push(r); }
+  if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
   out.push(contraportada(P, piezas));
   return out;
@@ -55,7 +55,7 @@ export function contextoPrevio(M, P) {
 }
 const nombreServ = (M, P) => (M ? m.nombreServicio(M, P.servicio) : P.servicio_nombre || P.servicio);
 // Medios de una pieza, ordenados 9:16 → 4:5 → resto, en el formato que entiende el marco simulado
-const mediosDe = (p) => [...(p.medios || [])].sort((a, b) => ORDEN_R.indexOf(a.ratio) - ORDEN_R.indexOf(b.ratio)).map((md) => ({ tipo: md.tipo?.startsWith("video") ? "video" : "imagen", src: medioURL(md.clave), mini: miniURL(md.clave), w: md.w, h: md.h, ratio: md.ratio }));
+const mediosDe = (p) => [...(p.medios || [])].sort((a, b) => ORDEN_R.indexOf(a.ratio) - ORDEN_R.indexOf(b.ratio)).map((md) => ({ tipo: md.tipo?.startsWith("video") ? "video" : "imagen", src: medioURL(md.clave), mini: miniURL(md.clave), ...(md.tipo?.startsWith("video") ? { poster: miniURL(md.clave) } : {}), w: md.w, h: md.h, ratio: md.ratio }));
 const ORDEN_R = ["9:16", "4:5", "1:1", "16:9"];
 const DONDE = { "9:16": ["ig-reels", "Reels y Stories"], "4:5": ["ig-feed", "Feed"], "1:1": ["ig-feed", "Feed"] };
 const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || topHooks(p)[0]?.texto || p.nombre || "", cta: "Más información" });
@@ -63,11 +63,11 @@ const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: 
 // Todas las piezas juntas en 9:16, con sus zonas de riesgo
 function slidePiezas(piezas, P, titulo = "Las piezas") {
   const rev = (P.revisiones || []).at(-1);
-  return `<div class="sl hoja2">${hdr(P.titulo, titulo)}<div class="bodyy"><h2 class="st">${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</h2>
+  return `<div class="sl hoja2">${hdr(P.titulo, titulo)}<div class="bodyy"><h2 class="st">${titulo === "Resumen de creativos" ? `Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small>` : piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</h2>
     <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
       return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}</div>
         <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><span>${FMT[p.formato] || ""} · ${[...new Set((p.medios || []).map((x) => x.ratio))].join(" y ") || "sin versión"}</span></figcaption></figure>`; }).join("")}</div></div>
-    ${rev && titulo === "Resumen" ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
+    ${rev && titulo === "Resumen de creativos" ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
 }
 // Contraportada: cierra con la misma foto y el nombre de la campaña, sin más texto.
 function contraportada(P, piezas) {
@@ -91,14 +91,18 @@ function portada(P, piezas, M) {
     <div class="cv-img">${img}</div></div>` };
 }
 
-// La pieza, interactiva: el creativo grande al centro y, a la derecha, la columna para configurarlo: versión, ubicación
-// (solo donde se publica la campaña) y qué se ve encima. El video se reproduce con su línea de tiempo.
-const NOMBRE_UBIC = (k) => `${{ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[UBIC[k].red]} · ${UBIC[k].t}`;
-const ZU = new Set(["ig-reels", "ig-stories", "fb-reels", "fb-stories"]);
-const VERT = ["ig-reels", "ig-stories", "fb-reels", "fb-stories", "tt", "yt-shorts"], CUAD = ["ig-feed", "fb-feed", "li-feed"];
-function slidePieza(p, i, total, P, api) {
-  const med = mediosDe(p), adId = p.meta?.ad_id, plan = ubicacionesPlan(P);
-  const est = { v: 0, u: null, zonas: true, meta: false, ui: true, real: false };
+// La pieza (Mejora 2.0, 9-dic, Max): solo el creativo y sus resoluciones, sin interfaz de la red. El único interruptor es la
+// zona de riesgo: la regla única de Meta para 9:16 desde marzo de 2026 (Reels y Stories de IG y FB): 14 % arriba, 35 % abajo y
+// 6 % a cada costado. Fuera del área segura el creativo se oscurece con un rayado fino; el área segura lleva marcas de esquina
+// y las cotas en el margen. En 4:5 (Feed) la interfaz va fuera del creativo: no hay zona.
+const ZR = { arriba: 14, abajo: 35, lado: 6 };
+const zonaRiesgo = () => `<div class="zr" aria-hidden="true">
+    <div class="zr-b zr-t"><span><b>${ZR.arriba} %</b> perfil y cámara</span></div><div class="zr-b zr-d"><span><b>${ZR.abajo} %</b> texto, botón y perfil del anuncio</span></div>
+    <div class="zr-b zr-l"></div><div class="zr-b zr-r"></div>
+    <div class="zr-s"><i></i><i></i><i></i><i></i><em>Área segura</em></div></div>`;
+function slidePieza(p, i, total, P) {
+  const med = mediosDe(p);
+  const est = { v: 0, zona: true };
   const html = `<div class="sl pz5"><div class="pz-esc"></div><aside class="pz-lado">
       <div class="pz-k">Pieza ${i + 1} de ${total} · ${FMT[p.formato] || ""}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
       <div class="pz-ctl"></div>
@@ -106,32 +110,16 @@ function slidePieza(p, i, total, P, api) {
   const wire = (sl) => {
     const ctl = sl.querySelector(".pz-ctl"), esc2 = sl.querySelector(".pz-esc");
     if (!med.length) { esc2.innerHTML = `<div class="vacio">Creativo pendiente</div>`; return; }
-    const pinta = async () => {
-      const md = med[est.v], base = md.ratio === "9:16" ? VERT : CUAD;
-      let lista = base.filter((k) => plan.includes(k)); if (!lista.length) lista = base.filter((k) => UBIC[k].red === "instagram" || UBIC[k].red === "facebook");
-      if (!lista.includes(est.u)) est.u = lista[0];
-      const redes = [...new Set(lista.map((k) => UBIC[k].red))], redAct = UBIC[est.u].red, formatos = lista.filter((k) => UBIC[k].red === redAct);
-      const u = UBIC[est.u], puedeReal = !!(adId && api && u.meta);
+    const pinta = () => {
+      const md = med[est.v], vertical = md.ratio === "9:16", ar = vertical ? "9/16" : md.ratio === "4:5" ? "4/5" : (md.w && md.h ? `${md.w}/${md.h}` : "1/1");
       const grupo = (t, cuerpo) => `<div class="pz-g"><span>${t}</span>${cuerpo}</div>`;
-      ctl.innerHTML = (med.length > 1 ? grupo("Versión", `<div class="pz-seg">${med.map((x, k) => `<button data-v="${k}" class="${k === est.v ? "on" : ""}"><b>${esc(x.ratio)}</b><small>${x.w ? `${x.w}×${x.h}` : ""}</small></button>`).join("")}</div>`) : "")
-        + grupo("Red", `<div class="pz-seg">${redes.map((r) => `<button data-red="${r}" class="${r === redAct ? "on" : ""}"><span class="pz-red">${logo(r, 16)}${{ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[r]}</span></button>`).join("")}</div>`)
-        + (formatos.length > 1 ? grupo("Formato", `<div class="pz-seg">${formatos.map((k) => `<button data-u="${k}" class="${k === est.u ? "on" : ""}"><b>${esc(UBIC[k].t)}</b></button>`).join("")}</div>`) : "")
-        + grupo("Ver", `<div class="pz-sw">${u.zona ? `<button data-t="zonas" class="${est.zonas ? "on" : ""}"><i></i>Zonas de riesgo</button>${u.zona && ZU.has(est.u) ? `<button data-t="meta" class="${est.meta ? "on" : ""}"><i></i>Regla general de Meta</button>` : ""}` : ""}<button data-t="ui" class="${est.ui && !est.real ? "on" : ""}"><i></i>Interfaz de la red</button>${puedeReal ? `<button data-t="real" class="${est.real ? "on" : ""}"><i></i>Vista real de Meta</button>` : ""}</div>${u.zona ? "" : `<small class="pz-nota">En el Feed la interfaz va fuera del creativo.</small>`}`);
-      const pieza = { anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || topHooks(p)[0]?.texto || p.nombre || "", cta: "Más información" };
-      if (est.real && puedeReal) {
-        const [w, h] = u.meta; const k = Math.min(1.4, 800 / h);
-        esc2.innerHTML = `<div class="pc-real" style="width:${w * k}px;height:${h * k}px"><div style="transform:scale(${k});transform-origin:0 0;width:${w}px;height:${h}px"><div class="pv-carga">Cargando la vista de Meta…</div></div></div>`;
-        try { const r = await api(`/vista/${adId}?u=${est.u}`); esc2.querySelector(".pc-real > div").innerHTML = `<iframe src="${esc(r.src)}" width="${w}" height="${h}" scrolling="no" title="Vista previa de Meta"></iframe>${u.marco === "9:16" ? `<div class="${est.zonas ? "" : "sinzonas"} ${est.meta ? "ver-meta" : ""}" style="position:absolute;inset:0">${zonasDoble(u.zona)}</div>` : ""}`; }
-        catch { esc2.querySelector(".pc-real > div").innerHTML = `<div class="pv-carga">Meta no entregó la vista</div>`; }
-      } else {
-        const marco = est.ui ? simulado(pieza, est.u) : `<div class="af-tel"><div class="${u.marco === "9:16" ? "af-full" : "af-media"}" style="aspect-ratio:${md.ratio === "9:16" && u.marco !== "9:16" ? "4/5" : u.marco.replace(":", "/")}">${medioHTML(md)}${zonasDoble(u.zona)}</div></div>`;
-        esc2.innerHTML = `<div class="pc-tel ${est.zonas ? "" : "sinzonas"} ${est.meta ? "ver-meta" : ""} ${u.marco === "9:16" ? "v" : "c"}">${marco}</div>`;
-        conectarVideos(esc2);
-      }
+      ctl.innerHTML = grupo("Resolución", `<div class="pz-seg">${med.map((x, k) => `<button data-v="${k}" class="${k === est.v ? "on" : ""}"><b>${esc(x.ratio)}</b><small>${x.w ? `${x.w}×${x.h}` : ""}</small></button>`).join("")}</div>`)
+        + `<div class="pz-sw"><button data-t="zona" class="${est.zona && vertical ? "on" : ""}" ${vertical ? "" : "disabled"}><i></i>Zona de riesgo</button>
+           <small class="pz-nota">${vertical ? `Meta tapa el ${ZR.arriba} % de arriba, el ${ZR.abajo} % de abajo y el ${ZR.lado} % de cada costado en Reels y Stories.` : "En el Feed (4:5) la interfaz va fuera del creativo: no hay zona de riesgo."}</small></div>`;
+      esc2.innerHTML = `<div class="pc-tel ${vertical ? "v" : "c"} ${est.zona && vertical ? "" : "sinzonas"}"><div class="af-tel"><div class="af-full" style="aspect-ratio:${ar}">${medioHTML(md)}${vertical ? zonaRiesgo() : ""}</div></div></div>`;
+      conectarVideos(esc2);
       ctl.querySelectorAll("[data-v]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.v = +b.dataset.v; pinta(); }));
-      ctl.querySelectorAll("[data-u]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.u = b.dataset.u; pinta(); }));
-      ctl.querySelectorAll("[data-red]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const mismo = UBIC[est.u].t; est.u = lista.find((k) => UBIC[k].red === b.dataset.red && UBIC[k].t === mismo) || lista.find((k) => UBIC[k].red === b.dataset.red); pinta(); }));
-      ctl.querySelectorAll("[data-t]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const t = b.dataset.t; if (t === "real") est.real = !est.real; else if (t === "ui") { est.ui = est.real ? true : !est.ui; est.real = false; } else if (t === "meta") est.meta = !est.meta; else est.zonas = !est.zonas; pinta(); }));
+      ctl.querySelectorAll("[data-t]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.zona = !est.zona; pinta(); }));
     };
     pinta();
   };
@@ -239,16 +227,26 @@ function slideTextos(p, i, total, P) {
 </div>`;
 }
 
-// ── María: el plan de la campaña (objetivo, cómo habla, qué recibe cada lead) y la llamada (guion y objeciones) ──
-// Vive en P.maria; se escribe y corrige en la misma presentación con «Editar textos».
-const mariaVisible = (P) => EDITA || !!(P.maria && (P.maria.objetivo || P.maria.llamada?.length));
+// ── María (Mejora 2.0, 9-dic, Max): tres láminas. El plan (objetivo y cómo habla), qué se hace con cada lead (caso → qué se
+// hace, directo y sin vueltas) y la estructura de la llamada (cada fase con su objetivo, qué se hace y para qué sirve; sin
+// frases de ejemplo). Vive en P.maria y se edita en la sección María del plan o con «Editar textos».
+const mariaVisible = (P) => EDITA || !!(P.maria && (P.maria.objetivo || P.maria.llamada?.length || P.maria.casos?.length));
 const lineas = (t) => String(t || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+// Los planes viejos tenían «flujos» ({t, cuando, d}); se leen como casos hasta que alguien los reescriba
+export const casosMaria = (R = {}) => R.casos?.length ? R.casos : (R.flujos || []).map((f) => ({ caso: f.t || "", accion: [f.cuando, f.d].filter(Boolean).join(". ") }));
 function slideMariaPlan(P) {
-  const R = P.maria || {}, fl = R.flujos?.length ? R.flujos : EDITA ? [{}] : [];
-  return { html: `<div class="sl mp">${hdr(P.titulo, "María")}<div class="mp-g"><div class="mp-izq"><div class="mp-k">El plan de María</div>
-      ${ed("maria.objetivo", R.objetivo, `<div class="mp-obj">${lineas(R.objetivo).map((l, k) => `<p class="${k ? "" : "uno"}">${esc(l)}</p>`).join("")}</div>`, { multi: true, cls: "mp-obj", ph: "Qué cuenta como éxito" })}
-      <div class="mp-t">Cómo habla</div>${ed("maria.voz", R.voz, `<ul class="mp-voz">${lineas(R.voz).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`, { multi: true, cls: "mp-voz", ph: "Una regla por línea" })}</div>
-    <div class="mp-der"><div class="mp-t">Qué hace con cada lead</div><div class="mp-fl">${fl.map((f, k) => `<div class="mp-f"><div class="mp-fh">${ed(`maria.flujos.${k}.t`, f.t, `<b>${esc(f.t)}</b>`, { tag: "b", ph: "Quién" })}${ed(`maria.flujos.${k}.cuando`, f.cuando, `<em>${esc(f.cuando)}</em>`, { tag: "em", ph: "Qué hace" })}</div>${ed(`maria.flujos.${k}.d`, f.d, `<p>${esc(f.d)}</p>`, { tag: "p", ph: "Detalle" })}</div>`).join("")}</div></div></div></div>`, wire: (sl) => encajar(sl.querySelector(".mp-g")) };
+  const R = P.maria || {}, voz = lineas(R.voz);
+  return { html: `<div class="sl mp mp2">${hdr(P.titulo, "María")}<div class="mp-g"><div class="mp-izq"><div class="mp-k">El plan de María</div>
+      <div class="mp-t">Objetivo</div>${ed("maria.objetivo", R.objetivo, `<div class="mp-obj">${lineas(R.objetivo).map((l, k) => `<p class="${k ? "" : "uno"}">${esc(l)}</p>`).join("")}</div>`, { multi: true, cls: "mp-obj", ph: "Qué cuenta como éxito" })}</div>
+    <div class="mp-der"><div class="mp-t">Cómo habla</div>${ed("maria.voz", R.voz, `<ol class="mp-voz ${voz.length > 6 ? "dos" : ""}">${voz.map((l) => `<li>${esc(l)}</li>`).join("")}</ol>`, { multi: true, cls: "mp-voz", ph: "Una regla por línea" })}</div></div></div>`, wire: (sl) => encajar(sl.querySelector(".mp-g")) };
+}
+function slideMariaCasos(P) {
+  const R = P.maria || {}, cs = casosMaria(R).length ? casosMaria(R) : EDITA ? [{}] : [];
+  const fuente = R.casos?.length || !R.flujos?.length ? "casos" : null;   // con datos viejos, «Editar textos» no escribe encima: se pasa a casos en el editor
+  const c = (k, campo, v, tag, ph) => fuente ? ed(`maria.casos.${k}.${campo}`, v, `<${tag}>${esc(v)}</${tag}>`, { tag, ph }) : `<${tag}>${esc(v)}</${tag}>`;
+  return { html: `<div class="sl mp mc">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">Qué se hace con cada lead</div>
+      <div class="mc-tab"><div class="mc-h"><span>Caso</span><span>Qué se hace</span></div>${cs.map((x, k) => `<div class="mc-f">${c(k, "caso", x.caso, "b", "Caso")}${c(k, "accion", x.accion, "p", "Qué se hace")}</div>`).join("")}</div></div></div></div>`,
+    wire: (sl) => encajar(sl.querySelector(".mp-g")) };
 }
 // Si el texto no cabe, se achica la letra (hasta 62 %) en vez de cortarse: lo que escribe el equipo puede crecer.
 const encajar = (el) => { if (!el) return; let k = 1; el.style.setProperty("--k", k); while (el.scrollHeight > el.clientHeight + 1 && k > 0.62) { k -= 0.03; el.style.setProperty("--k", k); } };
@@ -256,8 +254,12 @@ const encajar = (el) => { if (!el) return; let k = 1; el.style.setProperty("--k"
 const numPaso = (t, k) => { const m2 = String(t || "").match(/^\s*(\d+[a-z]?)\s*[·.)\-–]\s*(.+)$/i); return m2 ? [m2[1], m2[2]] : [String(k + 1), t || ""]; };
 function slideMariaLlamada(P) {
   const R = P.maria || {}, ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [];
-  return { html: `<div class="sl mp ml">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">La llamada</div>
-      <ol class="ml-pasos ${ll.length > 5 ? "dos" : ""}">${ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k); return `<li><i>${esc(nu)}</i><div>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(ti)}</b>`, { tag: "b", ph: "Etapa" })}${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", multi: true, ph: "Qué dice o pregunta" })}</div></li>`; }).join("")}</ol></div></div></div>`,
+  return { html: `<div class="sl mp ml2">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">Estructura de llamada</div>
+      <div class="ml2-tab"><div class="ml2-h"><span>Fase</span><span>Objetivo</span><span>Qué se hace</span><span>Para qué sirve</span></div>
+      ${ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k); return `<div class="ml2-f"><div class="ml2-fase"><i>${esc(nu)}</i>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(ti)}</b>`, { tag: "b", ph: "Fase" })}</div>
+        ${ed(`maria.llamada.${k}.objetivo`, x.objetivo, `<p class="ml2-obj">${esc(x.objetivo || "")}</p>`, { tag: "p", multi: true, cls: "ml2-obj", ph: "Objetivo" })}
+        ${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d || "")}</p>`, { tag: "p", multi: true, ph: "Qué se hace" })}
+        ${ed(`maria.llamada.${k}.sirve`, x.sirve, `<p>${esc(x.sirve || "")}</p>`, { tag: "p", multi: true, ph: "Para qué sirve" })}</div>`; }).join("")}</div></div></div></div>`,
     wire: (sl) => encajar(sl.querySelector(".mp-g")) };
 }
 function slideMariaObjeciones(P) {

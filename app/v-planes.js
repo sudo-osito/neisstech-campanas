@@ -6,7 +6,7 @@ import { ZONAS, ratioDe } from "./zonas.js";
 import { vistaPrevia } from "./afiche.js";
 import { abrirPanel } from "./panel.js";
 import { API, S as ST } from "./main.js";
-import { deckPlan, contextoPrevio } from "./v-presentar.js";
+import { deckPlan, contextoPrevio, casosMaria } from "./v-presentar.js";
 
 export const ESTADOS = [["borrador", "Borrador"], ["revision", "En revisión"], ["aprobado", "Aprobado"], ["campana", "Campaña"]];
 const ETQ = { borrador: "Borrador", revision: "En revisión", cambios: "Con cambios pedidos", aprobado: "Aprobado", campana: "Campaña en Meta", descartado: "Descartado" };
@@ -161,14 +161,16 @@ export async function editor({ S, M, args, api, nav, render }) {
       ${grupo("Portada de la presentación", `<div class="port-opc">${opcPortada.map((md) => `<button type="button" data-portada="${md.clave}" data-ptipo="${md.tipo}" class="${P.portada?.clave === md.clave ? "on" : ""}" title="${esc(md.de || "")}">${miniHTML(md)}</button>`).join("")}<label class="port-sub">${icon("mas", 16)} Subir<input type="file" id="portfile" accept="image/*,video/*" hidden></label></div>`)}</div>`; };
   // María: lo que hace con los leads de esta campaña y cómo es la llamada. Sale en la presentación (antes de Test María).
   const mariaSec = () => { const R = P.maria || {};
+    // 9-dic (Mejora 2.0): «flujos» pasó a «casos» (caso → qué se hace). Los viejos se convierten al abrir la sección.
+    if (!R.casos?.length && R.flujos?.length) { R.casos = casosMaria(R); delete R.flujos; P.maria = R; }
     const ta = (k, filas, ph) => `<textarea data-mr="${k}" rows="${filas}" placeholder="${esc(ph)}">${esc(R[k] || "")}</textarea>`;
     const lista = (k, cols, vacio) => `<div class="mr-l">${(R[k] || []).map((x, i) => `<div class="mr-f">${cols.map(([c, ph, filas]) => filas ? `<textarea data-mrl="${k}|${i}|${c}" rows="${filas}" placeholder="${esc(ph)}">${esc(x[c] || "")}</textarea>` : `<input data-mrl="${k}|${i}|${c}" value="${esc(x[c] || "")}" placeholder="${esc(ph)}">`).join("")}<div class="mr-acc"><button class="btn sm ghost ic" data-mrmov="${k}|${i}|-1" title="Subir" aria-label="Subir" ${i ? "" : "disabled"}>${icon("subir", 14)}</button><button class="btn sm ghost ic" data-mrmov="${k}|${i}|1" title="Bajar" aria-label="Bajar" ${i < R[k].length - 1 ? "" : "disabled"}>${icon("bajar", 14)}</button><button class="btn sm ghost ic" data-mrdel="${k}|${i}" title="Quitar" aria-label="Quitar">${icon("basura", 14)}</button></div></div>`).join("") || `<p class="small muted">${vacio}</p>`}
       <button class="btn sm" data-mradd="${k}" style="justify-self:start">${icon("mas", 14)} Agregar</button></div>`;
     return `<div class="grps">
       ${grupo("Objetivo", `<div class="form"><div class="fl"><label>Qué cuenta como éxito</label>${ta("objetivo", 4, "La primera línea es el objetivo principal; las siguientes, lo que hace después.")}</div></div>`)}
       ${grupo("Cómo habla", `<div class="form"><div class="fl"><label>Una regla por línea</label>${ta("voz", 8, "Directa, segura y con chispa…")}</div></div>`)}
-      ${grupo("Qué hace con cada lead", lista("flujos", [["t", "Quién (ej.: Envió el formulario)"], ["cuando", "Qué hace (ej.: Llamada inmediata)"], ["d", "Detalle", 2]], "Sin flujos todavía."))}
-      ${grupo("La llamada", lista("llamada", [["t", "Etapa (ej.: Saludo)"], ["d", "Qué dice o pregunta", 3]], "Sin pasos todavía."))}
+      ${grupo("Qué se hace con cada lead", lista("casos", [["caso", "Caso (ej.: Envió el formulario)"], ["accion", "Qué se hace (directo: canal, cuándo y cuántas veces)", 2]], "Sin casos todavía."))}
+      ${grupo("Estructura de llamada", lista("llamada", [["t", "Fase (ej.: 1 · Confirmar con quién habla)"], ["objetivo", "Objetivo de la fase", 2], ["d", "Qué se hace (sin frases de ejemplo)", 2], ["sirve", "Para qué sirve", 2]], "Sin fases todavía."))}
       ${grupo("Objeciones", lista("objeciones", [["t", "El cliente dice…"], ["d", "María responde…", 2]], "Sin objeciones todavía."))}</div>`; };
   const revision = () => `<div class="grid2"><div class="card"><div class="cardhead"><h3>Comentarios</h3><span class="hint">de gerencia y del equipo</span></div><div style="padding:0 var(--s5) var(--s5);display:grid;gap:var(--s3)">
       ${comentarios.map((c) => `<div class="com ${c.resuelto ? "res" : ""}"><div class="hd2"><b>${esc(c.por)}</b><span>${c.rol === "gerencia" ? "gerencia" : "equipo"}</span>${c.pieza ? `<span>· ${esc(P.piezas.find((p) => p.id === c.pieza)?.nombre || "pieza")}</span>` : ""}<span style="margin-left:auto">${hace(c.en)}</span><button class="btn sm ghost" data-res="${c.id}">${c.resuelto ? "Reabrir" : "Resuelto"}</button></div><p>${esc(c.texto)}</p></div>`).join("") || `<p class="muted small">Sin comentarios todavía.</p>`}
