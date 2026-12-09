@@ -17,6 +17,7 @@
 //   cron 10:40 UTC                   recolección diaria de redes; cada 30 min solo la bandeja
 import * as ORG from "./organico.js";
 import * as MARIA from "./maria.js";
+import * as AGENDA from "./agenda.js";
 const ORIGENES = ["https://sudo-osito.github.io", "http://localhost:4400"];
 const TIPOS = new Set(["plan", "informe", "costos", "ficha", "config"]);
 const TROZO = 20 * 1024 * 1024;
@@ -241,6 +242,7 @@ export default {
         }
         return json({ error: "Ruta no encontrada" }, 404, o);
       }
+      if (seg[0] === "agenda" && seg[1]) return AGENDA.ruta(env, req, seg); // 9-dic: reagendar con un toque (link firmado, público)
       if (p === "/org/oauth/google" && req.method === "GET") return ORG.retornoGoogle(env, url);
       if (p === "/org/webhook/meta") return ORG.webhookMeta(env, req, ctx);
       if (req.method === "POST" && p === "/auth") {
@@ -360,5 +362,9 @@ export default {
     }
   },
   // 10:40 UTC: recolección completa. Cada 30 min: solo la bandeja (los privados se responden dentro de 24 h).
-  async scheduled(ev, env, ctx) { ctx.waitUntil(ev.cron === "40 10 * * *" ? ORG.recoger(env, "cron") : ORG.recoger(env, "cron", { liviano: true })); },
+  async scheduled(ev, env, ctx) {
+    ctx.waitUntil(ev.cron === "40 10 * * *" ? ORG.recoger(env, "cron") : ORG.recoger(env, "cron", { liviano: true }));
+    // 9-dic: WhatsApp de antes de la reunión (manipuladores) con el link para reagendar con un toque.
+    if (ev.cron === "*/30 * * * *") ctx.waitUntil(AGENDA.avisosAntes(env, "https://neisstech-campanas-api.maxpino.workers.dev").catch(() => {}));
+  },
 };
