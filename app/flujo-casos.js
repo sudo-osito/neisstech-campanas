@@ -48,6 +48,64 @@ const CARRILES_HOV = [
   { id: "kx", col: 3, t: "Salida", s: "Cierre sin insistir", c: "#B42318", filas: 1 },
 ];
 
+
+// Tipos de llamada (9-dic, Max: "si en la reagendación vuelve a contestar, María no debe empezar con el mismo flujo de antes; hay distintos tipos de
+// llamada, debemos crearlos y tenerlos mapeados"). Cada llamada del plan dice qué tipo es; María recibe la situación (SITUACIÓN) y su memoria.
+const GUION = {
+  primera: { t: "Primera llamada", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["Presentarse y el motivo", "Mira, te habla María, de Neisstech. Te llamaba porque nos dejaste tus datos en una publicación de manipuladores de bobinas. ¿Te acuerdas?"],
+    ["Primera vez o ya conocía", "¿Estás evaluando esto por primera vez o ya conocías la solución?"],
+    ["La reunión: primero el interés, después un horario real", "Lo mejor es verlo en una reunión cortita con uno de nuestros ejecutivos, ¿te parece? … Tengo el jueves a las 10, ¿te sirve?"],
+    ["Solo los datos que faltan", "Oye, me fijé que me falta un dato tuyo, ¿te puedo molestar un poquito?"],
+    ["Confirmar y cerrar", "Ya, listo, quedó el jueves a las 10. Te llega la invitación al correo."]] },
+  abandono: { t: "Primera llamada · dejó el formulario a medias", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["Presentarse y el motivo, sin decir que no terminó", "Mira, te habla María, de Neisstech. Te llamaba porque estuviste viendo nuestra publicación de manipuladores. ¿Te acuerdas?"],
+    ["Sigue como la primera llamada", "Primera vez o ya conocía, la reunión, los datos y el cierre."]] },
+  dias: { t: "Seguimiento · no contestó antes", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["Decir que lo estuvo llamando, sin reproche", "Mira, te habla María, de Neisstech. Te estuve llamando estos días por los manipuladores, ¿te pillo bien ahora?"],
+    ["Retomar desde donde corresponde", "Si nunca hablaron: primera vez o ya conocía. Si ya hablaron (memoria): directo a lo pendiente."],
+    ["La reunión y el cierre", "Igual que la primera llamada."]] },
+  programada: { t: "Llamada que pidió", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["Te llamo como quedamos", "Mira, te habla María, de Neisstech. Te llamo como quedamos, por los manipuladores. ¿Te pillo bien?"],
+    ["Retomar lo último de la memoria", "La otra vez me contaste que mueven tambores en San Miguel y quedamos en ver un horario…"],
+    ["Directo a la reunión", "Tengo el jueves a las 10, ¿te sirve?"],
+    ["Confirmar y cerrar", "Listo, quedó. Te llega la invitación al correo."]] },
+  noshow: { t: "Reagendación · no se conectó", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["El motivo, sin reproche (cambia según el intento)", "A los 15 min: \"Te llamaba porque hoy teníamos la reunión por los manipuladores y no alcanzamos a verte, ¿pasó algo?\" · A la hora: \"Te llamé hace un rato por la reunión de hoy…\" · Al día siguiente: \"Te llamo por la reunión de ayer que no alcanzamos a hacer…\""],
+    ["Escuchar y reaccionar", "Ah, ya, te entiendo, pasa harto."],
+    ["Otra fecha, un horario real (puede ser en semanas)", "¿Te sirve el lunes a las 11?"],
+    ["Confirmar corto", "Listo, quedó el lunes a las 11. Te llega la invitación nueva."]] },
+  cancelo: { t: "Reagendación · canceló", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["El motivo", "Mira, te habla María, de Neisstech. Vi que cancelaste la reunión de los manipuladores, ¿pasó algo?"],
+    ["Según lo que diga", "Si fue la hora: otra fecha. Si cambió algo de fondo: qué cambió y verlo más adelante (en semanas o meses)."],
+    ["Confirmar corto", "Listo, quedó. Te llega la invitación."]] },
+  link: { t: "Reagendación · no eligió hora con el link", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["El motivo", "Mira, te habla María, de Neisstech. Te mandé ayer el link para elegir otra hora de la reunión, ¿la vemos ahora rapidito?"],
+    ["Un horario real", "Tengo el miércoles a las 3, ¿te sirve?"],
+    ["Confirmar corto", "Listo, quedó."]] },
+  remarketing: { t: "Respondió un mensaje de Remarketing", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["Retomar lo que respondió", "Mira, te habla María, de Neisstech. Te llamo porque me respondiste el mensaje del video, ¿qué es lo que mueven ustedes?"],
+    ["Si respondió por el precio especial", "Te dejo anotado el precio especial y lo ves con el ejecutivo en la reunión."],
+    ["La reunión y el cierre", "Tengo el jueves a las 10, ¿te sirve?"]] },
+  derivado: { t: "Le pasaron este número", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["Quién le pasó el número y qué es, en simple", "Mira, te habla María, de Neisstech. Te llamo porque Pedro, de tu empresa, me pasó tu número. Dejaste tus datos por unos equipos para mover carga sin cargar el peso, ¿te acuerdas?"],
+    ["Sigue como la primera llamada", "Primera vez o ya conocía, la reunión (si Pedro ya agendó, invitarlo a sumarse), los datos y el cierre."]] },
+  otra: { t: "Contesta otra persona (dentro de cualquier llamada)", pasos: [
+    ["Quién es", "Ah, ya. ¿Con quién hablo?"],
+    ["Contexto en simple", "Te llamaba porque Juan Pérez dejó este número en una publicación de manipuladores de carga, unos equipos para mover carga sin cargar el peso. ¿Tú trabajas en Farko?"],
+    ["Su cargo y seguir con él", "¿Y qué cargo tienes? … ¿Ahí mueven ese tipo de cargas?"],
+    ["Siempre el contacto correcto", "Oye, y para no perderle la pista a Juan, ¿me pasas su número o su correo?"]] },
+};
+const CON = (g, x = {}) => ({ guion: GUION[g], ...x });
 const P = (id, l, c, f, t, r, d, x = {}) => ({ id, l, c, f, t, r, d, est: "activo", ...x });
 const PROP = (x = {}) => ({ est: "propuesta", ...x });
 const VUELVE = (x = {}) => ({ est: "propuesta", ...x });
@@ -59,14 +117,14 @@ const PASOS_HOV = [
   P("abandono", "e", 2, 0, "Deja el formulario a medias", "Alcanzó a dejar su teléfono", ["Se crea el contacto con lo que escribió."], { prueba: { caso: "abandono" } }),
   P("abandono_correo", "e", 3, 0, "Solo dejó su correo", "Sin teléfono", ["Le llega un correo corto de María y entra a Remarketing por correo."]),
   P("whatsapp", "e", 0, 1, "Entrada 2: escribe por WhatsApp", "Directo, sin formulario", ["María Recepción le pregunta qué busca y, si es de manipuladores, sigue María Hovmand sin que se note."]),
-  P("abandono_seq", "e", 2, 1, "Le escribimos por WhatsApp", "Si no contesta en 3 h, lo llamamos", ["Saludo corto. Si contesta, sigue por ahí; si no, María lo llama a las 3 horas (9 a 17 h)."], { msg: "Hola Juan, soy María de Neisstech, ¿cómo estás?" }),
+  P("abandono_seq", "e", 2, 1, "Le escribimos por WhatsApp", "Si no contesta en 3 h, lo llamamos", ["Saludo corto. Si contesta, sigue por ahí; si no, María lo llama a las 3 horas (9 a 17 h)."], { msg: "Hola Juan, soy María de Neisstech, ¿cómo estás?" , guion: GUION.abandono }),
   P("abandono_form", "e", 3, 1, "Vuelve y lo termina", "María lo llama al tiro", ["Se le trata como un formulario completo."]),
 
-  P("llamada1", "c", 1, 0, "María lo llama", "Al tiro, a cualquier hora", ["Confirma con quién habla, se presenta con el motivo y espera."], { msg: "Hola, ¿hablo con Juan Pérez?", prueba: { caso: "formulario" } , llega: "Primera vez: sus datos del formulario (empresa, cargo, correo), qué anuncio vio y la ficha del producto. Si ya hubo contacto antes, su MEMORIA y retoma desde ahí." }),
+  P("llamada1", "c", 1, 0, "María lo llama", "Al tiro, a cualquier hora", ["Confirma con quién habla, se presenta con el motivo y espera."], { msg: "Hola, ¿hablo con Juan Pérez?", prueba: { caso: "formulario" } , llega: "Primera vez: sus datos del formulario (empresa, cargo, correo), qué anuncio vio y la ficha del producto. Si ya hubo contacto antes, su MEMORIA y retoma desde ahí." , guion: GUION.primera }),
 
   P("conversa", "v", 1, 0, "Contesta y conversan", "Primera vez o ya conocía", ["Le pregunta si está evaluando esto por primera vez o ya conocía la solución, y reacciona.", "Si no conocía, le explica en dos frases qué hacen los equipos. Nunca da precios: lleva a la reunión."]),
-  P("otra", "v", 0, 0, "Contesta otra persona", "Sigue con ella: 2 contactos", ["Le da contexto, pregunta nombre y cargo y sigue con ella hacia la reunión.", "Siempre pide el contacto correcto de quien dejó los datos: quedan dos contactos en el ARM."], { llega: "Si después llama al contacto correcto: sabe quién le pasó el número y qué conversaron con esa persona." }),
-  P("despues", "v", 0, 1, "Pide que lo llamen otro día", "Aunque sea en semanas", ["María guarda el día y la hora y lo llama ahí (hasta 5 meses)."], { llega: "Su MEMORIA: lo que conversaron, por qué pidió que lo llamaran a esa hora y en qué paso quedaron. Abre con \"te llamo como quedamos\"." }),
+  P("otra", "v", 0, 0, "Contesta otra persona", "Sigue con ella: 2 contactos", ["Le da contexto, pregunta nombre y cargo y sigue con ella hacia la reunión.", "Siempre pide el contacto correcto de quien dejó los datos: quedan dos contactos en el ARM."], { llega: "Si después llama al contacto correcto: sabe quién le pasó el número y qué conversaron con esa persona." , guion: GUION.otra, guion2: GUION.derivado }),
+  P("despues", "v", 0, 1, "Pide que lo llamen otro día", "Aunque sea en semanas", ["María guarda el día y la hora y lo llama ahí (hasta 5 meses)."], { llega: "Su MEMORIA: lo que conversaron, por qué pidió que lo llamaran a esa hora y en qué paso quedaron. Abre con \"te llamo como quedamos\"." , guion: GUION.programada }),
   P("porwa", "v", 2, 1, "Pide seguir por WhatsApp", "El mensaje parte donde quedó", ["Le llega un WhatsApp que retoma justo donde quedó la llamada: si recién empezaban, no se le habla de la reunión en frío.", "Cómo se elige: antes de cortar, María guarda hasta dónde llegaron (inicio, ya contó qué necesita, ya se habló de la reunión o pidió información). Si no lo guardó, se deduce de la transcripción.", "Después siguen por WhatsApp sin llamadas. Si en 7 días no responde, entra a Remarketing."], PROP({ variantes: [
     { cuando: "Recién empezaban (solo se presentaron)", plantilla: "maria_manipuladores_por_aqui_inicio (borrador)", texto: "Hola Juan, soy María de Neisstech. Te escribo por aquí como quedamos en la llamada. Qué es lo que necesitan mover?" },
     { cuando: "Ya le contó qué necesita", plantilla: "maria_manipuladores_por_aqui_necesidad (borrador)", texto: "Hola Juan, soy María de Neisstech. Te escribo por aquí como quedamos. Lo que me contaste lo ve mejor un ejecutivo contigo en una reunión cortita. Te tinca?" },
@@ -96,30 +154,30 @@ const PASOS_HOV = [
   // ═══ REAGENDAR ═══ (Max: "si no entra, a los 15 minutos; si no responde, a la hora; si no, al día siguiente; si ahí no se concreta, link";
   // cada situación entra en un lugar distinto del embudo)
   P("g_noshow", "g0", 5, 0, "No se conectó a la reunión", "Entra a la llamada de 15 min", ["Después de los avisos de \"ya estamos dentro\" con el link."], PROP()),
-  P("cancela", "g0", 6, 0, "Canceló sin decir nada", "Entra a la llamada de 15 min", ["Canceló desde el calendario o la invitación sin escribir."], PROP({ prueba: { caso: "cancelo" } })),
+  P("cancela", "g0", 6, 0, "Canceló sin decir nada", "Entra a la llamada de 15 min", ["Canceló desde el calendario o la invitación sin escribir."], PROP({ prueba: { caso: "cancelo" } , guion: GUION.cancelo })),
   P("g_nopuede", "g0", 5, 1, "Dijo que no puede", "Entra directo al link", ["Respondió un recordatorio o escribió que no puede: ya está conversando, así que el link va en el mismo chat."], PROP()),
-  P("g_l15", "g1", 5, 0, "María lo llama", "15 minutos después", ["Para saber qué pasó, sin reproches, y dejar otra fecha en la misma llamada (puede ser en semanas o meses)."], PROP({ prueba: { caso: "no_show" }, llega: "La SITUACIÓN (no llegó o canceló) y su MEMORIA: qué conversaron y para qué era la reunión." })),
+  P("g_l15", "g1", 5, 0, "María lo llama", "15 minutos después", ["Para saber qué pasó, sin reproches, y dejar otra fecha en la misma llamada (puede ser en semanas o meses)."], PROP({ prueba: { caso: "no_show" }, llega: "La SITUACIÓN (no llegó o canceló) y su MEMORIA: qué conversaron y para qué era la reunión." , guion: GUION.noshow })),
   P("g_l15_r", "g1", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva y vuelven los recordatorios."], PROP()),
-  P("g_l60", "g2", 5, 0, "María lo llama de nuevo", "Una hora después", ["Si no contestó la de los 15 minutos."], PROP({ llega: "Su MEMORIA y que no contestó hace una hora." })),
+  P("g_l60", "g2", 5, 0, "María lo llama de nuevo", "Una hora después", ["Si no contestó la de los 15 minutos."], PROP({ llega: "Su MEMORIA y que no contestó hace una hora." , guion: GUION.noshow })),
   P("g_l60_r", "g2", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva."], PROP()),
-  P("g_ld", "g3", 5, 0, "María lo llama al día siguiente", "Entre 9 y 17 h", ["Último intento por teléfono."], PROP({ llega: "Su MEMORIA y que ayer no lo pilló." })),
+  P("g_ld", "g3", 5, 0, "María lo llama al día siguiente", "Entre 9 y 17 h", ["Último intento por teléfono."], PROP({ llega: "Su MEMORIA y que ayer no lo pilló." , guion: GUION.noshow })),
   P("g_ld_r", "g3", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva."], PROP()),
   P("g_link", "g4", 5, 0, "Le manda el link para elegir otra hora", "Por WhatsApp", ["Su link personal en neisstech.com: ve los horarios libres reales y elige uno con un toque.", "Si dijo por qué no puede, María reacciona en una frase antes."], PROP({ wa: { plantilla: "En el chat si respondió; si no, plantilla de reagendar (borrador)", texto: "Uy ya, no hay drama / aquí eliges otra hora / [link]" } })),
   P("g_link_r", "g4", 6, 0, "Si elige una hora", "Vuelve a Le confirmamos la reunión", ["La reunión se mueve sola y le llega la confirmación nueva."], PROP()),
-  P("g_llama", "g5", 5, 0, "Si no eligió, María lo llama", "Una vez más", ["Para dejar la fecha en la llamada."], PROP({ llega: "Su MEMORIA y el link que le mandó ayer." })),
+  P("g_llama", "g5", 5, 0, "Si no eligió, María lo llama", "Una vez más", ["Para dejar la fecha en la llamada."], PROP({ llega: "Su MEMORIA y el link que le mandó ayer." , guion: GUION.link })),
   P("g_llama_r", "g5", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva."], PROP()),
   P("g_fin", "gx", 5, 0, "No se concreta nada", "Pasa a Remarketing", ["Sin más llamadas: sigue por mensajes en Remarketing."], PROP()),
 
   // ═══ SI NO CONTESTA ═══ (estándar: 6 a 8 intentos en varios canales; si contesta en cualquier etapa, vuelve al principal)
   P("snc1", "s0", 8, 0, "WhatsApp y otra llamada", "Al tiro y a la hora", ["Un WhatsApp corto al tiro y una segunda llamada una hora después."], { msg: "Hola Juan, soy María de Neisstech, por los manipuladores que consultaste. ¿Te llamo más tarde o prefieres que sigamos por aquí?" , llega: "Sabe que no contestó la primera llamada; si contesta, parte normal." }),
   P("snc1_r", "s0", 9, 0, "Si contesta o responde", "Vuelve a Conversación", ["Se cortan las llamadas y María conversa desde ahí."], VUELVE({ est: "activo" })),
-  P("snc2", "s1", 8, 0, "Una llamada al día", "7 días hábiles, a distinta hora", ["Una llamada por día entre 9 y 17 h: 15, 11, 16, 10, 14, 12 y 9 h."], { prueba: { caso: "dias" } , llega: "Su MEMORIA: cuántas veces lo llamó y lo que le escribió. Abre con \"te estuve llamando estos días\", sin repetir el primer guion." }),
+  P("snc2", "s1", 8, 0, "Una llamada al día", "7 días hábiles, a distinta hora", ["Una llamada por día entre 9 y 17 h: 15, 11, 16, 10, 14, 12 y 9 h."], { prueba: { caso: "dias" } , llega: "Su MEMORIA: cuántas veces lo llamó y lo que le escribió. Abre con \"te estuve llamando estos días\", sin repetir el primer guion." , guion: GUION.dias }),
   P("snc2_r", "s1", 9, 0, "Si contesta la llamada", "Vuelve a Conversación", ["María sigue desde donde quedó: \"te estuve llamando estos días\"."], VUELVE({ est: "activo" })),
   P("telmalo", "s1", 8, 1, "El número no funciona", "Tres llamadas fallidas", ["Pasa a una persona para revisar el teléfono."]),
   P("snc_d3", "s3", 8, 0, "Correo con el video", "Te intenté llamar", ["Un correo corto con el video y una pregunta: qué día y hora le acomoda que lo llamemos."], PROP({ correo: { asunto: "Te intenté llamar por los manipuladores", url: "app/correos/snc-dia3-te-llame.html" } })),
-  P("snc_d3_r", "s3", 9, 0, "Si responde un horario", "Vuelve a Primer contacto", ["María lo llama a esa hora (llamada programada). Si toca \"Escribirle a María\", sigue por WhatsApp."], VUELVE()),
+  P("snc_d3_r", "s3", 9, 0, "Si responde un horario", "Vuelve a Primer contacto", ["María lo llama a esa hora (llamada programada). Si toca \"Escribirle a María\", sigue por WhatsApp."], VUELVE({ guion: GUION.programada })),
   P("snc_d5", "s5", 8, 0, "WhatsApp: ¿mañana o tarde?", "Le pregunta cuándo llamarlo", ["Le pregunta cuándo le acomoda que lo llamemos, como una persona, sin opciones precargadas."], PROP({ wa: { plantilla: "maria_manipuladores_snc_dia5 (borrador)", texto: "Hola Juan, te he llamado un par de veces por los manipuladores. Te llamo en la mañana o en la tarde?" } })),
-  P("snc_d5_r", "s5", 9, 0, "Si responde", "Vuelve a Primer contacto", ["Si dice cuándo le acomoda: María lo llama al día siguiente a esa hora.", "Si prefiere por WhatsApp: siguen conversando por ahí."], VUELVE()),
+  P("snc_d5_r", "s5", 9, 0, "Si responde", "Vuelve a Primer contacto", ["Si dice cuándo le acomoda: María lo llama al día siguiente a esa hora.", "Si prefiere por WhatsApp: siguen conversando por ahí."], VUELVE({ guion: GUION.programada })),
   P("snc_fin", "sx", 8, 0, "7 días sin contestar", "Deja de llamar", ["Al día hábil siguiente entra a Remarketing."]),
 
   // ═══ REMARKETING ═══ (estándar: segmentar por qué se enfrió, valor antes que pedir la reunión, prueba social, oferta con plazo real,
@@ -130,7 +188,7 @@ const PASOS_HOV = [
   P("rm_in4", "k0", 12, 1, "Solo dejó su correo", "Todo por correo", ["Recibe los toques que son por correo."], PROP()),
 
   P("rm1", "k1", 11, 0, "Video del equipo", "WhatsApp", ["Video corto real: en una planta en Chile una sola persona mueve la carga con el equipo.", "Una pregunta sobre su operación, sin pedir la reunión todavía."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_video (borrador)", media: { tipo: "video", src: IMG + "/video/hovmand-terreno-vertical-poster.jpg" }, texto: "Hola Juan, soy María de Neisstech. Te dejo un video corto de cómo trabaja el equipo en una planta en Chile: una sola persona mueve la carga sin levantarla. En tu operación qué se mueve a mano hoy?" } })),
-  P("rm1_r", "k1", 12, 0, "Si responde", "Vuelve a Primer contacto", ["Si le interesa: María lo llama al tiro (9 a 17 h) o sigue por WhatsApp si prefiere.", "Si dice que más adelante: María le pregunta qué mes y lo programa (Llamada programada)."], VUELVE({ llega: "Su MEMORIA completa: lo que habló antes y qué mensaje de Remarketing le respondió. Parte desde lo que contestó." })),
+  P("rm1_r", "k1", 12, 0, "Si responde", "Vuelve a Primer contacto", ["Si le interesa: María lo llama al tiro (9 a 17 h) o sigue por WhatsApp si prefiere.", "Si dice que más adelante: María le pregunta qué mes y lo programa (Llamada programada)."], VUELVE({ llega: "Su MEMORIA completa: lo que habló antes y qué mensaje de Remarketing le respondió. Parte desde lo que contestó." , guion: GUION.remarketing })),
   P("rm2", "k2", 11, 0, "Correo: ley del saco", "Correo con diseño", ["El máximo legal de carga a mano (25 kg) y un chequeo de su operación, con fotos de antes y después."], PROP({ correo: { asunto: "¿Tu operación cumple con la ley del saco?", url: "app/correos/rmk-toque2-ley-del-saco.html" } })),
   P("rm2_r", "k2", 12, 0, "Si responde el correo o escribe", "Vuelve a Conversación", ["El botón abre un WhatsApp con María con el mensaje escrito; María le ofrece un horario o le manda su link para elegirlo él."], VUELVE()),
   P("rm3", "k3", 11, 0, "Caso real", "WhatsApp con foto", ["Foto real de una planta de bebidas en Chile usando el equipo, sin nombrar a la empresa."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_caso (borrador)", media: { tipo: "imagen", src: IMG + "/images/bobinas/ccu-3-lleva.jpg" }, texto: "Hola Juan, te muestro un caso real. En una planta de bebidas en Chile los operadores mueven los rollos con este equipo, sin levantarlos a mano. Te tinca ver cómo quedaría en tu operación?" } })),
