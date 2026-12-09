@@ -1432,6 +1432,15 @@ svg.lg { flex: none; display: block; }
 .sl.fl .fl-col-t { position: absolute; left: 0; right: 0; top: 14px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
 .sl.fl .fl-col-t b { font: 800 46px var(--display); color: var(--c); }
 .sl.fl .fl-col-t span { font-size: 22px; color: #475467; }
+.sl.fl .fl-wa { background: #E7F8EE; border: 1px solid #CDEFD9; border-radius: 14px 14px 14px 3px; overflow: hidden; margin-bottom: 8px; max-width: 420px; }
+.sl.fl .fl-wa p { margin: 0; padding: 10px 13px; font-size: 14px; line-height: 1.45; color: #11331F; white-space: pre-line; }
+.sl.fl .fl-wa-m { position: relative; } .sl.fl .fl-wa-m img { display: block; width: 100%; max-height: 260px; object-fit: cover; }
+.sl.fl .fl-wa-m.vid::after { content: "▶"; position: absolute; inset: 0; margin: auto; width: 54px; height: 54px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 22px; display: flex; align-items: center; justify-content: center; }
+.sl.fl .fl-wa-b { display: flex; flex-direction: column; border-top: 1px solid #CDEFD9; } .sl.fl .fl-wa-b span { padding: 9px; text-align: center; color: #0B7FC4; font-weight: 600; font-size: 14px; border-top: 1px solid #DDF3E5; background: #fff; }
+.sl.fl .fl-mail-a { font-size: 14px; color: #3B4452; margin-bottom: 6px; }
+.sl.fl .fl-mail { width: 100%; height: 520px; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: #efefef; }
+.sl.fl .fl-mail iframe { width: 640px; height: 1300px; border: 0; transform: scale(.655); transform-origin: 0 0; }
+.sl.fl .fl-mail-l { display: inline-block; margin: 8px 0 4px; font-weight: 600; color: #056CF2; }
 .sl.fl .fl-msg { background: #E7F8EE; border: 1px solid #CDEFD9; border-radius: 12px 12px 12px 3px; padding: 10px 13px; font-size: 14px; line-height: 1.45; color: #11331F; margin-bottom: 6px; }
 .sl.fl .fl-tit { background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: var(--sh2), 0 0 0 1px var(--line); padding: 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 15px; }
 .sl.fl .fl-tit b { font: 700 18px var(--display); }

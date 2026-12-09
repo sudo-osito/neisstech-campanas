@@ -314,11 +314,13 @@ export function slideFlujo(P, opts = {}) {
       const cnt = conteo?.por?.[p.id], e = estadoDe(p), f = p.flujo && flujoDe(p), car = CAR[p.l], hist = (est.log?.[p.id] || []).slice(0, 4);
       Pn.hidden = false; Pn.style.setProperty("--c", car.c);
       Pn.innerHTML = `<button class="fl-x" aria-label="Cerrar">${icon("cerrar", 16)}</button>
-        <div class="fl-pk">${car.t}${p.tipo === "salida" ? " · se cae aquí" : p.eje ? "" : " · camino alternativo"}</div><h3>${esc(p.t)}</h3>
+        <div class="fl-pk">${(() => { const k = COLS.find((x) => p.c >= x.c0 && p.c <= x.c1); return k ? `${k.t} · ${car.t}` : car.t + (p.tipo === "salida" ? " · se cae aquí" : p.eje ? "" : " · camino alternativo"); })()}</div><h3>${esc(p.t)}</h3>
         <div class="fl-pe ${ESTADOS[e][1]}">${ESTADOS[e][0]}</div>
         ${conteo ? `<div class="fl-ph"><b>${cnt?.n || 0}</b><span>${p.tipo === "salida" ? ((cnt?.n || 0) === 1 ? "lead quedó aquí" : "leads quedaron aquí") : ((cnt?.n || 0) === 1 ? "lead en este paso" : "leads en este paso")}</span></div>` : ""}
         <h4>Qué pasa aquí</h4><ul class="fl-q">${p.d.map((x2) => `<li>${esc(x2)}</li>`).join("")}</ul>
         ${p.msg ? `<h4>Mensaje que sale</h4><div class="fl-msg">${esc(p.msg)}</div>` : ""}
+        ${p.wa ? `<h4>WhatsApp que sale${p.wa.plantilla ? ` · <code>${esc(p.wa.plantilla)}</code>` : ""}</h4><div class="fl-wa">${p.wa.media ? `<div class="fl-wa-m${p.wa.media.tipo === "video" ? " vid" : ""}"><img src="${esc(p.wa.media.src)}" alt=""></div>` : ""}<p>${esc(p.wa.texto)}</p>${(p.wa.botones || []).length ? `<div class="fl-wa-b">${p.wa.botones.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : ""}</div>` : ""}
+        ${p.correo ? `<h4>Correo que sale</h4><div class="fl-mail-a">Asunto: <b>${esc(p.correo.asunto)}</b></div><div class="fl-mail"><iframe src="${esc(p.correo.url)}" loading="lazy" title="${esc(p.correo.asunto)}"></iframe></div><a class="fl-mail-l" href="${esc(p.correo.url)}" target="_blank" rel="noopener">Abrir el correo completo</a>` : ""}
         ${p.fallas?.length ? `<h4>Por mejorar</h4><ul class="fl-q mal">${p.fallas.map((x2) => `<li>${esc(x2)}</li>`).join("")}</ul>` : ""}
         ${p.prueba && api && !car.apagado ? `<h4>¿Lo probamos?</h4>
           ${p.prueba.caso && llamar ? `<button class="fl-go" data-llamar="${p.prueba.caso}">${icon("fono", 18)} Que María me llame</button>` : ""}
