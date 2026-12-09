@@ -99,17 +99,20 @@ function calendario(c) {
 }
 
 // ════════════════ MENSAJES (bandeja de 3 paneles) ════════════════
-export const MS = { carpeta: "pendiente", q: "", tipo: "", recientes: false, scroll: 0 };
-const CARPETAS = [["pendiente", "Sin responder"], ["mios", "Asignados a mí"], ["respondido", "Respondidos"], ["archivado", "Archivados"], ["todos", "Todos"]];
-const enCarpeta = (c, k, S) => k === "todos" || (k === "mios" ? c.asignado === S.nombre && c.estado !== "archivado" : c.estado === k);
-function filtrarConv(C, S) {
+// Solo dos vistas: Comentarios (orgánicos y de anuncios) y Mensajes. Todo queda a la vista, respondido o no, del más nuevo al más antiguo.
+export const MS = { tipo: "comentario", q: "", scroll: 0 };
+const TIPOS = [["comentario", "Comentarios"], ["mensaje", "Mensajes"]];
+const esAnuncio = (c) => c.pub?.tipo === "anuncio" || !!c.ultimo?.datos?.anuncio;
+const nombreAnuncio = (c) => c.pub?.datos?.anuncio || c.ultimo?.datos?.anuncio || "";
+function filtrarConv(C) {
   const q = MS.q.trim().toLowerCase();
-  return C.filter((c) => (!OF.red || c.red === OF.red) && (!MS.tipo || c.tipo === MS.tipo) && enCarpeta(c, MS.carpeta, S)
-    && (!q || `${c.autor || ""} ${c.msgs.map((x) => x.texto).join(" ")} ${c.pub?.texto || ""}`.toLowerCase().includes(q)))
-    .sort((a, b) => (MS.carpeta === "pendiente" && !MS.recientes ? a.primero.en.localeCompare(b.primero.en) : b.en.localeCompare(a.en)));
+  return C.filter((c) => (!OF.red || c.red === OF.red) && c.tipo === MS.tipo
+    && (!q || `${c.autor || ""} ${c.msgs.map((x) => x.texto).join(" ")} ${c.pub?.texto || ""} ${nombreAnuncio(c)}`.toLowerCase().includes(q)))
+    .sort((a, b) => b.msgs.at(-1).en.localeCompare(a.msgs.at(-1).en));
 }
 // ¿Se puede responder desde aquí? Instagram entrega el usuario solo con el permiso de comentarios, que es el mismo que deja responder.
 function puedeResponder(O, c) {
+  if (c.ultimo?.de_marca) return false;   // solo hay mensajes nuestros: no hay a quién responder
   if (c.tipo === "mensaje") return true;
   if (c.red === "instagram") return O.msjs.some((x) => x.red === "instagram" && x.autor && !x.de_marca);
   if (c.red === "facebook") return !!O.permisos.fb_comentarios?.ok;
@@ -120,41 +123,38 @@ let teclas = null;
 document.addEventListener("keydown", (e) => { if (teclas && location.hash.startsWith("#/org/mensajes")) teclas(e); });
 export function mensajes(ctx) {
   const { S, O, args, api, render, nav, recargarOrg } = ctx;
-  const C = o.conversaciones(O), L = filtrarConv(C, S);
-  const cuenta = (k) => C.filter((c) => (!OF.red || c.red === OF.red) && (!MS.tipo || c.tipo === MS.tipo) && enCarpeta(c, k, S)).length;
+  const C = o.conversaciones(O), L = filtrarConv(C);
+  const cuenta = (k) => C.filter((c) => (!OF.red || c.red === OF.red) && c.tipo === k).length;
   const selId = args[0] ? decodeURIComponent(args[0]) : null, sel = C.find((c) => c.id === selId) || null;
   const ancho = window.innerWidth > 900;
   if (!sel && L.length && ancho) { history.replaceState(null, "", `#/org/mensajes/${encodeURIComponent(L[0].id)}`); return mensajes({ ...ctx, args: [L[0].id] }); }
   const equipo = [...new Set([S.nombre, ...O.msjs.map((x) => x.asignado), ...O.respuestas.map((r) => r.por)].filter(Boolean))];
   const item = (c) => `<a class="ci ${c.id === sel?.id ? "on" : ""} ${c.estado}" href="#/org/mensajes/${encodeURIComponent(c.id)}">
       ${avatar(c)}
-      <span class="cb"><span class="c1"><b>${esc(autorDe(c))}</b><time>${hace(c.en).replace("hace ", "")}</time></span>
-      <span class="c2">${esc(corto(c.ultimo.texto, 70)) || "(sin texto)"}</span>
-      <span class="c3">${redTag(c.red)}<span>${c.tipo === "mensaje" ? "Privado" : "Comentario"}</span>${c.asignado ? `<span>· ${esc(c.asignado.split(" ")[0])}</span>` : ""}${c.espera != null && c.espera > 24 ? `<span class="ew tarde">espera ${espera(c.espera)}</span>` : ""}</span></span></a>`;
-  const lista = `<div class="ilist"><div class="ihead"><div class="carp">${CARPETAS.map(([k, t]) => `<button data-carp="${k}" class="${MS.carpeta === k ? "on" : ""}">${t}<span>${cuenta(k)}</span></button>`).join("")}</div>
-      <div class="isearch">${icon("buscar", 15)}<input id="q" placeholder="Buscar persona o texto" value="${esc(MS.q)}" aria-label="Buscar"></div>
-      <div class="iopts"><div class="seg sm">${[["", "Todo"], ["comentario", "Comentarios"], ["mensaje", "Privados"]].map(([k, t]) => `<button data-tipo="${k}" class="${MS.tipo === k ? "on" : ""}">${t}</button>`).join("")}</div>
-        ${MS.carpeta === "pendiente" ? `<button class="lnk" id="orden">${MS.recientes ? "Más nuevos primero" : "Más antiguos primero"}</button>` : ""}</div></div>
-    <div class="iscroll" id="iscroll">${L.length ? L.map(item).join("") : `<div class="empty small"><h3>${MS.carpeta === "pendiente" ? "Nada sin responder" : "Sin mensajes"}</h3><p>${MS.q ? "Prueba con otra búsqueda." : MS.carpeta === "pendiente" ? "Todo lo que llegó está respondido o archivado." : "No hay mensajes en esta carpeta."}</p></div>`}</div></div>`;
-  let centro = `<div class="ithread vacio"><div class="empty"><span class="bigic">${icon("bandeja", 28)}</span><h3>Elige un mensaje</h3><p>J y K para moverte · R para responder · E para archivar</p></div></div>`, lado = "";
+      <span class="cb"><span class="c1"><b>${esc(autorDe(c))}</b><time>${hace(c.msgs.at(-1).en).replace("hace ", "")}</time></span>
+      <span class="c2">${c.msgs.at(-1).de_marca ? "Tú: " : ""}${esc(corto(c.msgs.at(-1).texto, 70)) || "(sin texto)"}</span>
+      <span class="c3">${redTag(c.red)}<span>${c.tipo === "mensaje" ? "Privado" : esAnuncio(c) ? "Anuncio" : "Comentario"}</span>${c.estado === "pendiente" ? `<span class="tarde">· sin responder</span>` : ""}${c.asignado ? `<span>· ${esc(c.asignado.split(" ")[0])}</span>` : ""}${c.espera != null && c.espera > 24 ? `<span class="ew tarde">espera ${espera(c.espera)}</span>` : ""}</span></span></a>`;
+  const lista = `<div class="ilist"><div class="ihead"><div class="carp">${TIPOS.map(([k, t]) => `<button data-tipo="${k}" class="${MS.tipo === k ? "on" : ""}">${t}<span>${cuenta(k)}</span></button>`).join("")}</div>
+      <div class="isearch">${icon("buscar", 15)}<input id="q" placeholder="Buscar persona, texto o anuncio" value="${esc(MS.q)}" aria-label="Buscar"></div></div>
+    <div class="iscroll" id="iscroll">${L.length ? L.map(item).join("") : `<div class="empty small"><h3>${MS.tipo === "mensaje" ? "Sin mensajes" : "Sin comentarios"}</h3><p>${MS.q ? "Prueba con otra búsqueda." : "Todavía no llega nada aquí."}</p></div>`}</div></div>`;
+  let centro = `<div class="ithread vacio"><div class="empty"><span class="bigic">${icon("bandeja", 28)}</span><h3>Elige un mensaje</h3><p>J y K para moverte · R para responder</p></div></div>`, lado = "";
   if (sel) {
     const pr = puedeResponder(O, sel), url = sel.pub?.enlace || o.red(sel.red).url;
     const burbujas = sel.msgs.map((x) => `<div class="msg ${x.de_marca ? "nos" : ""}"><div class="mtx">${esc(x.texto) || "<i>(sin texto: puede ser un sticker o una imagen)</i>"}</div><div class="mm">${x.de_marca ? esc(x.autor || "Neisstech") : esc(x.autor || autorDe(sel))} · ${fechaHora(x.en)}${x.de_marca ? ` · <button class="mborrar" data-borrar="${esc(x.id)}" title="${x.tipo === "mensaje" ? "Quitar de la plataforma" : "Borrar el comentario en la red"}">Borrar</button>` : ""}</div></div>`).join("");
     const respondidoPor = sel.items.find((x) => x.respondido_por);
     centro = `<div class="ithread"><div class="thead">${ancho ? "" : `<a class="btn ghost ic" href="#/org/mensajes" aria-label="Volver">${icon("atras")}</a>`}${avatar(sel)}
-        <div class="tt"><b>${esc(autorDe(sel))}</b><span>${redTag(sel.red)} ${sel.tipo === "mensaje" ? "Mensaje privado" : "Comentario"} · ${fechaHora(sel.primero.en)}</span></div>
+        <div class="tt"><b>${esc(autorDe(sel))}</b><span>${redTag(sel.red)} ${sel.tipo === "mensaje" ? "Mensaje privado" : esAnuncio(sel) ? "Comentario en un anuncio" : "Comentario"} · ${fechaHora(sel.primero.en)}</span></div>
         <div class="ta"><select class="ctl sm" id="asig" aria-label="Asignar a"><option value="">Sin asignar</option>${equipo.map((p) => `<option ${sel.asignado === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
-          ${sel.estado === "archivado" ? `<button class="btn sm" data-est="pendiente">Sacar de archivados</button>` : `<button class="btn sm ghost" data-est="archivado" title="Archivar (E)">${icon("archivar", 15)} Archivar</button>`}
-          ${sel.estado === "pendiente" ? `<button class="btn sm ghost" data-est="respondido" title="Ya se respondió por otro lado">${icon("check", 15)} Marcar respondido</button>` : sel.estado === "respondido" ? `<button class="btn sm ghost" data-est="pendiente">Volver a sin responder</button>` : ""}</div></div>
-      <div class="tbody" id="tbody">${sel.pub ? `<a class="tpost" href="${esc(sel.pub.enlace)}" target="_blank" rel="noopener">${mini(sel.pub)}<span><small>Comentó en la publicación del ${fecha(sel.pub.f, true)}</small>${esc(corto(sel.pub.texto, 140)) || tipoT(sel.pub.tipo)}</span>${icon("enlace", 14)}</a>` : ""}
+          ${sel.estado === "pendiente" ? `<button class="btn sm ghost" data-est="respondido" title="Ya se respondió por otro lado">${icon("check", 15)} Ya lo respondí</button>` : ""}</div></div>
+      <div class="tbody" id="tbody">${sel.pub ? `<a class="tpost" href="${esc(sel.pub.enlace)}" target="_blank" rel="noopener">${mini(sel.pub)}<span><small>${esAnuncio(sel) ? `Comentó en el anuncio ${esc(nombreAnuncio(sel))}` : `Comentó en la publicación del ${fecha(sel.pub.f, true)}`}</small>${esc(corto(sel.pub.texto, 140)) || (esAnuncio(sel) ? "" : tipoT(sel.pub.tipo))}</span>${icon("enlace", 14)}</a>` : ""}
         ${burbujas}${sel.estado === "respondido" && respondidoPor ? `<div class="tnote">${icon("check", 14)} Respondido por ${esc(respondidoPor.respondido_por)}${respondidoPor.respondido_en ? " · " + fechaHora(respondidoPor.respondido_en) : ""}</div>` : ""}</div>
       ${sel.sugerencia ? `<div class="tsug">${icon("ia", 15)}<div><small>Borrador de la IA · hay que editarlo antes de enviar</small><p>${esc(sel.sugerencia.texto)}</p></div><button class="btn sm" id="usar">Usar</button><button class="btn sm ghost" id="desc">Descartar</button></div>` : ""}
-      ${sel.estado === "archivado" ? "" : pr ? `<div class="tcomp"><textarea id="resp" rows="3" placeholder="Responder como Neisstech…"></textarea><div class="tcb"><span class="muted small">Sale con la cuenta de Neisstech y queda registrado que la escribiste tú · ⌘ Enter envía</span><button class="btn pri" id="enviar">${icon("enviar", 15)} Responder</button></div></div>`
+      ${sel.ultimo.de_marca ? "" : pr ? `<div class="tcomp"><textarea id="resp" rows="3" placeholder="Responder como Neisstech…"></textarea><div class="tcb"><span class="muted small">Sale con la cuenta de Neisstech y queda registrado que la escribiste tú · ⌘ Enter envía</span><button class="btn pri" id="enviar">${icon("enviar", 15)} Responder</button></div></div>`
         : `<div class="tcomp no"><div><b>Responder desde aquí todavía no está activo en ${o.red(sel.red).t}.</b><span>Falta el permiso de Meta que entrega quién comentó y deja responder (ver Cuentas). Mientras tanto, responde en la red y márcalo aquí.</span></div><div class="tcb"><a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">Abrir en ${o.red(sel.red).t}</a>${sel.estado === "pendiente" ? `<button class="btn" data-est="respondido">Ya lo respondí</button>` : ""}</div></div>`}</div>`;
     const otros = sel.autor ? C.filter((c) => c.autor === sel.autor && c.id !== sel.id) : [];
-    lado = `<aside class="ictx"><div class="cx"><h4>Publicación</h4>${sel.pub ? `<a class="cxp" href="${esc(sel.pub.enlace)}" target="_blank" rel="noopener">${mini(sel.pub)}</a><div class="cxm"><span>${icon("corazon", 14)} ${n(sel.pub.m?.likes)}</span><span>${icon("coment", 14)} ${n(sel.pub.m?.comentarios)}</span>${sel.pub.m?.vistas != null ? `<span>${icon("ojo", 14)} ${n(sel.pub.m.vistas)}</span>` : ""}</div><small class="muted">${tipoT(sel.pub.tipo)} · ${fecha(sel.pub.f, true)}</small>` : `<p class="muted small">Mensaje privado, sin publicación.</p>`}</div>
+    lado = `<aside class="ictx"><div class="cx"><h4>${esAnuncio(sel) ? "Anuncio" : "Publicación"}</h4>${sel.pub ? `<a class="cxp" href="${esc(sel.pub.enlace)}" target="_blank" rel="noopener">${mini(sel.pub)}</a><div class="cxm"><span>${icon("corazon", 14)} ${n(sel.pub.m?.likes)}</span><span>${icon("coment", 14)} ${n(sel.pub.m?.comentarios)}</span>${sel.pub.m?.vistas != null ? `<span>${icon("ojo", 14)} ${n(sel.pub.m.vistas)}</span>` : ""}</div><small class="muted">${esAnuncio(sel) ? esc(nombreAnuncio(sel)) + (sel.pub.datos?.estado === "ACTIVE" ? " · encendido" : "") : tipoT(sel.pub.tipo) + " · " + fecha(sel.pub.f, true)}</small>` : `<p class="muted small">Mensaje privado, sin publicación.</p>`}</div>
       <div class="cx"><h4>Nota interna</h4><textarea id="nota" rows="3" placeholder="Solo la ve el equipo. Ej.: es lead, se derivó a César.">${esc(sel.nota || "")}</textarea></div>
-      <div class="cx"><h4>Estado</h4><div class="cxl"><span>${sel.estado === "pendiente" ? `<b class="tarde">Sin responder</b> · espera ${espera(sel.espera)}` : sel.estado === "respondido" ? "Respondido" : "Archivado"}</span><span>${sel.asignado ? "Asignado a " + esc(sel.asignado) : "Sin asignar"}</span></div></div>
+      <div class="cx"><h4>Estado</h4><div class="cxl"><span>${sel.estado === "pendiente" ? `<b class="tarde">Sin responder</b> · espera ${espera(sel.espera)}` : "Respondido"}</span><span>${sel.asignado ? "Asignado a " + esc(sel.asignado) : "Sin asignar"}</span></div></div>
       ${otros.length ? `<div class="cx"><h4>Otros mensajes de ${esc(sel.autor)}</h4>${otros.slice(0, 5).map((c) => `<a class="cxo" href="#/org/mensajes/${encodeURIComponent(c.id)}">${esc(corto(c.ultimo.texto, 60))}<small>${fecha(c.f, true)}</small></a>`).join("")}</div>` : ""}</aside>`;
   }
   const html = `<div class="inbox ${sel ? "consel" : ""}">${lista}${centro}${lado}</div>`;
@@ -162,18 +162,15 @@ export function mensajes(ctx) {
     conectarBarra(tl, render); teclas = null;
     const sc = el.querySelector("#iscroll"); if (sc) { sc.scrollTop = MS.scroll; sc.addEventListener("scroll", () => (MS.scroll = sc.scrollTop)); const on = el.querySelector(".ci.on"); if (on && (on.offsetTop < sc.scrollTop || on.offsetTop > sc.scrollTop + sc.clientHeight - 60)) sc.scrollTop = on.offsetTop - 80; }
     const tb = el.querySelector("#tbody"); if (tb) tb.scrollTop = tb.scrollHeight;
-    el.querySelectorAll("[data-carp]").forEach((b) => (b.onclick = () => { MS.carpeta = b.dataset.carp; MS.scroll = 0; nav("#/org/mensajes"); }));
     el.querySelectorAll("[data-tipo]").forEach((b) => (b.onclick = () => { MS.tipo = b.dataset.tipo; MS.scroll = 0; nav("#/org/mensajes"); }));
-    el.querySelector("#orden")?.addEventListener("click", () => { MS.recientes = !MS.recientes; render(); });
     const q = el.querySelector("#q"); let tq; q.addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(async () => { MS.q = q.value; MS.scroll = 0; await render(); const z = document.getElementById("q"); z?.focus(); z?.setSelectionRange(z.value.length, z.value.length); }, 220); });
     if (!sel) return;
     const siguiente = () => { const i = L.findIndex((c) => c.id === sel.id); return L[i + 1] || L[i - 1] || null; };
     // Cambiar estado: se ve al instante y después se guarda en el servidor
     const estado = async (e) => {
-      const sale = MS.carpeta !== "todos" && !enCarpeta({ ...sel, estado: e }, MS.carpeta, S), sig = sale ? siguiente() : sel;
       for (const x of sel.items) { x.estado = e; if (e === "respondido") { x.respondido_por ||= S.nombre + " (marcado a mano)"; x.respondido_en ||= new Date().toISOString(); } }
-      nav(sig ? `#/org/mensajes/${encodeURIComponent(sig.id)}` : "#/org/mensajes");
-      try { for (const x of sel.items) await api(`/org/msj/${encodeURIComponent(x.id)}`, { method: "POST", body: { estado: e } }); aviso(e === "archivado" ? "Archivado" : e === "respondido" ? "Marcado como respondido" : "Volvió a sin responder"); }
+      render();
+      try { for (const x of sel.items) await api(`/org/msj/${encodeURIComponent(x.id)}`, { method: "POST", body: { estado: e } }); aviso(e === "respondido" ? "Marcado como respondido" : "Volvió a sin responder"); }
       catch (err) { aviso(err.message, true); await recargarOrg(); render(); }
     };
     el.querySelectorAll("[data-est]").forEach((b) => (b.onclick = () => estado(b.dataset.est)));
@@ -194,7 +191,7 @@ export function mensajes(ctx) {
     const enviar = async () => {
       const t = ta.value.trim(); if (!t) return ta.focus();
       const b = el.querySelector("#enviar"); b.disabled = true; b.textContent = "Enviando…";
-      try { await api("/org/responder", { method: "POST", body: { id: sel.ultimo.id, texto: t, sugerencia_id: sugId } }); aviso("Respuesta publicada"); const sig = siguiente(); await recargarOrg(); nav(sig && MS.carpeta === "pendiente" ? `#/org/mensajes/${encodeURIComponent(sig.id)}` : location.hash); }
+      try { await api("/org/responder", { method: "POST", body: { id: sel.ultimo.id, texto: t, sugerencia_id: sugId } }); aviso("Respuesta publicada"); await recargarOrg(); render(); }
       catch (err) { aviso(err.message, true); b.disabled = false; b.innerHTML = `${icon("enviar", 15)} Responder`; }
     };
     el.querySelector("#enviar")?.addEventListener("click", enviar);
@@ -204,7 +201,6 @@ export function mensajes(ctx) {
       const i = L.findIndex((c) => c.id === sel.id);
       if (e.key === "j" && L[i + 1]) nav(`#/org/mensajes/${encodeURIComponent(L[i + 1].id)}`);
       else if (e.key === "k" && i > 0) nav(`#/org/mensajes/${encodeURIComponent(L[i - 1].id)}`);
-      else if (e.key === "e" && sel.estado !== "archivado") estado("archivado");
       else if (e.key === "r" && ta) { e.preventDefault(); ta.focus(); }
     };
   } };

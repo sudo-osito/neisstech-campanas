@@ -12,7 +12,7 @@
 // Lo que el token no permite queda en `permisos` y la interfaz lo muestra como «falta permiso», nunca como cero.
 
 const G = "https://graph.facebook.com/v24.0";
-export const CUENTAS = { pagina: "1297007613487777", instagram: "17841433216002168", youtube: "UCgAuK43pdL5hIVP1kiZjIWw", yt_handle: "@neisstech" };
+export const CUENTAS = { pagina: "1297007613487777", instagram: "17841433216002168", youtube: "UCgAuK43pdL5hIVP1kiZjIWw", yt_handle: "@neisstech", ads: "1032526776040145" };
 const ahora = () => new Date().toISOString();
 const hoyCL = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
 const txt = (v, n = 20000) => String(v ?? "").slice(0, n);
@@ -140,6 +140,55 @@ export async function recoger(env, por = "cron", { liviano = false } = {}) {
       }
     }
   });
+  // Comentarios de los anuncios (Meta Ads): sus posts no salen en el perfil ni en la página, así que se buscan desde la
+  // cuenta publicitaria. Cada 30 min solo los anuncios encendidos; la corrida diaria, todos. Una consulta en lote por red.
+  await intento(permisos, "ads_comentarios", async () => {
+    const ads = await todasLasPaginas(env, `act_${CUENTAS.ads}/ads`, { fields: "id,name,effective_status,creative{effective_instagram_media_id,effective_object_story_id,instagram_permalink_url,thumbnail_url,body,title}", limit: "200",
+      ...(liviano ? { effective_status: JSON.stringify(["ACTIVE", "PENDING_REVIEW", "IN_PROCESS", "WITH_ISSUES"]) } : {}) }, 5);
+    const yaIg = new Set((medios || []).map((m) => m.id)), yaFb = new Set((posts || []).map((p) => p.id)), ig = new Map(), fb = new Map();
+    for (const a of ads) {
+      const c = a.creative || {}, info = { anuncio: a.name, ad_id: a.id, estado: a.effective_status, texto: c.body || c.title || "", miniatura: c.thumbnail_url || "", enlace: c.instagram_permalink_url || "" };
+      // Un post orgánico promocionado ya se recoge como orgánico: aquí solo los posts propios del anuncio.
+      if (c.effective_instagram_media_id && !yaIg.has(c.effective_instagram_media_id) && !ig.has(c.effective_instagram_media_id)) ig.set(c.effective_instagram_media_id, info);
+      if (c.effective_object_story_id && !yaFb.has(c.effective_object_story_id) && !fb.has(c.effective_object_story_id)) fb.set(c.effective_object_story_id, info);
+    }
+    const enLote = async (rutas) => {
+      const out = [];
+      for (let i = 0; i < rutas.length; i += 50) {
+        const r = await fetch(G + "/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ access_token: env.META_PAGE_TOKEN || "", batch: JSON.stringify(rutas.slice(i, i + 50).map((u) => ({ method: "GET", relative_url: u }))) }) });
+        const res = await r.json(); if (!Array.isArray(res)) throw new Error(`Meta ${res.error?.code}: ${res.error?.message}`);
+        out.push(...res.map((x) => { try { return JSON.parse(x?.body || "{}"); } catch { return {}; } }));
+      }
+      return out;
+    };
+    const pubAnuncio = (id, red, info) => pub({ id, red, fecha: info.fecha || null, tipo: "anuncio", texto: info.texto, enlace: info.enlace, miniatura: info.miniatura, extra: { anuncio: info.anuncio, ad_id: info.ad_id, estado: info.estado } });
+    const igIds = [...ig.keys()], igRes = await enLote(igIds.map((m) => `${m}?fields=id,timestamp,permalink,media_url,thumbnail_url,comments_count,comments.limit(50){id,text,timestamp,username,from,like_count,replies{id,text,timestamp,username,from}}`));
+    igRes.forEach((d, k) => {
+      if (d.error) return;
+      const info = ig.get(igIds[k]), pid = "ig_" + igIds[k];
+      pubAnuncio(pid, "instagram", { ...info, fecha: d.timestamp, enlace: d.permalink || info.enlace, miniatura: info.miniatura || d.thumbnail_url || d.media_url });
+      for (const c of d.comments?.data || []) {
+        const u = c.username || c.from?.username;
+        msj({ id: "igc_" + c.id, red: "instagram", tipo: "comentario", pub_id: pid, autor: u, autor_id: c.from?.id, texto: c.text, en: c.timestamp, de_marca: u === perfil?.username, extra: { comment_id: c.id, likes: c.like_count, anuncio: info.anuncio } });
+        for (const r of c.replies?.data || []) msj({ id: "igc_" + r.id, red: "instagram", tipo: "comentario", pub_id: pid, padre: "igc_" + c.id, autor: r.username || r.from?.username, autor_id: r.from?.id, texto: r.text, en: r.timestamp, de_marca: (r.username || r.from?.username) === perfil?.username, extra: { comment_id: r.id, anuncio: info.anuncio } });
+      }
+    });
+    resumen.ads = { anuncios: ads.length, ig: igIds.length, fb: fb.size };
+    // Facebook: leer comentarios necesita pages_read_user_content (igual que los orgánicos). Sin él, queda anotado como falta de permiso.
+    const fbIds = saltar("ads_comentarios_fb") ? [] : [...fb.keys()], fbRes = await enLote(fbIds.map((s) => `${s}/comments?fields=id,message,created_time,from,comments{id,message,created_time,from}&limit=50&filter=toplevel`));
+    let fbFalta = null;
+    fbRes.forEach((d, k) => {
+      if (d.error) { if (d.error.code === 10 || d.error.code === 200) fbFalta = d.error.message; return; }
+      const info = fb.get(fbIds[k]), pid = "fb_" + fbIds[k];
+      pubAnuncio(pid, "facebook", { ...info, enlace: info.enlace || `https://www.facebook.com/${fbIds[k]}` });
+      for (const c of d.data || []) {
+        msj({ id: "fbc_" + c.id, red: "facebook", tipo: "comentario", pub_id: pid, autor: c.from?.name, autor_id: c.from?.id, texto: c.message, en: c.created_time, de_marca: c.from?.id === PG, extra: { comment_id: c.id, anuncio: info.anuncio } });
+        for (const r of c.comments?.data || []) msj({ id: "fbc_" + r.id, red: "facebook", tipo: "comentario", pub_id: pid, padre: "fbc_" + c.id, autor: r.from?.name, autor_id: r.from?.id, texto: r.message, en: r.created_time, de_marca: r.from?.id === PG, extra: { comment_id: r.id, anuncio: info.anuncio } });
+      }
+    });
+    if (fbIds.length) permisos.ads_comentarios_fb = fbFalta ? { ok: false, falta: true, error: txt(fbFalta, 300) } : { ok: true };
+  });
+
   // Mensajes privados (Messenger e Instagram Direct): pages_messaging / instagram_manage_messages.
   for (const [red, plat, clave] of [["facebook", "messenger", "fb_mensajes"], ["instagram", "instagram", "ig_mensajes"]]) {
     if (!saltar(clave)) await intento(permisos, clave, async () => {
@@ -211,7 +260,7 @@ export async function recoger(env, por = "cron", { liviano = false } = {}) {
   permisos.tiktok = { ok: false, falta: true, nota: "Seguidores, me gusta, comentarios y audiencia necesitan la Display API de TikTok." };
   }
 
-  if (!liviano) for (const [red, ids] of Object.entries(vigentes)) if (ids.length) st.push(db.prepare("DELETE FROM org_pubs WHERE red = ? AND id NOT IN (SELECT value FROM json_each(?))").bind(red, JSON.stringify(ids)));
+  if (!liviano) for (const [red, ids] of Object.entries(vigentes)) if (ids.length) st.push(db.prepare("DELETE FROM org_pubs WHERE red = ? AND tipo != 'anuncio' AND id NOT IN (SELECT value FROM json_each(?))").bind(red, JSON.stringify(ids)));
   st.push(db.prepare("INSERT INTO org_corridas (en, por, resumen, permisos) VALUES (?,?,?,?)").bind(ahora(), liviano ? "bandeja" : por, JSON.stringify(resumen), JSON.stringify(liviano ? { ...antes, ...permisos } : permisos)));
   await lote(db, st);
   // Un comentario nuestro (respondido desde la red) cierra el pendiente al que responde.

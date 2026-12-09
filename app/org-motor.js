@@ -33,12 +33,15 @@ export function prepara(d) {
   for (const r of d.pub_dia || []) { if (!hist.has(r.p)) hist.set(r.p, []); hist.get(r.p).push(r); }
   const seguidoresDe = new Map();
   for (const c of d.cuentas || []) { if (!seguidoresDe.has(c.red)) seguidoresDe.set(c.red, []); seguidoresDe.get(c.red).push(c); }
-  const pubs = (d.pubs || []).map((p) => {
+  // Los posts de anuncios (Meta Ads) solo sirven para mostrar a qué anuncio se comentó: no cuentan en las métricas orgánicas.
+  const todas = (d.pubs || []).map((p) => {
     const h = hist.get(p.id) || [], m = h.at(-1) || null, loc = p.fecha ? enChile(p.fecha) : null;
     return { ...p, hist: h, m, f: loc?.f || "", hora: loc?.h, dia: loc?.d, inter: interacciones(m), ruido: !!p.datos?.es_cambio_perfil };
   });
-  const porId = new Map(pubs.map((p) => [p.id, p]));
+  const pubs = todas.filter((p) => p.tipo !== "anuncio"), porId = new Map(todas.map((p) => [p.id, p]));
   const msjs = (d.msjs || []).map((x) => ({ ...x, pub: porId.get(x.pub_id) || null, f: enChile(x.en).f }));
+  // Una respuesta cuyo comentario original no está (borrado o no recogido) se muestra sola, nunca se pierde.
+  const ids = new Set(msjs.map((x) => x.id)); for (const x of msjs) if (x.padre && !ids.has(x.padre)) x.padre = null;
   const hijos = new Map(); for (const x of msjs) if (x.padre) { if (!hijos.has(x.padre)) hijos.set(x.padre, []); hijos.get(x.padre).push(x); }
   for (const x of msjs) x.respuestas = (hijos.get(x.id) || []).sort((a, b) => a.en.localeCompare(b.en));
   const sug = new Map(); for (const s of d.sugerencias || []) if (!sug.has(s.msj_id)) sug.set(s.msj_id, s);
@@ -145,8 +148,8 @@ export function conversaciones(O) {
     xs.sort((a, b) => a.en.localeCompare(b.en));
     const suyos = xs.filter((x) => !x.de_marca), ult = suyos.at(-1) || xs.at(-1), primero = suyos[0] || xs[0];
     const msgs = xs.flatMap((x) => [x, ...x.respuestas]).sort((a, b) => a.en.localeCompare(b.en));
-    const estado = suyos.some((x) => x.estado === "pendiente") ? "pendiente" : suyos.every((x) => x.estado === "archivado") ? "archivado" : "respondido";
-    return { id: ult.id, k, red: ult.red, tipo: ult.tipo, autor: suyos.find((x) => x.autor)?.autor || null, ultimo: ult, primero, msgs, items: suyos, estado, en: ult.en, pub: primero.pub, asignado: ult.asignado || null, nota: ult.nota || "", sugerencia: ult.sugerencia, f: ult.f,
+    const estado = suyos.some((x) => x.estado === "pendiente") ? "pendiente" : "respondido";
+    return { id: ult.id, k, red: ult.red, tipo: ult.tipo, autor: suyos.find((x) => x.autor)?.autor || null, ultimo: ult, primero, msgs, items: suyos.length ? suyos : xs, estado, en: ult.en, pub: primero.pub, asignado: ult.asignado || null, nota: ult.nota || "", sugerencia: ult.sugerencia, f: ult.f,
       espera: estado === "pendiente" ? (Date.now() - new Date(primero.en)) / 36e5 : null };
-  }).filter((c) => c.items.length);
+  });
 }
