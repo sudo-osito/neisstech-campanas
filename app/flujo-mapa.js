@@ -20,97 +20,97 @@ const CARRILES = [
 
 // Los pasos. flujo = clave de /flujo/estado (su estado en Nexor); sin flujo, el estado es el escrito aquí (fuera de Nexor).
 // tipo: paso | salida (donde el lead se cae del camino). prueba: caso = se prueba con una llamada real de María; si no, pasos a mano.
+// 9-dic (Max): textos comerciales, simples y sin nada técnico, para mostrarlos a gerencia.
 function pasos(serv) {
   const hov = serv === "hovmand";
   return [
     // Entrada
-    { id: "anuncio", l: "e", c: 0, f: 0, t: "Anuncio en Meta", r: "Las piezas de esta campaña, con sus UTM", est: "plan",
-      d: ["Cada anuncio lleva a la landing con utm_campaign, utm_content (la pieza) y utm_term (el conjunto).", "Así María sabe desde qué anuncio llegó y lo usa en la conversación."],
-      prueba: { pasos: "Abrir el anuncio en vista previa y tocar el botón: debe abrir la landing con las UTM en la dirección." } },
-    { id: "landing", l: "e", c: 1, f: 0, t: "Landing con formulario", r: "Deja nombre, teléfono, correo y cargo", est: "plan",
-      d: ["Al enviar, el lead nace en Nexor y en el CRM (llamada.ts) y entra a la María general.", "Si es de un producto con flujo propio, la función de entrada lo pasa a la María de ese producto."],
-      prueba: { pasos: "Enviar el formulario con un número de prueba y revisar que aparezca en Nexor con su origen y la llamada salga sola." } },
-    { id: "ficha", l: "e", c: 2, f: 0, t: "Se arma la ficha", r: "Campaña, anuncio y landing en el contexto de María", flujo: "general",
-      d: ["Función María - Contexto de campaña al iniciar: carga la ficha de la campaña en el contexto.", hov ? "Hovmand lleva su ficha dentro de la función." : "La ficha sale de Médula (Campañas/<producto>.md)."],
-      prueba: { caso: "formulario", pasos: "La llamada de prueba debe nombrar el producto y el anuncio correctos." } },
-    { id: "whatsapp", l: "e", c: 0, f: 1, t: "Escribe directo por WhatsApp", r: "María Recepción lo ubica en su producto", flujo: "recepcion",
-      d: ["Entra sin código: en 1 a 3 mensajes descubre qué necesita y lo pasa a la María del producto.", "El traspaso es invisible: mismo chat, sin volver a saludar."],
-      prueba: { pasos: "Escribirle a María desde un número de prueba, sin código, y ver que termine en la María del producto." } },
-    { id: "abandono", l: "e", c: 1, f: 1, t: "Deja el formulario a medias", r: "Dejó teléfono o correo y se fue", flujo: "abandonos",
-      d: ["A los pocos minutos se crea como lead con lo que alcanzó a escribir.", "Entra a su propia secuencia de abandono, con otro mensaje."],
+    { id: "anuncio", l: "e", c: 0, f: 0, t: "Ve el anuncio", r: "En Instagram o Facebook", est: "plan",
+      d: ["La persona ve uno de los anuncios de esta campaña y toca el botón para saber más."],
+      prueba: { pasos: "Abre el anuncio y toca el botón: tiene que llevarte a la página de la campaña." } },
+    { id: "landing", l: "e", c: 1, f: 0, t: "Deja sus datos", r: "Llena el formulario de la página", est: "plan",
+      d: ["En la página de la campaña deja su nombre, teléfono y correo.", "Desde ese momento María ya sabe quién es y qué le interesó."],
+      prueba: { pasos: "Llena el formulario con tu número: María debería llamarte en pocos minutos." } },
+    { id: "ficha", l: "e", c: 2, f: 0, t: "María se prepara", r: "Sabe qué anuncio vio y qué le interesa", flujo: "general",
+      d: ["Antes de llamar, María ya sabe qué anuncio vio la persona y qué producto le interesa.", "Así la llamada parte desde lo que el cliente pidió, no en frío."],
+      prueba: { caso: "formulario", pasos: "En la llamada de prueba, María tiene que nombrar el producto correcto." } },
+    { id: "whatsapp", l: "e", c: 0, f: 1, t: "Escribe por WhatsApp", r: "Sin pasar por el formulario", flujo: "recepcion",
+      d: ["Si la persona escribe directo, María le pregunta qué necesita y sigue la conversación con ella."],
+      prueba: { pasos: "Escríbele a María por WhatsApp desde tu celular y fíjate si te entiende y te guía." } },
+    { id: "abandono", l: "e", c: 1, f: 1, t: "No termina el formulario", r: "Alcanzó a dejar su teléfono", flujo: "abandonos",
+      d: ["Empezó a llenar el formulario y se fue a medias.", "Igual no se pierde: María lo contacta."],
       prueba: { caso: "abandono" } },
 
     // María
-    { id: "llamada1", l: "m", c: 2, f: 0, t: "Llamada inmediata", r: hov ? "Al tiro, también fuera de horario si envió el formulario" : "Lunes a viernes de 9:00 a 17:00, en minutos", flujo: "prospeccion",
-      d: ["Llama en cuanto entra el lead. María llama solo de 9:00 a 17:00, salvo quien envía el formulario" + (hov ? ": a ese se le llama al tiro, a cualquier hora." : "."), "Después de la llamada le escribe por WhatsApp."],
+    { id: "llamada1", l: "m", c: 2, f: 0, t: "María lo llama", r: hov ? "Al tiro, apenas deja sus datos" : "En minutos, en horario de oficina", flujo: "prospeccion",
+      d: ["María llama apenas llegan los datos, mientras la persona todavía tiene el tema en la cabeza.", "Después de la llamada le deja un WhatsApp."],
       prueba: { caso: "formulario" } },
-    { id: "llamada2", l: "m", c: 3, f: 1, t: "Segunda llamada", r: "Una hora después, si no contestó", flujo: "prospeccion",
-      d: ["Si no contesta la primera, vuelve a llamar una hora después.", "Si contesta otra persona, deja recado y pregunta cuándo ubicarlo."] },
-    { id: "dias", l: "m", c: 4, f: 1, t: "Días siguientes", r: hov ? "1 llamada por día hábil, 7 días, cada día a otra hora" : "Llamadas 3 y 4 en otra franja, con WhatsApp B y C", flujo: "prospeccion",
-      d: hov ? ["Tras las 2 primeras llamadas: 1 llamada por día hábil durante 7 días (15, 11, 16, 10, 14, 12 y 9 h).", "Tope de 10 llamadas. Solo la plantilla seguimos_v1.", "Al terminar sin respuesta pasa a remarketing."]
-        : ["Día 1: llamada 3 en la franja contraria y WhatsApp B.", "Día 2: llamada 4 y WhatsApp C, que invita a la reunión.", "Sin respuesta: pasa a remarketing."],
+    { id: "llamada2", l: "m", c: 3, f: 1, t: "Vuelve a llamar", r: "Una hora después, si no contestó", flujo: "prospeccion",
+      d: ["Si no contesta, María vuelve a intentar una hora después."] },
+    { id: "dias", l: "m", c: 4, f: 1, t: "Insiste los días siguientes", r: hov ? "Una llamada al día, a distinta hora" : "Llamadas y WhatsApp por dos días más", flujo: "prospeccion",
+      d: [hov ? "Si sigue sin contestar, María lo llama una vez al día durante una semana, cada día a otra hora." : "Si sigue sin contestar, María lo intenta dos días más, por llamada y WhatsApp.", "Así no se pierde nadie solo porque estaba ocupado."],
       prueba: { caso: "dias" } },
-    { id: "conversa", l: "m", c: 3, f: 0, t: "Conversa y califica", r: "Entiende el dolor y lleva a la reunión", flujo: "prospeccion",
-      d: ["Pregunta con propósito, una cosa a la vez, y explica de qué depende el valor sin dar precios.", "Lo que hace con cada caso está en la lámina Qué hace con cada lead."] },
-    { id: "agenda", l: "m", c: 4, f: 0, t: "Agenda la reunión", r: "Meet en el CRM, una por hora · Prospecto en Zoho", flujo: "prospeccion",
-      d: ["Crea el evento en el CRM con Google Meet; en Zoho queda como Prospecto.", "A los 5 minutos el lead pasa al flujo de antes de la reunión."],
-      prueba: { pasos: "En la llamada de prueba, pedir la reunión y revisar que aparezca en el CRM, el calendario y Zoho." } },
-    { id: "prereunion", l: "m", c: 5, f: 0, t: "Antes de la reunión", r: hov ? "Confirma y manda el link para cambiar la hora" : "Recordatorios antes de la reunión online", flujo: ["prereunion", "prereunion_general"],
-      d: [hov ? "El día hábil anterior (o 2 h antes si es el mismo día) le escribe para confirmar, con un link para reagendar con un toque." : "Le recuerda la reunión y el enlace de Meet; 5 minutos antes le avisa que comienza.", "A las 7:00 María manda a César y Bastián su agenda del día en PDF."],
-      fallas: hov ? ["El flujo de antes de la reunión es el general y aún usa el prompt antiguo: dice reunión de 15 minutos.", "La plantilla del aviso de antes de la reunión está en revisión de Meta."] : [],
-      prueba: { pasos: "Agendar una reunión de prueba, abrir el link de reagendar y mover la hora: debe cambiar en Nexor, el calendario y el ARM." } },
-    { id: "abandono_seq", l: "m", c: 2, f: 1, t: "Secuencia de abandono", r: hov ? "Primero un WhatsApp de saludo, la llamada a las 3 h" : "WhatsApp de abandono y llamada a los 15 min", flujo: "abandonos",
-      d: hov ? ["Primero le escribe por WhatsApp; a las 3 horas lo llama.", "Después sigue con los días siguientes y, al terminar, pasa a remarketing."] : ["WhatsApp de abandono y llamada de María a los 15 minutos.", "Solo correo: un correo con botón para retomar."],
+    { id: "conversa", l: "m", c: 3, f: 0, t: "Conversa", r: "Entiende qué necesita", flujo: "prospeccion",
+      d: ["María conversa como una ejecutiva: entiende qué necesita la persona y le explica en simple.", "No da precios: el objetivo es llevarlo a una reunión con un ejecutivo."] },
+    { id: "agenda", l: "m", c: 4, f: 0, t: "Agenda la reunión", r: "Con un ejecutivo de Neisstech", flujo: "prospeccion",
+      d: ["Le ofrece un horario real de la agenda y deja la reunión online reservada.", "El cliente recibe la invitación en su correo."],
+      prueba: { pasos: "En la llamada de prueba acepta una reunión: tiene que llegarte la invitación al correo." } },
+    { id: "prereunion", l: "m", c: 5, f: 0, t: "Le recuerda la reunión", r: hov ? "Y puede cambiar la hora" : "Para que no se le olvide", flujo: ["prereunion", "prereunion_general"],
+      d: [hov ? "El día antes le escribe para confirmar. Si no puede, cambia la hora él mismo con un toque." : "Antes de la reunión le recuerda el día, la hora y el enlace para conectarse.", "Cada mañana, el equipo recibe su agenda del día."],
+      fallas: hov ? ["El recordatorio todavía habla de una reunión de 15 minutos.", "El mensaje de confirmación está esperando la aprobación de Meta."] : [],
+      prueba: { pasos: "Agenda una reunión de prueba y revisa que te llegue el recordatorio." } },
+    { id: "abandono_seq", l: "m", c: 2, f: 1, t: "Retoma al que se fue", r: hov ? "Primero un WhatsApp, después una llamada" : "Un WhatsApp y una llamada", flujo: "abandonos",
+      d: ["María le escribe para retomar donde quedó y después lo llama."],
       prueba: { caso: "abandono" } },
-    { id: "remarketing", l: "m", c: 5, f: 1, t: "Remarketing", r: "3 días, un WhatsApp por día, y un correo", flujo: "remarketing",
-      d: ["Para los que no contestaron: un WhatsApp al día durante 3 días y un correo.", "Si sigue sin responder, se cierra (Limbo)."],
-      fallas: ["Visto el 11-nov en Miro: elegía entre 2 plantillas y repetía el mismo mensaje. Revisar en la prueba."],
+    { id: "remarketing", l: "m", c: 5, f: 1, t: "Último intento", r: "Mensajes por unos días más", flujo: "remarketing",
+      d: ["Si después de las llamadas nunca contestó, María le escribe unos días más para retomar."],
+      fallas: ["Revisar que no repita el mismo mensaje cada día."],
       prueba: { caso: "remarketing" } },
-    { id: "humano", l: "m", c: 2, f: 2, t: "Pide una persona", r: "Requiere humano: ningún agente le escribe", tipo: "salida",
-      d: ["Pasa a Requiere humano y la IA se detiene.", "Una persona lo toma y lo mueve de etapa. Con reunión agendada sigue en la reunión."] },
-    { id: "nocal", l: "m", c: 3, f: 2, t: "No califica", r: "Bajo el mínimo o fuera de Chile", tipo: "salida",
-      d: ["Se cierra con su motivo. Queda guardado para la base de no calificados."] },
-    { id: "nointeres", l: "m", c: 4, f: 2, t: "No le interesa", r: "O pidió que no lo contacten", tipo: "salida",
-      d: ["Se cierra en Limbo. Ningún agente le vuelve a escribir; solo una persona puede reabrirlo."] },
-    { id: "sinresp", l: "m", c: 5, f: 2, t: "Nunca respondió", r: "Terminó llamadas y remarketing sin respuesta", tipo: "salida",
-      d: ["Se cierra en Limbo después del remarketing.", "Más adelante lo puede retomar Sofía."] },
+    { id: "humano", l: "m", c: 2, f: 2, t: "Pide hablar con una persona", tipo: "salida",
+      d: ["María deja de escribirle y le avisa al equipo para que lo atienda una persona."] },
+    { id: "nocal", l: "m", c: 3, f: 2, t: "No es cliente para nosotros", tipo: "salida",
+      d: ["Por ejemplo, está fuera de Chile o lo que necesita es muy chico. Se cierra con el motivo anotado."] },
+    { id: "nointeres", l: "m", c: 4, f: 2, t: "No le interesa", tipo: "salida",
+      d: ["Se cierra con respeto y no se le vuelve a escribir."] },
+    { id: "sinresp", l: "m", c: 5, f: 2, t: "Nunca contestó", tipo: "salida",
+      d: ["Después de todos los intentos sin respuesta, se cierra. Más adelante se puede retomar."] },
 
     // Reunión
-    { id: "reunion", l: "r", c: 6, f: 0, t: "Reunión online", r: "Claudio entra 2 min antes, graba y hace la minuta", flujo: "claudio_prereunion",
-      d: ["Claudio entra con el bot de grabación y lee el chat del Meet.", "Si nadie lo admite a los 5 minutos, avisa al equipo."],
-      prueba: { pasos: "Hacer una reunión de prueba y revisar que Claudio entre, grabe y deje la minuta." } },
-    { id: "reagenda", l: "r", c: 5, f: 0, t: "Cambia la hora", r: hov ? "Un toque en el link y se mueve todo" : "Se le propone otro horario hasta acordar", flujo: "claudio_prereunion",
-      d: hov ? ["Elige otro horario libre y la reunión se mueve en Nexor, el calendario y el ARM; Nexor le avisa al lead."] : ["Se revisa el calendario y se le propone otro horario; si propone otro, se busca hasta acordar.", "Al acordar: calendarios, correo y WhatsApp al lead."] },
-    { id: "noshow", l: "r", c: 7, f: 0, t: "No llegó", r: "Recordatorio a los 3 min; María lo vuelve a llamar", flujo: "claudio_prereunion",
-      d: ["Recordatorio a los 3 minutos." + (hov ? " A los 10 minutos María lo llama sabiendo que no llegó y le ofrece otro horario." : " A los 5 pasa a Requiere humano."), "Sigue siendo de María: nunca pasa a Claudio si la reunión no ocurrió."],
+    { id: "reunion", l: "r", c: 6, f: 0, t: "Reunión con el ejecutivo", r: "Online, se graba y queda resumida", flujo: "claudio_prereunion",
+      d: ["El cliente se reúne online con un ejecutivo de Neisstech.", "La reunión queda grabada y resumida, para que nada se pierda."],
+      prueba: { pasos: "Haz una reunión de prueba y revisa que después llegue el resumen." } },
+    { id: "reagenda", l: "r", c: 5, f: 0, t: "Cambia la hora", r: "Sin perder la reunión", flujo: "claudio_prereunion",
+      d: ["Si no puede, elige otro horario y la reunión se mueve sola."] },
+    { id: "noshow", l: "r", c: 7, f: 0, t: "No llegó", r: "María lo llama y busca otro horario", flujo: "claudio_prereunion",
+      d: ["Si no se conecta, María lo llama para saber qué pasó y le ofrece otro horario."],
       prueba: { caso: "no_show" } },
 
     // Claudio
-    { id: "minuta", l: "c", c: 0, f: 0, t: "Minuta y propuesta", r: "Le escribe a César lo que entendió y qué propone", est: "activo",
-      d: ["Claudio hace la minuta y la ficha del lead con la grabación.", "Le escribe a César (Bastián también puede visar): lo que entendió y su propuesta de camino."] },
-    { id: "visado", l: "c", c: 1, f: 0, t: "Visado", r: "César o Bastián: el primero que visa elige el camino", est: "activo",
-      d: ["Caminos: no (se cierra), reagendar o standby, visita presencial, cotizar directo o pasar a una persona.", "El lead pasa solo a la etapa del camino elegido."],
-      prueba: { pasos: "Visar una minuta de prueba y revisar que el lead cambie de etapa solo." } },
-    { id: "precot", l: "c", c: 2, f: 0, t: "Pre cotización", r: "Confirma el producto y qué necesita", flujo: "claudio_precot",
-      d: ["Claudio externo, por WhatsApp: confirma producto y necesidad.", "Si está listo, pasa a Preparación."] },
-    { id: "levant", l: "c", c: 2, f: 1, t: "Visita de Bastián", r: "Levantamiento en terreno", flujo: "claudio_levant",
-      d: ["Se agenda la visita; a las 7:00 y a las 13:00 Claudio le recuerda a Bastián sus visitas.", "30 minutos después pregunta cómo fue y arma la nota para visar."] },
-    { id: "prep", l: "c", c: 3, f: 0, t: "Preparación", r: "Pide todo lo necesario para cotizar", flujo: "claudio_prep",
-      d: ["Pide de una vez todo lo que falta para cotizar.", "Cuando el cliente envía todo, pasa a Cotización y avisa a Bastián."] },
-    { id: "standby", l: "c", c: 1, f: 1, t: "Reagendar o standby", r: "Espera la fecha que dio el cliente", est: "activo",
-      d: ["Al llegar la fecha, termina en otra reunión online o en la visita.", "Sin fecha: 2 meses por defecto."] },
+    { id: "minuta", l: "c", c: 0, f: 0, t: "Resumen de la reunión", r: "Qué necesita el cliente y qué se propone", est: "activo",
+      d: ["Después de la reunión, el equipo recibe un resumen: qué necesita el cliente y cuál es el siguiente paso propuesto."] },
+    { id: "visado", l: "c", c: 1, f: 0, t: "El equipo aprueba", r: "Y elige cómo seguir", est: "activo",
+      d: ["César o Bastián revisan el resumen y deciden el camino: cotizar, visitar la planta, retomarlo más adelante o cerrarlo."],
+      prueba: { pasos: "Aprueba un resumen de prueba y revisa que el cliente pase solo a la etapa elegida." } },
+    { id: "precot", l: "c", c: 2, f: 0, t: "Confirma qué necesita", r: "Producto y cantidades", flujo: "claudio_precot",
+      d: ["Se le escribe al cliente para confirmar qué producto necesita antes de cotizar."] },
+    { id: "levant", l: "c", c: 2, f: 1, t: "Visita a la planta", r: "Bastián va a terreno", flujo: "claudio_levant",
+      d: ["Cuando hace falta ver el lugar, Bastián visita la planta del cliente."] },
+    { id: "prep", l: "c", c: 3, f: 0, t: "Reúne todo para cotizar", r: "Fotos, medidas y datos", flujo: "claudio_prep",
+      d: ["Se le pide al cliente de una vez todo lo necesario para hacer la cotización."] },
+    { id: "standby", l: "c", c: 1, f: 1, t: "Más adelante", r: "Se retoma en la fecha que dio", est: "activo",
+      d: ["Si el cliente no está listo, se anota la fecha que dio y se retoma ese día."] },
 
     // Emilia
-    { id: "cot", l: "b", c: 4, f: 0, t: "Cotización", r: "Seguimiento por WhatsApp los días 3, 7, 14 y 21", flujo: "emilia_cot",
-      d: ["Emilia escribe desde su número; con 2 WhatsApp sin respuesta y 3 días hábiles, una llamada.", "Cambios y condiciones los anota y los pasa a Bastián; nunca inventa precios."] },
-    { id: "forecast", l: "b", c: 5, f: 0, t: "Forecast", r: "Pide la fecha de la orden de compra", flujo: "emilia_forecast",
-      d: ["Seguimiento cada 3 días hábiles hasta la orden de compra.", "No o más adelante: Standby, y lo retoma Sofía."] },
-    { id: "ganado", l: "b", c: 6, f: 0, t: "Ganado", r: "Orden de compra recibida", est: "falta",
-      d: ["Ganado en el CRM y en Zoho."] },
+    { id: "cot", l: "b", c: 4, f: 0, t: "Cotización", r: "Se envía y se le hace seguimiento", flujo: "emilia_cot",
+      d: ["Se envía la cotización y se le hace seguimiento hasta tener respuesta."] },
+    { id: "forecast", l: "b", c: 5, f: 0, t: "Cierre", r: "Hasta la orden de compra", flujo: "emilia_forecast",
+      d: ["Seguimiento hasta que llega la orden de compra."] },
+    { id: "ganado", l: "b", c: 6, f: 0, t: "Venta", r: "Orden de compra recibida", est: "falta",
+      d: ["El cliente compra."] },
 
     // Sofía
-    { id: "sofia", l: "s", c: 1, f: 0, t: "Sofía retoma", r: "Standby de 30 días y clientes de Zoho sin contacto en 6 meses", flujo: "sofia",
-      d: ["Escribe desde su propio número con la plantilla del producto; hasta 50 clientes nuevos por día, sin duplicados.", "3 intentos por producto, uno al mes; si responde, agenda la reunión online y vuelve al flujo."] },
+    { id: "sofia", l: "s", c: 1, f: 0, t: "Retoma clientes antiguos", r: "Los que se enfriaron o quedaron en pausa", flujo: "sofia",
+      d: ["Retoma a quienes quedaron en pausa o no compraron hace meses, para llevarlos a una nueva reunión."] },
   ];
 }
 
@@ -145,16 +145,24 @@ const NOMBRE_ETAPA = { new: "Nuevo", llamada_ahora: "Llamando ahora", contacted:
   fuera_de_chile: "Fuera de Chile", no_interesado: "No interesado", no_contactar: "No contactar", sin_respuesta: "Sin respuesta", sin_respuesta_final: "Sin respuesta (final)",
   reagendar: "Reagendar", no_asistira: "No asistirá", sin_corrida: "Sin flujo activo" };
 
-function contar(vivo) {
-  const por = {};
-  for (const [fl, etapas] of Object.entries(vivo?.conteo || {})) {
-    const mapa = ETAPA[fl]; if (!mapa) continue;
-    for (const [st, nn] of Object.entries(etapas)) {
-      const id = (fl === "claudio_prereunion" && st === "contacto_humano") ? "humano" : SALIDA[st] || mapa[st] || mapa._;
-      por[id] = por[id] || { n: 0, det: {} }; por[id].n += nn; por[id].det[NOMBRE_ETAPA[st] || st] = (por[id].det[NOMBRE_ETAPA[st] || st] || 0) + nn;
-    }
+// Leads de una campaña → paso del lienzo (9-dic, Max: los números van en la página de cada campaña, no en la presentación).
+// Sale de los datos del sistema (último ingreso): flujo y etapa en Nexor para la parte de María, y la columna del ARM
+// para lo que pasa después de la reunión.
+const ETIQUETA = { "Reunión agendada": "reunion_agendada", "Llamada programada": "llamada_programada", "En conversación": "engaged", "In conversation": "engaged",
+  "Necesita a Bastián": "necesita_humano", "Contactado": "contacted", "Contacted": "contacted", "Reagendar": "reagendar", "Sin respuesta final": "sin_respuesta_final",
+  "No asistirá": "no_asistira", "New": "new", "Nuevo": "new", "Bajo mínimo": "bajo_minimo", "No interesado": "no_interesado", "Solo WhatsApp": "solo_whatsapp", "Sin respuesta": "sin_respuesta" };
+const COLUMNA = { negocio: "precot", visado: "visado", retomar: "standby", humano: "humano", no_aplica: "nocal", sin_respuesta: "sinresp", remarketing: "remarketing", reunion: "reunion", gestion_reunion: "agenda" };
+const flujoClave = (nom = "") => /Claudio externo - Pre-reunión/.test(nom) ? "claudio_prereunion" : /Abandonos/.test(nom) ? "abandonos" : /Remarketing/.test(nom) ? "remarketing" : /Pre-reunión/.test(nom) ? "prereunion" : "prospeccion";
+export function contarLeads(leads = []) {
+  const por = {}; let fuera = 0;
+  for (const l of leads) {
+    let id = l.llego?.ganado ? "ganado" : COLUMNA[l.columna] || null;
+    const st = ETIQUETA[l.estado_nexor];
+    if (!id && st) { const fl = flujoClave(l.flujo), mapa = ETAPA[fl]; id = (fl === "claudio_prereunion" && st === "contacto_humano") ? "humano" : SALIDA[st] || mapa[st] || mapa._; }
+    if (!id) { fuera++; continue; }
+    por[id] = por[id] || { n: 0 }; por[id].n++;
   }
-  return por;
+  return { por, total: leads.length, fuera };
 }
 
 // Geometría del lienzo (px del mundo; el lienzo se escala y se mueve encima). Cada paso ocupa una casilla; el camino
@@ -190,13 +198,14 @@ function ruta(G, PS, [a, b, , tipo]) {
   return `M${acx} ${A.y + A.h} V${my - r} Q${acx} ${my} ${acx + d * r} ${my} H${bcx - d * r} Q${bcx} ${my} ${bcx} ${my + r} V${B.y}`;
 }
 
-const ESTADOS = { activo: ["Activo", "ok"], pausado: ["Pausado en Nexor", "pau"], falta: ["Aún no existe", "fal"], plan: ["De esta campaña", "plan"], salida: ["Se cae aquí", "sal"], vivo: ["Leyendo Nexor", "plan"], nada: ["Sin construir", "nada"] };
+const ESTADOS = { activo: ["Funcionando", "ok"], pausado: ["En pausa", "pau"], falta: ["Por construir", "fal"], plan: ["Esta campaña", "plan"], salida: ["Se cae aquí", "sal"], vivo: ["Cargando", "plan"], nada: ["Sin construir", "nada"] };
 const DIA = 864e5, VIGENCIA = 7;   // una prueba vale 7 días: después hay que volver a probar
 const ultimaPrueba = (log, id) => (log?.[id] || [])[0] || null;
 const estadoPrueba = (u) => !u ? "no" : u.ok === false ? "mal" : (Date.now() - new Date(u.en)) / DIA > VIGENCIA ? "vieja" : "ok";
 const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short" }).replace(".", "");
 
-export function slideFlujo(P, { api, llamar }) {
+export function slideFlujo(P, { api, llamar = null, conteo = null }) {
+  // Con conteo (página de la campaña) se ven los leads en cada paso; en la presentación no hay números.
   const serv = P.servicio, F = PRODUCTO[serv];
   const PSs = pasos(serv), PS = Object.fromEntries(PSs.map((p) => [p.id, p]));
   for (const [a, b, , t] of FLECHAS) if (t === "eje") PS[a].eje = PS[b].eje = true;
@@ -217,7 +226,7 @@ export function slideFlujo(P, { api, llamar }) {
   const nodo = (p, cnt) => { const q = caja(G, p), e = estadoDe(p), [eT, eC] = ESTADOS[e], u = ultimaPrueba(est.log, p.id), pe = estadoPrueba(u);
     const prueba = p.prueba && api ? `<span class="fl-pr ${pe}">${pe === "no" ? "Sin probar" : pe === "mal" ? "Falló " + fechaCorta(u.en) : (pe === "vieja" ? "Volver a probar · " : "Probado ") + fechaCorta(u.en)}</span>` : "";
     return `<button class="fl-n ${clase(p)} ${eC}${est.sel === p.id ? " sel" : ""}" data-n="${p.id}" style="left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;--c:${CAR[p.l].c}">
-      <span class="fl-e">${eT}${p.fallas?.length ? ` <i class="fl-f" title="Problemas conocidos">${p.fallas.length}</i>` : ""}</span>
+      <span class="fl-e">${eT}${p.fallas?.length ? ` <i class="fl-f" title="Por mejorar">${p.fallas.length}</i>` : ""}</span>
       <b class="fl-t">${esc(p.t)}</b>${p.tipo === "salida" ? "" : `<span class="fl-r">${esc(p.r)}</span>`}${prueba}
       ${cnt?.n ? `<span class="fl-c" title="Leads aquí hoy">${cnt.n}</span>` : ""}</button>`; };
   const flechas = (cnts) => `<svg class="fl-s" width="${G.W}" height="${G.H}"><defs>
@@ -233,7 +242,7 @@ export function slideFlujo(P, { api, llamar }) {
       <button class="fl-lb" data-ley aria-expanded="false">Cómo leerlo</button></div>
     <div class="fl-ley" hidden>
       <div><i class="eje"></i>Camino principal</div><div><i class="rama"></i>Camino alternativo</div><div><i class="sale"></i>Se cae del camino</div><div><i class="vuelve"></i>Vuelve atrás</div>
-      <hr><div><i class="st ok"></i>Activo</div><div><i class="st pau"></i>Pausado en Nexor</div><div><i class="st nada"></i>Sin construir</div>
+      <hr><div><i class="st ok"></i>Funcionando</div><div><i class="st pau"></i>En pausa</div><div><i class="st nada"></i>Sin construir</div>
       <hr><div><i class="nm">4</i>Leads en ese paso hoy</div><p>Arrastra para moverte, pellizca o usa + y − para acercar. Toca un paso para ver qué pasa ahí y probarlo.</p></div>
     <div class="fl-mini"><div class="fl-mini-w"></div><div class="fl-mini-v"></div></div>
     <div class="fl-z"><button data-z="menos" aria-label="Alejar">−</button><button data-z="mas" aria-label="Acercar">+</button><button data-z="ajustar">Ver todo</button></div>
@@ -265,13 +274,13 @@ export function slideFlujo(P, { api, llamar }) {
     const etiquetas = () => W.querySelectorAll(".fl-et").forEach((e) => { const pa = W.querySelector(`.fl-a[data-f="${e.dataset.et}"]`); if (!pa) return;
       const L = pa.getTotalLength(), pt = pa.getPointAtLength(L * (FLECHAS[+e.dataset.et][3] === "eje" ? 0.5 : 0.5)); e.style.left = pt.x + "px"; e.style.top = pt.y + "px"; });
     const pintar = () => {
-      const cnts = contar(est.vivo);
+      const cnts = conteo?.por || {};
       W.innerHTML = carriles() + flechas(cnts) + PSs.map((p) => nodo(p, cnts[p.id])).join("");
       etiquetas(); aplicar(false);
       const conPrueba = PSs.filter((p) => p.prueba && !CAR[p.l].apagado), ok = conPrueba.filter((p) => estadoPrueba(ultimaPrueba(est.log, p.id)) === "ok").length;
       const caidos = PSs.filter((p) => p.tipo === "salida").reduce((s, p) => s + (cnts[p.id]?.n || 0), 0);
-      R.innerHTML = !api ? "" : est.cargando ? "Leyendo Nexor…" : est.error ? `<em class="mal">${esc(est.error)}</em>`
-        : `<em>${est.vivo?.total || 0} leads hoy</em><em class="${caidos ? "mal" : ""}">${caidos} se cayeron</em><em class="${ok === conPrueba.length ? "ok" : "warn"}">${ok}/${conPrueba.length} pasos probados</em>`;
+      R.innerHTML = !api ? "" : est.cargando ? "Cargando…" : est.error ? `<em class="mal">${esc(est.error)}</em>`
+        : conteo ? `<em>${conteo.total} leads</em><em class="${caidos ? "mal" : ""}">${caidos} se cayeron</em>${conteo.fuera ? `<em>${conteo.fuera} sin etapa</em>` : ""}<em class="${ok === conPrueba.length ? "ok" : "warn"}">${ok}/${conPrueba.length} pasos probados</em>` : "";
       if (est.sel) panel();
     };
     // Al pasar sobre un paso se iluminan sus conexiones y lo demás se apaga: se ve de dónde viene y adónde va.
@@ -293,22 +302,19 @@ export function slideFlujo(P, { api, llamar }) {
 
     const panel = () => {
       const p = PS[est.sel]; if (!p) { Pn.hidden = true; return; }
-      const cnt = contar(est.vivo)[p.id], e = estadoDe(p), f = p.flujo && flujoDe(p), car = CAR[p.l], hist = (est.log?.[p.id] || []).slice(0, 4);
-      const desde = FLECHAS.filter((x2) => x2[1] === p.id).map((x2) => PS[x2[0]]), hacia = FLECHAS.filter((x2) => x2[0] === p.id).map((x2) => [PS[x2[1]], x2[2]]);
+      const cnt = conteo?.por?.[p.id], e = estadoDe(p), f = p.flujo && flujoDe(p), car = CAR[p.l], hist = (est.log?.[p.id] || []).slice(0, 4);
       Pn.hidden = false; Pn.style.setProperty("--c", car.c);
       Pn.innerHTML = `<button class="fl-x" aria-label="Cerrar">${icon("cerrar", 16)}</button>
-        <div class="fl-pk">${car.t} · ${p.eje ? "camino principal" : p.tipo === "salida" ? "se cae del camino" : "camino alternativo"}</div><h3>${esc(p.t)}</h3>
-        <div class="fl-pe ${ESTADOS[e][1]}">${ESTADOS[e][0]}${f && !car.apagado ? ` · <span>${esc(f.nombre)}</span>` : ""}</div>
-        ${api && est.vivo ? `<div class="fl-ph"><b>${cnt?.n || 0}</b><span>${p.tipo === "salida" ? "leads se cayeron aquí" : "leads están aquí hoy"}</span></div>
-          ${cnt ? `<ul class="fl-det">${Object.entries(cnt.det).map(([k, v]) => `<li><span>${esc(k)}</span><b>${v}</b></li>`).join("")}</ul>` : ""}` : ""}
-        <h4>Qué pasa</h4><ul class="fl-q">${p.d.map((x2) => `<li>${esc(x2)}</li>`).join("")}</ul>
-        ${p.fallas?.length ? `<h4>Problemas conocidos</h4><ul class="fl-q mal">${p.fallas.map((x2) => `<li>${esc(x2)}</li>`).join("")}</ul>` : ""}
-        <h4>Conexiones</h4><div class="fl-cx">${desde.map((q) => `<button data-sel="${q.id}">${icon("atras", 13)} ${esc(q.t)}</button>`).join("")}${hacia.map(([q, et]) => `<button data-sel="${q.id}">${esc(q.t)}${et ? ` <small>${esc(et)}</small>` : ""} ${icon("flecha", 13)}</button>`).join("")}</div>
-        ${p.prueba && api && !car.apagado ? `<h4>Probar este paso</h4>
-          ${p.prueba.caso ? `<button class="fl-go" data-llamar="${p.prueba.caso}">${icon("fono", 18)} Que María me llame en este caso</button>` : ""}
+        <div class="fl-pk">${car.t}${p.tipo === "salida" ? " · se cae aquí" : p.eje ? "" : " · camino alternativo"}</div><h3>${esc(p.t)}</h3>
+        <div class="fl-pe ${ESTADOS[e][1]}">${ESTADOS[e][0]}</div>
+        ${conteo ? `<div class="fl-ph"><b>${cnt?.n || 0}</b><span>${p.tipo === "salida" ? ((cnt?.n || 0) === 1 ? "lead quedó aquí" : "leads quedaron aquí") : ((cnt?.n || 0) === 1 ? "lead en este paso" : "leads en este paso")}</span></div>` : ""}
+        <h4>Qué pasa aquí</h4><ul class="fl-q">${p.d.map((x2) => `<li>${esc(x2)}</li>`).join("")}</ul>
+        ${p.fallas?.length ? `<h4>Por mejorar</h4><ul class="fl-q mal">${p.fallas.map((x2) => `<li>${esc(x2)}</li>`).join("")}</ul>` : ""}
+        ${p.prueba && api && !car.apagado ? `<h4>¿Lo probamos?</h4>
+          ${p.prueba.caso && llamar ? `<button class="fl-go" data-llamar="${p.prueba.caso}">${icon("fono", 18)} Que María me llame</button>` : ""}
           ${p.prueba.pasos ? `<p class="fl-pp">${esc(p.prueba.pasos)}</p>` : ""}
           <div class="fl-res2"></div>
-          <div class="fl-rg"><input class="fl-nota" placeholder="Qué viste (opcional)"><button data-ok="1">${icon("check", 14)} Funcionó</button><button data-ok="0" class="mal">Falló</button></div>
+          <div class="fl-rg"><input class="fl-nota" placeholder="Comentario (opcional)"><button data-ok="1">${icon("check", 14)} Funcionó</button><button data-ok="0" class="mal">Falló</button></div>
           ${hist.length ? `<ul class="fl-hist">${hist.map((h) => `<li class="${h.ok === false ? "mal" : "ok"}"><b>${h.ok === false ? "Falló" : "Funcionó"}</b> ${fechaCorta(h.en)}${h.por ? " · " + esc(h.por) : ""}${h.nota ? `<span>${esc(h.nota)}</span>` : ""}</li>`).join("")}</ul>` : ""}` : ""}`;
       Pn.querySelector(".fl-x").onclick = (ev) => { ev.stopPropagation(); seleccionar(null); };
       Pn.querySelectorAll("input").forEach((i) => i.addEventListener("keydown", (ev) => ev.stopPropagation()));

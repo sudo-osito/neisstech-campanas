@@ -1498,3 +1498,6 @@ svg.lg { flex: none; display: block; }
 .sl.maria3 .m3-caso b { font: 600 19px var(--display); color: var(--ink); } .sl.maria3 .m3-caso span { font-size: 15px; color: var(--muted); line-height: 1.35; }
 .sl.maria3 .m3-caso:hover { border-color: var(--blue-mid); }
 .sl.maria3 .m3-caso.on { border-color: var(--blue); background: var(--blue-soft); } .sl.maria3 .m3-caso.on i { border: 6px solid var(--blue); }
+
+/* Flujo dentro de la página de una campaña */
+.flw { display: grid; min-height: 72vh; } .flw .deck.inline { min-height: 72vh; } .flw .deck .bar .dots, .flw .deck .bar [data-a="prev"], .flw .deck .bar [data-a="next"], .flw .deck .bar .pos { display: none; }

@@ -1,5 +1,7 @@
 // Vistas de medición: Panorama, Embudos, Campañas (+ panel del creativo), Leads, Remarketing, Costos y margen, Definiciones.
 import * as m from "./motor.js";
+import { abrirDeck } from "./v-presentar.js";
+import { slideFlujo, contarLeads } from "./flujo-mapa.js";
 import { vistaPrevia, ubicacionesMeta, proporcion, UBIC } from "./afiche.js";
 import { abrirPanel } from "./panel.js";
 import { esc, $, $c, n, pct, x, dec, fecha, fechaHora, icon, info, tabla, conectarTablas, graficoDiario, conectarTips, embudo, kpi, aviso, descargar, csv, debounce, hace } from "./ui.js";
@@ -129,10 +131,10 @@ let filtroCr = { q: "", tipo: "", orden: "gasto" };
 export function campana({ S, M, args, filtro, nav, render, api }) {
   const c = M.camp.get(args[0]); if (!c) return { html: `<div class="empty"><h3>Esta campaña no está en los datos</h3><a class="btn" href="#/campanas">Volver</a></div>` };
   if (args[1] === "afiche") { history.replaceState(null, "", `#/c/${c.id}/creativos`); const a = M.ad.get(args[2]); if (a) setTimeout(() => panelCreativo({ S, M, api }, a, { ...filtro(), servicio: "", campanas: new Set([c.id]) }), 50); return campana({ S, M, args: [c.id, "creativos"], filtro, nav, render, api }); }
-  const tab = { metricas: "metricas", creativos: "creativos", leads: "leads", resumen: "resumen" }[args[1]] || "resumen";
+  const tab = { metricas: "metricas", creativos: "creativos", leads: "leads", resumen: "resumen", flujo: "flujo" }[args[1]] || "resumen";
   const f = { ...filtro(), servicio: "", campanas: new Set([c.id]) }, r = m.negocio(M, f, S.costos), mt = r.meta, ads = m.porAnuncio(M, f, S.costos);
   const plan = null;
-  const tabs = `<nav class="tabs">${[["resumen", "Resumen"], ["creativos", `Creativos<span class="c">${ads.length}</span>`], ["metricas", "Métricas por anuncio"], ["leads", `Leads<span class="c">${r.leads}</span>`]].map(([k, t]) => `<a href="#/c/${c.id}/${k}" class="${tab === k ? "on" : ""}">${t}</a>`).join("")}</nav>`;
+  const tabs = `<nav class="tabs">${[["resumen", "Resumen"], ["creativos", `Creativos<span class="c">${ads.length}</span>`], ["metricas", "Métricas por anuncio"], ["leads", `Leads<span class="c">${r.leads}</span>`], ["flujo", "Flujo"]].map(([k, t]) => `<a href="#/c/${c.id}/${k}" class="${tab === k ? "on" : ""}">${t}</a>`).join("")}</nav>`;
   let cuerpo = "";
   if (tab === "resumen") {
     cuerpo = `<div class="kpis">${kpi("Costo real", $(mt.costo), `neto ${$(mt.gasto)}`)}${kpi("Impresiones", n(mt.imp), `CPM ${$(mt.cpm)}`)}${kpi(`Alcance${mt.alcanceExacto ? "" : " ≈"}`, n(mt.alcance), `frecuencia ${dec(mt.frec)}`)}${kpi("Clics", n(mt.clics), `CTR ${pct(mt.ctr, 2)}`)}${kpi("Visitas", n(mt.lpv))}${kpi("Leads", n(r.leads), `Meta: ${n(mt.leadsMeta)}`)}</div>
@@ -159,6 +161,9 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
       { k: "negocios", t: "Negocios", r: (a) => n(a.negocios) }, { k: "ganados", t: "Ganados", r: (a) => (a.ganados ? `<span class="hl">${a.ganados}</span>` : `<span class="zero">0</span>`) }, { k: "roas", t: "ROAS", r: (a) => x(a.roas) }],
       pie: { nombre: "Total", gasto: $(t.g), imp: n(t.i), cpm: $(t.i ? (t.g / t.i) * 1000 : null), ctr: pct(t.i ? t.c / t.i : null, 2), lpv: n(t.v), leads: n(t.l), cpl: $(t.l ? (t.g * m.IVA) / t.l : null), terminadas: n(t.r), cTerminada: $(t.r ? (t.g * m.IVA) / t.r : null), negocios: n(t.ne), ganados: n(t.ga), roas: x(t.g ? t.ve / (t.g * m.IVA) : null) } })}</div>
       ${r.embudo.total - ads.reduce((s, a) => s + a.leads, 0) > 0 ? `<div class="nota">${r.embudo.total - ads.reduce((s, a) => s + a.leads, 0)} lead(s) de esta campaña no tienen el anuncio identificado (llegaron sin utm_content o con un nombre que ya no existe en Meta).</div>` : ""}`;
+  } else if (tab === "flujo") {
+    // 9-dic (Max): el mismo flujo de la presentación, pero con los leads de ESTA campaña ubicados en cada paso.
+    cuerpo = `<p class="hint" style="margin:0 0 var(--s3)">Dónde está hoy cada lead de esta campaña (${n(r.leads)} en el período elegido), según la última actualización de los datos.</p><div id="flw" class="flw"></div>`;
   } else {
     cuerpo = `<div class="card">${tablaLeads(M, r.leadsL, "cl-" + c.id)}</div>`;
   }
@@ -167,6 +172,7 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
     filtro: { servicio: false },
     wire: (el) => {
       conectarTablas(el, render); conectarTips(el);
+      if (tab === "flujo") abrirDeck([slideFlujo({ servicio: c.servicio, titulo: nomCamp(c) }, { api, conteo: contarLeads(r.leadsL) })], { inline: el.querySelector("#flw") });
       el.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = () => panelCreativo({ S, M, api }, M.ad.get(b.dataset.ad), f)));
       el.querySelector("#crq")?.addEventListener("input", debounce((e) => { filtroCr.q = e.target.value; render().then(() => { const i = document.getElementById("crq"); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }); }, 250));
       el.querySelectorAll("#crt button").forEach((b) => (b.onclick = () => { filtroCr.tipo = b.dataset.t; render(); }));
