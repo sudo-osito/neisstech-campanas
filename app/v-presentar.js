@@ -190,7 +190,9 @@ const FLUJO_DE = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pint
 const TEL_MAX = "+56998029260";
 const telBonito = (t) => t.replace(/^\+569(\d{4})(\d{4})$/, "+56 9 $1 $2");
 function slideMaria(P, piezas, api) {
-  const est = { flujos: null, enviando: false, res: null, editando: false };
+  const est = { flujos: null, enviando: false, res: null, editando: false, caso: "formulario" };
+  // 9-dic (Max): probar a María en cada caso del recorrido (María llama a cumplir su objetivo en ese caso).
+  const CASOS = [["formulario", "Envió el formulario"], ["abandono", "No terminó el formulario"], ["dias", "No contestó los días anteriores"], ["remarketing", "Remarketing"], ["no_show", "No llegó a la reunión"]];
   const telGuardado = () => { try { return localStorage.getItem("nt-mk-tel-maria") || TEL_MAX; } catch { return TEL_MAX; } };
   const html = `<div class="sl maria3">${hdr(P.titulo, "María")}<div class="m3"><div class="mp-k">Test María</div><div class="m3-c"></div></div></div>`;
   const wire = async (sl) => {
@@ -200,6 +202,7 @@ function slideMaria(P, piezas, api) {
       const tel = telGuardado();
       c.innerHTML = `<p class="m3-q">María llama a</p>
         ${est.editando ? `<form class="m3-tel-f"><input class="m3-tel-i" value="${esc(telBonito(tel))}" inputmode="tel" aria-label="Número al que llama María"><button class="m3-ok">Listo</button></form>` : `<button class="m3-tel" title="Cambiar el número">${esc(telBonito(tel))}<span>${icon("editar", 18)}</span></button>`}
+        <div class="m3-casos">${CASOS.map(([k, n]) => `<button class="m3-caso ${est.caso === k ? "on" : ""}" data-caso="${k}">${n}</button>`).join("")}</div>
         <button class="m3-go" ${est.enviando || !flujo() ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : `${icon("fono", 22)} Llámame`}</button>
         ${est.res ? `<div class="m3-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? "María está llamando." : esc(est.res.error)}</div>` : ""}
         ${tel !== TEL_MAX && !est.editando ? `<button class="m3-def">Volver al número de Max</button>` : ""}`;
@@ -209,13 +212,14 @@ function slideMaria(P, piezas, api) {
         if (!/^569\d{8}$/.test(x)) { est.res = { error: "Tiene que ser un celular de Chile: +56 9 y 8 dígitos." }; est.editando = false; pinta(); return; }
         try { localStorage.setItem("nt-mk-tel-maria", "+" + x); } catch {} est.editando = false; est.res = null; pinta(); });
       fTel?.querySelector("input").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { est.editando = false; pinta(); } });
+      c.querySelectorAll(".m3-caso").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); est.caso = b.dataset.caso; est.res = null; pinta(); }));
       c.querySelector(".m3-def")?.addEventListener("click", (e) => { e.stopPropagation(); try { localStorage.removeItem("nt-mk-tel-maria"); } catch {} est.res = null; pinta(); });
       c.querySelector(".m3-go").onclick = async (e) => {
         e.stopPropagation(); const p = piezas[0], tel = telGuardado(), esMax = tel === TEL_MAX;
         let nombre = "";
         if (!esMax) { try { nombre = localStorage.getItem("nt-mk-nom-" + tel) || ""; } catch {} nombre = prompt("¿Cómo se llama la persona que va a contestar?", nombre) || ""; if (!nombre.trim()) return; try { localStorage.setItem("nt-mk-nom-" + tel, nombre.trim()); } catch {} }
         if (!confirm(`María va a llamar ahora al ${telBonito(tel)}. ¿Sigo?`)) return;
-        const cuerpo = { flujo: flujo().id, tel, nombre, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p?.nombre || "", landing: P.tecnica?.url || "" };
+        const cuerpo = { flujo: flujo().id, tel, nombre, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p?.nombre || "", landing: P.tecnica?.url || "", caso: est.caso };
         est.enviando = true; est.res = null; pinta();
         try { est.res = await api("/maria/probar", { method: "POST", body: cuerpo });
           if (est.res.crear) { est.res = null;

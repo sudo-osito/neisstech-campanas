@@ -31,7 +31,7 @@ export async function flujos(env) {
 const normTel = (t) => { const d = String(t || "").replace(/\D/g, ""); const x = d.startsWith("569") ? d : d.startsWith("9") && d.length === 9 ? "56" + d : d; return /^569\d{8}$/.test(x) ? "+" + x : null; };
 export async function probar(env, b, por) {
   if (!env.NEXOR_API_KEY) return { error: "Falta la clave de Nexor en el servidor" };
-  const { flujo, servicio = "", campana = "", conjunto = "", anuncio = "", landing = "", ensayo = false, crear = false } = b || {};
+  const { flujo, servicio = "", campana = "", conjunto = "", anuncio = "", landing = "", ensayo = false, crear = false, caso = "formulario" } = b || {};
   const TEL = b?.tel ? normTel(b.tel) : TEL_PRUEBA;
   if (!TEL) return { error: "El número tiene que ser un celular de Chile (+56 9 y 8 dígitos)" };
   const esMax = TEL === TEL_PRUEBA;
@@ -78,9 +78,26 @@ export async function probar(env, b, por) {
     const h = await nx(env, `/leads/${id}/history?limit=3&order_by=desc`); const act = h.d.current_stages?.[0]?.workflow_id;
     if (act) { destino = act; if (act === antes) break; antes = act; }
   }
+  // 9-dic (Max): botones para probar a María en cada caso del recorrido. Solo cambia el flujo de destino y la "situación" que lee la voz.
+  const HOV = { abandono: "9fead8f2-4d55-482c-841c-fb5547e304dd", remarketing: "f1f364e1-553d-4eb1-8f4f-be7015e0a6a2" };
+  const SIT = {
+    dias: "SITUACIÓN DE ESTA LLAMADA: LO LLAMASTE LOS DÍAS ANTERIORES Y NO CONTESTÓ. Sigue la sección LLAMADAS DE LOS DÍAS SIGUIENTES del guion.",
+    no_show: "SITUACIÓN DE ESTA LLAMADA: NO LLEGÓ A LA REUNIÓN de hoy. Llámalo para saber qué pasó (sin reproches) y dejar una nueva reunión agendada. Sigue la sección NO LLEGÓ A LA REUNIÓN del guion.",
+  };
+  if (HOV[caso] && destino === "40865267-5059-4880-9f0c-1c81f4982692") {
+    await nx(env, `/leads/${id}/assign-workflow`, "POST", { workflow_id: HOV[caso], restart: true });
+    await new Promise((r) => setTimeout(r, 4000));
+    destino = HOV[caso];
+  }
+  {
+    const ld = await nx(env, `/leads/${id}`); const mm = ld.d?.lead?.metadata || {};
+    const base = String(mm.contexto_campana || "").replace(/^SITUACIÓN DE ESTA LLAMADA:[^\n]*\n\n?/, "");
+    const extra = caso === "abandono" ? { canal_origen: "abandono_formulario", datos_capturados: "nombre, teléfono, empresa", datos_faltantes: "correo, comuna" } : {};
+    await nx(env, `/leads/${id}`, "PATCH", { metadata: { ...mm, ...extra, contexto_campana: SIT[caso] ? SIT[caso] + "\n\n" + base : base, prueba_caso: caso } });
+  }
   const as = await nx(env, `/leads/${id}/assign-workflow`, "POST", { workflow_id: destino, force_touchpoint: true });
   const t = as.d?.force_touchpoint || {};
-  if (as.ok && t.applied === true) return { ok: true, lead: id, creado, flujo: destino };
+  if (as.ok && t.applied === true) return { ok: true, lead: id, creado, flujo: destino, caso };
   return { error: `María no pudo llamar (${t.code || t.reason || t.error || as.status}).`, lead: id, flujo: destino };
 }
 
