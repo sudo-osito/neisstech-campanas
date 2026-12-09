@@ -30,6 +30,7 @@ const CARRILES_HOV = [
   { id: "g3", col: 1, t: "Llamada al día siguiente", s: "Último intento por teléfono", c: "#0E7490", filas: 1 },
   { id: "g4", col: 1, t: "Link para elegir otra hora", s: "Por WhatsApp", c: "#0E7490", filas: 1 },
   { id: "g5", col: 1, t: "A las 24 horas", s: "Si no eligió", c: "#0E7490", filas: 1 },
+  { id: "g6", col: 1, t: "La semana siguiente", s: "Último intento antes de Remarketing", c: "#0E7490", filas: 1 },
   { id: "gx", col: 1, t: "Salida", s: "Sin nueva fecha", c: "#B45309", filas: 1 },
   // Si no contesta
   { id: "s0", col: 2, t: "Día 0", s: "No contestó la primera llamada", c: "#D97706", filas: 1 },
@@ -90,6 +91,11 @@ const GUION = {
     ["El motivo", "Mira, te habla María, de Neisstech. Te mandé ayer el link para elegir otra hora de la reunión, ¿la vemos ahora rapidito?"],
     ["Un horario real", "Tengo el miércoles a las 3, ¿te sirve?"],
     ["Confirmar corto", "Listo, quedó."]] },
+  semana: { t: "Reagendación · la semana siguiente", pasos: [
+    ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
+    ["Retomar lo pendiente, sin presión", "Mira, te habla María, de Neisstech. Te llamo por la reunión de los manipuladores que nos quedó pendiente la semana pasada, ¿la vemos esta semana?"],
+    ["Un horario real", "Tengo el jueves a las 10, ¿te sirve?"],
+    ["Si no es el momento", "Ya, tranqui. ¿Para cuándo crees que podrías tener un rato? (y lo deja programado, aunque sea en meses)"]] },
   remarketing: { t: "Respondió un mensaje de Remarketing", pasos: [
     ["Confirmar con quién habla", "Hola, ¿hablo con Juan Pérez?"],
     ["Retomar lo que respondió", "Mira, te habla María, de Neisstech. Te llamo porque me respondiste el mensaje del video, ¿qué es lo que mueven ustedes?"],
@@ -166,7 +172,9 @@ const PASOS_HOV = [
   P("g_link_r", "g4", 6, 0, "Si elige una hora", "Vuelve a Le confirmamos la reunión", ["La reunión se mueve sola y le llega la confirmación nueva."], PROP()),
   P("g_llama", "g5", 5, 0, "Si no eligió, María lo llama", "Una vez más", ["Para dejar la fecha en la llamada."], PROP({ llega: "Su MEMORIA y el link que le mandó ayer." , guion: GUION.link })),
   P("g_llama_r", "g5", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva."], PROP()),
-  P("g_fin", "gx", 5, 0, "No se concreta nada", "Pasa a Remarketing", ["Sin más llamadas: sigue por mensajes en Remarketing."], PROP()),
+  P("g_sem", "g6", 5, 0, "María lo llama la semana siguiente", "Un WhatsApp si no contesta", ["Último intento: lo llama la semana siguiente para dejar la reunión, y si no contesta le deja un WhatsApp corto.", "Nunca dice que es el último intento."], PROP({ guion: GUION.semana, llega: "Su MEMORIA: la reunión que quedó pendiente, las llamadas de la semana pasada y el link que le mandó.", wa: { plantilla: "maria_manipuladores_reagendar_semana (borrador)", texto: "Hola Juan, te llamé por la reunión que nos quedó pendiente. Esta semana tengo el jueves a las 10, te sirve?" } })),
+  P("g_sem_r", "g6", 6, 0, "Si contesta y agenda", "Vuelve a Le confirmamos la reunión", ["Queda la reunión nueva y vuelven los recordatorios."], PROP()),
+  P("g_fin", "gx", 5, 0, "No se concreta nada", "Recién ahí, Remarketing", ["Sin más llamadas: sigue por mensajes en Remarketing."], PROP()),
 
   // ═══ SI NO CONTESTA ═══ (estándar: 6 a 8 intentos en varios canales; si contesta en cualquier etapa, vuelve al principal)
   P("snc1", "s0", 8, 0, "WhatsApp y otra llamada", "Al tiro y a la hora", ["Un WhatsApp corto al tiro y una segunda llamada una hora después."], { msg: "Hola Juan, soy María de Neisstech, por los manipuladores que consultaste. ¿Te llamo más tarde o prefieres que sigamos por aquí?" , llega: "Sabe que no contestó la primera llamada; si contesta, parte normal." }),
@@ -224,7 +232,7 @@ const FLECHAS_HOV = [
   ["g_noshow", "g_l15", "", "rama"], ["cancela", "g_l15", "", "rama"], ["g_nopuede", "g_link", "directo al link", "rama"],
   ["g_l15", "g_l15_r", "", "rama"], ["g_l15", "g_l60", "no contesta", "rama"], ["g_l60", "g_l60_r", "", "rama"], ["g_l60", "g_ld", "no contesta", "rama"],
   ["g_ld", "g_ld_r", "", "rama"], ["g_ld", "g_link", "no se concreta", "rama"], ["g_link", "g_link_r", "", "rama"], ["g_link", "g_llama", "24 h sin elegir", "rama"],
-  ["g_llama", "g_llama_r", "", "rama"], ["g_llama", "g_fin", "", "rama"],
+  ["g_llama", "g_llama_r", "", "rama"], ["g_llama", "g_sem", "sin fecha", "rama"], ["g_sem", "g_sem_r", "", "rama"], ["g_sem", "g_fin", "", "rama"], ["g_sem_r", "confirmacion", "agenda", "vuelve"],
   ["g_l15_r", "confirmacion", "agenda", "vuelve"], ["g_l60_r", "confirmacion", "agenda", "vuelve"], ["g_ld_r", "confirmacion", "agenda", "vuelve"],
   ["g_link_r", "confirmacion", "elige otra hora", "vuelve"], ["g_llama_r", "confirmacion", "agenda", "vuelve"], ["g_fin", "rm_in2", "sin fecha", "rama"],
   // Al embudo Si no contesta
