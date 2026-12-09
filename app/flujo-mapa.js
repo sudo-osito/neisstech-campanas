@@ -171,10 +171,11 @@ export function contarLeads(leads = []) {
 const IZQ = 330, SW = 350, SH = 172, PX = 450, PY = 206, TOPE = 40, PIE = 40;
 const TAM = { eje: [350, 172], rama: [300, 136], salida: [270, 108] };
 function geometria(PSs, carr = CARRILES, arriba = 0) {
-  let y = arriba; const g = {};
-  for (const c of carr) { g[c.id] = { y, h: TOPE + c.filas * PY - (PY - SH) + PIE }; y += g[c.id].h + 28; }
+  // 9-dic (Max): cada embudo apila SUS etapas (carril.col); sin col, el carril cruza todo el ancho como antes.
+  const ys = {}, g = {};
+  for (const c of carr) { const k = c.col ?? "_", y = ys[k] ?? arriba; g[c.id] = { y, h: TOPE + c.filas * PY - (PY - SH) + PIE }; ys[k] = y + g[c.id].h + 28; }
   const cols = Math.max(...PSs.map((p) => p.c)) + 1;
-  return { carril: g, W: IZQ + cols * PX + 40, H: y - 28 };
+  return { carril: g, W: IZQ + cols * PX + 40, H: Math.max(...Object.values(ys)) - 28 };
 }
 const clase = (p) => p.tipo === "salida" ? "salida" : p.eje ? "eje" : "rama";
 const caja = (G, p) => { const [w, h] = TAM[clase(p)]; return { x: IZQ + p.c * PX + (SW - w) / 2, y: G.carril[p.l].y + TOPE + p.f * PY + (SH - h) / 2, w, h }; };
@@ -199,7 +200,7 @@ function ruta(G, PS, [a, b, , tipo]) {
   return `M${acx} ${A.y + A.h} V${my - r} Q${acx} ${my} ${acx + d * r} ${my} H${bcx - d * r} Q${bcx} ${my} ${bcx} ${my + r} V${B.y}`;
 }
 
-const ESTADOS = { activo: ["Funcionando", "ok"], pausado: ["En pausa", "pau"], falta: ["Por construir", "fal"], plan: ["Esta campaña", "plan"], salida: ["Se cae aquí", "sal"], vivo: ["Cargando", "plan"], nada: ["Sin construir", "nada"], meta: ["Espera a Meta", "pau"], joaco: ["Espera a Joaquín", "pau"], propuesta: ["Propuesta · por aprobar", "plan"], apagado: ["Apagado", "nada"] };
+const ESTADOS = { activo: ["Funcionando", "ok"], pausado: ["En pausa", "pau"], falta: ["Por construir", "fal"], plan: ["Esta campaña", "plan"], salida: ["Se cae aquí", "sal"], vivo: ["Cargando", "plan"], nada: ["Sin construir", "nada"], meta: ["Espera a Meta", "pau"], joaco: ["Espera a Joaquín", "pau"], propuesta: ["Propuesta", "plan"], apagado: ["Apagado", "nada"] };
 const DIA = 864e5, VIGENCIA = 7;   // una prueba vale 7 días: después hay que volver a probar
 const ultimaPrueba = (log, id) => (log?.[id] || [])[0] || null;
 const estadoPrueba = (u) => !u ? "no" : u.ok === false ? "mal" : (Date.now() - new Date(u.en)) / DIA > VIGENCIA ? "vieja" : "ok";
@@ -229,7 +230,10 @@ export function slideFlujo(P, opts = {}) {
 
   // 9-dic (Max): embudos lado a lado (principal, si no contesta, remarketing): una franja vertical por embudo con su título arriba.
   const columnas = () => COLS.map((k) => `<div class="fl-col" style="left:${IZQ + k.c0 * PX - 34}px;width:${(k.c1 - k.c0 + 1) * PX - 32}px;height:${G.H}px;--c:${k.color}"><div class="fl-col-t"><b>${esc(k.t)}</b><span>${esc(k.s || "")}</span></div></div>`).join("");
+  const anchoCol = (k) => ({ x: IZQ + k.c0 * PX - 34, w: (k.c1 - k.c0 + 1) * PX - 32 });
   const carriles = () => columnas() + CARR.map((c) => { const g = G.carril[c.id];
+    if (c.col !== undefined) { const a = anchoCol(COLS[c.col]);
+      return `<div class="fl-car encol" data-car="${c.id}" style="top:${g.y}px;height:${g.h}px;left:${a.x}px;width:${a.w}px;right:auto;--c:${c.c}"><button class="fl-car-c" data-ir-car="${c.id}"><b>${esc(c.t)}</b>${c.s ? `<span>${esc(c.s)}</span>` : ""}</button></div>`; }
     return `<div class="fl-car${c.apagado ? " off" : ""}" data-car="${c.id}" style="top:${g.y}px;height:${g.h}px;--c:${c.c}"><button class="fl-car-t" data-ir-car="${c.id}"><b>${c.t}</b><span>${c.s}${c.apagado ? " · sin construir" : ""}</span></button></div>`; }).join("");
   const nodo = (p, cnt) => { const q = caja(G, p), e = estadoDe(p), [eT, eC] = ESTADOS[e], u = ultimaPrueba(est.log, p.id), pe = estadoPrueba(u);
     const prueba = p.prueba && api ? `<span class="fl-pr ${pe}">${pe === "no" ? "Sin probar" : pe === "mal" ? "Falló " + fechaCorta(u.en) : (pe === "vieja" ? "Volver a probar · " : "Probado ") + fechaCorta(u.en)}</span>` : "";
@@ -260,7 +264,7 @@ export function slideFlujo(P, opts = {}) {
   const wire = async (sl) => {
     const V = sl.querySelector(".fl-v"), W = sl.querySelector(".fl-w"), Pn = sl.querySelector(".fl-p"), R = sl.querySelector(".fl-res"), MI = sl.querySelector(".fl-mini"), MV = sl.querySelector(".fl-mini-v");
     const MS = 200 / G.W;   // escala del minimapa
-    MI.style.height = G.H * MS + "px"; MI.querySelector(".fl-mini-w").innerHTML = CARR.map((c) => `<i style="top:${G.carril[c.id].y * MS}px;height:${G.carril[c.id].h * MS}px;background:${c.c}"></i>`).join("")
+    MI.style.height = G.H * MS + "px"; MI.querySelector(".fl-mini-w").innerHTML = CARR.map((c) => { const a = c.col !== undefined ? anchoCol(COLS[c.col]) : { x: 0, w: G.W }; return `<i style="top:${G.carril[c.id].y * MS}px;height:${G.carril[c.id].h * MS}px;left:${a.x * MS}px;width:${a.w * MS}px;right:auto;background:${c.c}"></i>`; }).join("")
       + PSs.map((p) => { const q = caja(G, p); return `<b class="${clase(p)}" style="left:${q.x * MS}px;top:${q.y * MS}px;width:${q.w * MS}px;height:${q.h * MS}px;--c:${CAR[p.l].c}"></b>`; }).join("");
     const escalaDeck = () => sl.getBoundingClientRect().width / sl.offsetWidth || 1;
     const libre = () => V.clientWidth - (Pn.hidden ? 0 : 520);   // el panel de detalle tapa la derecha

@@ -1,88 +1,123 @@
-// Flujo del lead · vista "Todos los casos" (9-dic-2026). Max: "todos los casos mapeados… más visual" y luego "el embudo de remarketing
-// debería ser otro embudo separado del principal, al lado, donde en distintas etapas del principal se van hacia el de remarketing; Si no
-// contesta también su propio embudo al lado. Estructuremos esto bien… antes de seguir haciendo modificaciones en el flujo real planifiquemos".
-// Tres embudos lado a lado: cada fila es una etapa del embudo principal; las flechas muestran desde qué etapa se sale a cada embudo y a dónde vuelve.
+// Flujo del lead · vista "Todos los casos" (9-dic-2026). Plan para evaluar ANTES de construir (Max).
+// Tres embudos lado a lado y cada uno con SUS etapas (Max: "cada uno debería seguir su propia etapa, no las de la principal; no hace sentido
+// tener reunión en remarketing; cada etapa del remarketing debe tener su posible reingreso al flujo").
+// En Si no contesta y Remarketing, cada etapa tiene a su derecha "si responde": qué hace el lead y a qué etapa del principal vuelve.
 // est: activo = funcionando hoy · meta / joaco = listo y esperando a Meta o a Joaquín · propuesta = el plan, aún no está en el flujo real.
+// Reglas de los mensajes (Max): nunca el nombre de un cliente (CCU = "una planta de bebidas en Chile"); la oferta es "un precio especial" sin
+// decir cuánto; nada de "no te escribo más"; el lead siempre tiene WhatsApp.
 
-const CARRILES_HOV = [
-  { id: "e", t: "Entrada", s: "Las dos puertas: anuncio o WhatsApp", c: "#64748B", filas: 2 },
-  { id: "c", t: "Primer contacto", s: "María llama al tiro", c: "#056CF2", filas: 2 },
-  { id: "v", t: "Conversación", s: "Entiende y propone la reunión", c: "#2563EB", filas: 2 },
-  { id: "a", t: "Reunión agendada", s: "El objetivo de María", c: "#1D4ED8", filas: 1 },
-  { id: "p", t: "Antes de la reunión", s: "Se queda con María", c: "#0E7490", filas: 2 },
-  { id: "r", t: "Reunión", s: "Aquí entra Claudio", c: "#0F766E", filas: 2 },
-  { id: "x", t: "Se cae del camino", s: "Cada salida, con su motivo", c: "#B42318", filas: 1 },
-];
+const IMG = "https://soluciones.neisstech.com";
 const COLUMNAS_HOV = [
   { c0: 0, c1: 3, t: "Embudo principal", s: "Del anuncio a la reunión", color: "#056CF2" },
-  { c0: 5, c1: 6, t: "Si no contesta", s: "Insistir con orden, sin perderlo", color: "#D97706" },
+  { c0: 5, c1: 6, t: "Si no contesta", s: "Una semana insistiendo con orden", color: "#D97706" },
   { c0: 8, c1: 9, t: "Remarketing", s: "Retomar a los que se enfriaron", color: "#7C3AED" },
+];
+const CARRILES_HOV = [
+  // Embudo principal
+  { id: "e", col: 0, t: "Entrada", s: "Anuncio o WhatsApp", c: "#64748B", filas: 2 },
+  { id: "c", col: 0, t: "Primer contacto", s: "María llama al tiro", c: "#056CF2", filas: 1 },
+  { id: "v", col: 0, t: "Conversación", s: "Entiende y propone la reunión", c: "#2563EB", filas: 2 },
+  { id: "a", col: 0, t: "Reunión agendada", s: "El objetivo de María", c: "#1D4ED8", filas: 1 },
+  { id: "p", col: 0, t: "Antes de la reunión", s: "Se queda con María", c: "#0E7490", filas: 2 },
+  { id: "r", col: 0, t: "Reunión", s: "Aquí entra Claudio", c: "#0F766E", filas: 2 },
+  { id: "x", col: 0, t: "Se cae del camino", s: "Cada salida con su motivo", c: "#B42318", filas: 1 },
+  // Si no contesta
+  { id: "s0", col: 1, t: "Día 0", s: "No contestó la primera llamada", c: "#D97706", filas: 1 },
+  { id: "s1", col: 1, t: "Días 1 a 7", s: "Una llamada al día", c: "#D97706", filas: 2 },
+  { id: "s3", col: 1, t: "Día 3", s: "Correo", c: "#D97706", filas: 1 },
+  { id: "s5", col: 1, t: "Día 5", s: "WhatsApp", c: "#D97706", filas: 1 },
+  { id: "sx", col: 1, t: "Salida", s: "Pasa a Remarketing", c: "#B45309", filas: 1 },
+  // Remarketing
+  { id: "k0", col: 2, t: "Entrada", s: "Por qué se enfrió", c: "#7C3AED", filas: 2 },
+  { id: "k1", col: 2, t: "Toque 1 · día 1", s: "Mostrar", c: "#7C3AED", filas: 1 },
+  { id: "k2", col: 2, t: "Toque 2 · día 4", s: "Educar", c: "#7C3AED", filas: 1 },
+  { id: "k3", col: 2, t: "Toque 3 · día 8", s: "Prueba social", c: "#7C3AED", filas: 1 },
+  { id: "k4", col: 2, t: "Toque 4 · día 14", s: "Oferta con plazo", c: "#7C3AED", filas: 1 },
+  { id: "k5", col: 2, t: "Toque 5 · día 21", s: "Vence la oferta", c: "#7C3AED", filas: 1 },
+  { id: "k6", col: 2, t: "Nutrición · 6 meses", s: "Un contenido al mes", c: "#7C3AED", filas: 2 },
+  { id: "kx", col: 2, t: "Salida", s: "Cierre sin insistir", c: "#B42318", filas: 1 },
 ];
 
 const P = (id, l, c, f, t, r, d, x = {}) => ({ id, l, c, f, t, r, d, est: "activo", ...x });
-const PROP = { est: "propuesta" };
+const PROP = (x = {}) => ({ est: "propuesta", ...x });
+const VUELVE = (x = {}) => ({ est: "propuesta", ...x });
 
 const PASOS_HOV = [
-  // ── EMBUDO PRINCIPAL ──
-  P("anuncio", "e", 0, 0, "Entrada 1: ve el anuncio", "En Instagram o Facebook", ["Ve un anuncio de manipuladores y llega a la página de la campaña."]),
-  P("landing", "e", 1, 0, "Llena el formulario completo", "María lo llama al tiro", ["Deja nombre, empresa, cargo, teléfono y correo.", "Si además nos escribió por WhatsApp en esos minutos, sigue por WhatsApp y no se le saluda dos veces.", "Si ya era contacto nuestro no se duplica; si ya tiene reunión, no se le llama."], { prueba: { caso: "formulario" } }),
+  // ═══ EMBUDO PRINCIPAL ═══
+  P("anuncio", "e", 0, 0, "Entrada 1: ve el anuncio", "Instagram o Facebook", ["Ve un anuncio de manipuladores y llega a la página de la campaña."]),
+  P("landing", "e", 1, 0, "Llena el formulario", "María lo llama al tiro", ["Deja nombre, empresa, cargo, teléfono y correo.", "Si además nos escribió por WhatsApp, sigue por WhatsApp y no se le saluda dos veces.", "Si ya era contacto nuestro no se duplica; si ya tiene reunión, no se le llama."], { prueba: { caso: "formulario" } }),
   P("abandono", "e", 2, 0, "Deja el formulario a medias", "Alcanzó a dejar su teléfono", ["Se crea el contacto con lo que escribió."], { prueba: { caso: "abandono" } }),
-  P("abandono_correo", "e", 3, 0, "Solo dejó su correo", "Sin teléfono", ["Le llega un correo corto de María y pasa a Remarketing por correo."]),
-  P("whatsapp", "e", 0, 1, "Entrada 2: nos escribe por WhatsApp", "Directo, sin formulario", ["María Recepción le pregunta qué busca y, si es de manipuladores, sigue María Hovmand sin que se note."]),
-  P("abandono_seq", "e", 2, 1, "Le escribimos por WhatsApp", "Si no contesta en 3 h, lo llamamos", ["Saludo corto por WhatsApp. Si contesta, sigue por ahí; si no, María lo llama a las 3 horas (9 a 17 h)."], { msg: "Hola Juan, soy María de Neisstech, ¿cómo estás?" }),
-  P("abandono_form", "e", 3, 1, "Vuelve y termina el formulario", "María lo llama al tiro", ["Se le trata como un formulario completo."]),
+  P("abandono_correo", "e", 3, 0, "Solo dejó su correo", "Sin teléfono", ["Le llega un correo corto de María y entra a Remarketing por correo."]),
+  P("whatsapp", "e", 0, 1, "Entrada 2: escribe por WhatsApp", "Directo, sin formulario", ["María Recepción le pregunta qué busca y, si es de manipuladores, sigue María Hovmand sin que se note."]),
+  P("abandono_seq", "e", 2, 1, "Le escribimos por WhatsApp", "Si no contesta en 3 h, lo llamamos", ["Saludo corto. Si contesta, sigue por ahí; si no, María lo llama a las 3 horas (9 a 17 h)."], { msg: "Hola Juan, soy María de Neisstech, ¿cómo estás?" }),
+  P("abandono_form", "e", 3, 1, "Vuelve y lo termina", "María lo llama al tiro", ["Se le trata como un formulario completo."]),
 
   P("llamada1", "c", 1, 0, "María lo llama", "Al tiro, a cualquier hora", ["Confirma con quién habla, se presenta con el motivo y espera."], { msg: "Hola, ¿hablo con Juan Pérez?", prueba: { caso: "formulario" } }),
 
   P("conversa", "v", 1, 0, "Contesta y conversan", "Primera vez o ya conocía", ["Le pregunta si está evaluando esto por primera vez o ya conocía la solución, y reacciona.", "Si no conocía, le explica en dos frases qué hacen los equipos. Nunca da precios: lleva a la reunión."]),
-  P("otra", "v", 0, 0, "Contesta otra persona", "Sigue con ella y quedan 2 contactos", ["Le da contexto en simple, pregunta nombre y cargo y sigue con ella hacia la reunión.", "Siempre pide el número o correo correcto de quien dejó los datos: quedan dos contactos en el ARM."]),
-  P("despues", "v", 0, 1, "Pide que lo llamen otro día", "Aunque sea en semanas o meses", ["María guarda el día y la hora y lo llama ahí (hasta 5 meses)."]),
-  P("porwa", "v", 2, 1, "Pide seguir por WhatsApp", "Prefiere por escrito", ["Le llega un WhatsApp y siguen por ahí, sin llamadas."], { est: "meta", msg: "Hola Juan, soy María de Neisstech. Te escribo por aquí como quedamos en la llamada. Vemos un horario para la reunión?" }),
-  P("noagenda", "v", 3, 1, "Conversan pero no agenda", "Quedó en el aire", ["María lo retoma a las 24 horas desde lo último que se habló (hasta 3 veces).", "Si en 7 días no avanza, pasa a Remarketing."]),
+  P("otra", "v", 0, 0, "Contesta otra persona", "Sigue con ella: 2 contactos", ["Le da contexto, pregunta nombre y cargo y sigue con ella hacia la reunión.", "Siempre pide el contacto correcto de quien dejó los datos: quedan dos contactos en el ARM."]),
+  P("despues", "v", 0, 1, "Pide que lo llamen otro día", "Aunque sea en semanas", ["María guarda el día y la hora y lo llama ahí (hasta 5 meses)."]),
+  P("porwa", "v", 2, 1, "Pide seguir por WhatsApp", "Prefiere por escrito", ["Le llega un WhatsApp y siguen por ahí, sin llamadas. Si en 7 días no responde, entra a Remarketing."], { est: "meta", wa: { plantilla: "maria_manipuladores_por_aqui_v2", texto: "Hola Juan, soy María de Neisstech. Te escribo por aquí como quedamos en la llamada. Vemos un horario para la reunión?" } }),
+  P("noagenda", "v", 3, 1, "Conversan pero no agenda", "Quedó en el aire", ["María lo retoma a las 24 horas desde lo último que se habló (hasta 3 veces). Si en 7 días no avanza, entra a Remarketing."]),
 
-  P("agenda", "a", 1, 0, "Agenda la reunión", "Un horario real a la vez", ["Ofrece un horario libre; si no le sirve, el siguiente.", "Pide solo los datos que faltan y confirma."]),
+  P("agenda", "a", 1, 0, "Agenda la reunión", "Un horario real a la vez", ["Ofrece un horario libre; si no le sirve, el siguiente. Pide solo los datos que faltan y confirma."]),
 
-  P("confirmacion", "p", 1, 0, "Le confirmamos la reunión", "Apenas se agenda", ["Invitación al correo y un WhatsApp de confirmación.", "Queda listo su link para reagendar con un toque."], { msg: "Hola Juan, quedó agendada tu reunión con Neisstech para el jueves 10 de diciembre a las 9. Te llegó la invitación a tu correo. Si necesitas cambiarla, responde este mensaje." }),
+  P("confirmacion", "p", 1, 0, "Le confirmamos la reunión", "Apenas se agenda", ["Invitación al correo y un WhatsApp de confirmación. Queda listo su link para reagendar con un toque."], { msg: "Hola Juan, quedó agendada tu reunión con Neisstech para el jueves 10 de diciembre a las 9. Te llegó la invitación a tu correo. Si necesitas cambiarla, responde este mensaje." }),
   P("prereunion", "p", 2, 0, "El día antes: ¿te sigue acomodando?", "El día hábil anterior", ["Con el día bien dicho y el link para cambiar la hora con un toque."], { msg: "Hola Juan, te escribo por la reunión de mañana a las 9 por los manipuladores. ¿Te sigue acomodando? Si prefieres cambiarla, aquí eliges otro horario con un toque: [link] y queda listo." }),
-  P("mismodia", "p", 3, 0, "El día de la reunión: recordatorio", "En la mañana y 5 minutos antes", ["Buenos días con el link y el aviso de que empieza."]),
-  P("pregunta", "p", 1, 1, "Nos escribe antes de la reunión", "Pregunta algo o manda fotos", ["\"Se lo paso al ejecutivo para que llegue con eso visto.\""]),
-  P("reagenda", "p", 2, 1, "Quiere cambiar la hora", "Con el link o por WhatsApp", ["Elige otro horario y la reunión se mueve sola."]),
-  P("cancela", "p", 3, 1, "Cancela la reunión", "Sin nueva fecha", ["María lo llama para entender qué pasó y dejar otra fecha. Si no atiende, entra a Si no contesta."], { prueba: { caso: "cancelo" } }),
+  P("mismodia", "p", 3, 0, "El día de la reunión", "En la mañana y 5 minutos antes", ["Buenos días con el link y el aviso de que empieza."]),
+  P("pregunta", "p", 1, 1, "Escribe antes de la reunión", "Pregunta o manda fotos", ["\"Se lo paso al ejecutivo para que llegue con eso visto.\""]),
+  P("reagenda", "p", 2, 1, "Quiere cambiar la hora", "Link o WhatsApp", ["Elige otro horario y la reunión se mueve sola."]),
+  P("cancela", "p", 3, 1, "Cancela la reunión", "María lo llama", ["María lo llama para entender qué pasó y dejar otra fecha. Si no atiende, entra a Si no contesta."], { prueba: { caso: "cancelo" } }),
 
-  P("reunion", "r", 3, 0, "Se conecta y se hace la reunión", "Con un ejecutivo", ["Queda grabada y resumida; desde aquí sigue Claudio."]),
-  P("noshow", "r", 3, 1, "No se conecta", "María lo llama a los 10 minutos", ["\"Ya estamos dentro\" con el link y, si no entra, María lo llama para saber qué pasó y reagendar. Si no atiende, entra a Si no contesta."], { est: "joaco", prueba: { caso: "no_show" } }),
+  P("reunion", "r", 3, 0, "Se hace la reunión", "Con un ejecutivo", ["Queda grabada y resumida; desde aquí sigue Claudio."]),
+  P("noshow", "r", 3, 1, "No se conecta", "María lo llama a los 10 min", ["\"Ya estamos dentro\" con el link y, si no entra, María lo llama para saber qué pasó y reagendar. Si no atiende, entra a Si no contesta."], { est: "joaco", prueba: { caso: "no_show" } }),
   P("tarde", "r", 2, 1, "Se conecta tarde", "La reunión sigue", ["Se anula la llamada de María."], { est: "joaco" }),
 
   P("humano", "x", 0, 0, "Pide una persona", "", ["Aviso al equipo para que un ejecutivo lo llame hoy."], { tipo: "salida" }),
   P("nocal", "x", 1, 0, "No califica", "", ["Muy chico o fuera de Chile: se cierra con el motivo."], { tipo: "salida" }),
-  P("nointeres", "x", 2, 0, "Dice que no le interesa", "", ["Después de preguntar qué cambió y ofrecer verlo más adelante. Pasa a la nutrición mensual de Remarketing, sin llamadas."], { tipo: "salida" }),
-  P("nocontactar", "x", 3, 0, "Pide que no lo contacten", "", ["Nadie le escribe ni le llama nunca más."], { tipo: "salida" }),
+  P("nointeres", "x", 2, 0, "No le interesa", "", ["Después de preguntar qué cambió y ofrecer verlo más adelante. Entra a la nutrición de Remarketing, sin llamadas."], { tipo: "salida" }),
+  P("nocontactar", "x", 3, 0, "No lo contacten más", "", ["Nadie le escribe ni le llama nunca más."], { tipo: "salida" }),
 
-  // ── SI NO CONTESTA ── (estándar: 6 a 8 intentos en varios canales, rápido al principio y espaciados después; si contesta, vuelve a la conversación)
-  P("snc1", "c", 5, 0, "No contesta la primera llamada", "WhatsApp corto y otra llamada a la hora", ["Un WhatsApp corto al tiro y una segunda llamada una hora después."], { msg: "Hola Juan, soy María de Neisstech, por los manipuladores que consultaste. ¿Te llamo más tarde o prefieres que sigamos por aquí?" }),
-  P("snc2", "c", 5, 1, "Lo llamamos 1 vez al día", "7 días hábiles, cada día a otra hora", ["Una llamada por día entre 9 y 17 h, a distinta hora.", "Entre medio, un correo el día 3 y un WhatsApp el día 5 (propuesta), para que no sean solo llamadas."], { prueba: { caso: "dias" } }),
-  P("telmalo", "c", 6, 1, "El número no funciona", "Tres llamadas fallidas", ["Pasa a una persona para revisar el teléfono."]),
-  P("snc_d5", "v", 5, 0, "Día 5 · WhatsApp: ¿mañana o tarde?", "Propuesta · para no ser solo llamadas", ["Le pregunta a qué hora le acomoda que lo llamemos, con botones para contestar con un toque."], { est: "propuesta", wa: { plantilla: "maria_manipuladores_snc_dia5 (borrador)", texto: "Hola Juan, te he llamado un par de veces por los manipuladores. Te llamo en la mañana o en la tarde?", botones: ["En la mañana", "En la tarde", "Mejor por WhatsApp"] } }),
-  P("snc_fin", "v", 5, 1, "7 días sin contestar", "Deja de llamar", ["Pasa a Remarketing al día hábil siguiente."]),
-  P("snc_vuelve", "v", 6, 1, "Contesta en cualquier momento", "Vuelve al embudo principal", ["Se cortan las llamadas y María conversa desde donde quedó."]),
-  P("snc_d3", "c", 6, 0, "Día 3 · correo con el video", "Propuesta · para no ser solo llamadas", ["Un correo corto con el video de cómo funciona y la opción de responder con un horario."], { est: "propuesta", correo: { asunto: "Te intenté llamar por los manipuladores", url: "app/correos/snc-dia3-te-llame.html" } }),
+  // ═══ SI NO CONTESTA ═══ (estándar: 6 a 8 intentos en varios canales; si contesta en cualquier etapa, vuelve al principal)
+  P("snc1", "s0", 5, 0, "WhatsApp y otra llamada", "Al tiro y a la hora", ["Un WhatsApp corto al tiro y una segunda llamada una hora después."], { msg: "Hola Juan, soy María de Neisstech, por los manipuladores que consultaste. ¿Te llamo más tarde o prefieres que sigamos por aquí?" }),
+  P("snc1_r", "s0", 6, 0, "Si contesta o responde", "Vuelve a Conversación", ["Se cortan las llamadas y María conversa desde ahí."], VUELVE({ est: "activo" })),
+  P("snc2", "s1", 5, 0, "Una llamada al día", "7 días hábiles, a distinta hora", ["Una llamada por día entre 9 y 17 h: 15, 11, 16, 10, 14, 12 y 9 h."], { prueba: { caso: "dias" } }),
+  P("snc2_r", "s1", 6, 0, "Si contesta la llamada", "Vuelve a Conversación", ["María sigue desde donde quedó: \"te estuve llamando estos días\"."], VUELVE({ est: "activo" })),
+  P("telmalo", "s1", 5, 1, "El número no funciona", "Tres llamadas fallidas", ["Pasa a una persona para revisar el teléfono."]),
+  P("snc_d3", "s3", 5, 0, "Correo con el video", "Te intenté llamar", ["Un correo corto con el video y la opción de responder con un horario."], PROP({ correo: { asunto: "Te intenté llamar por los manipuladores", url: "app/correos/snc-dia3-te-llame.html" } })),
+  P("snc_d3_r", "s3", 6, 0, "Si responde un horario", "Vuelve a Primer contacto", ["María lo llama a esa hora (llamada programada). Si toca \"Escribirle a María\", sigue por WhatsApp."], VUELVE()),
+  P("snc_d5", "s5", 5, 0, "WhatsApp: ¿mañana o tarde?", "Con botones", ["Le pregunta cuándo le acomoda que lo llamemos."], PROP({ wa: { plantilla: "maria_manipuladores_snc_dia5 (borrador)", texto: "Hola Juan, te he llamado un par de veces por los manipuladores. Te llamo en la mañana o en la tarde?", botones: ["En la mañana", "En la tarde", "Mejor por WhatsApp"] } })),
+  P("snc_d5_r", "s5", 6, 0, "Si toca un botón", "Vuelve a Primer contacto", ["\"En la mañana\" o \"En la tarde\": María lo llama al día siguiente en esa franja.", "\"Mejor por WhatsApp\": vuelve a Conversación por WhatsApp."], VUELVE()),
+  P("snc_fin", "sx", 5, 0, "7 días sin contestar", "Deja de llamar", ["Al día hábil siguiente entra a Remarketing."]),
 
-  // ── REMARKETING ── (propuesta, estándar de la industria: segmentar por por qué se enfrió, aportar valor antes de pedir la reunión,
-  // prueba social, oferta con plazo real y nutrición larga; cada toque con un trabajo distinto; anuncios a la misma lista en paralelo)
-  P("rm1", "v", 8, 0, "Toque 1 · Video del equipo", "Día 1 · WhatsApp", ["Un video corto real: en una planta en Chile una sola persona mueve la carga con el equipo.", "Una pregunta sobre su operación, sin pedir la reunión todavía."], { est: "propuesta", wa: { plantilla: "maria_manipuladores_rmk_video (borrador)", media: { tipo: "video", src: "https://soluciones.neisstech.com/video/hovmand-terreno-vertical-poster.jpg" }, texto: "Hola Juan, soy María de Neisstech. Te dejo un video corto de cómo trabaja el equipo en una planta en Chile: una sola persona mueve la carga sin levantarla. En tu operación qué se mueve a mano hoy?", botones: ["Quiero verlo", "Más adelante"] } }),
-  P("rm2", "v", 8, 1, "Toque 2 · Correo: ley del saco", "Día 4 · educar", ["El máximo legal de carga a mano (25 kg) y un chequeo rápido de su operación, con fotos de antes y después.", "Botones para agendar o ver cómo funciona."], { est: "propuesta", correo: { asunto: "¿Tu operación cumple con la ley del saco?", url: "app/correos/rmk-toque2-ley-del-saco.html" } }),
-  P("rm3", "a", 8, 0, "Toque 3 · Caso real", "Día 8 · WhatsApp, prueba social", ["Foto real de una planta de bebidas en Chile usando el equipo, sin nombrar a la empresa."], { est: "propuesta", wa: { plantilla: "maria_manipuladores_rmk_caso (borrador)", media: { tipo: "imagen", src: "https://soluciones.neisstech.com/images/bobinas/ccu-3-lleva.jpg" }, texto: "Hola Juan, te muestro un caso real. En una planta de bebidas en Chile los operadores mueven los rollos con este equipo, sin levantarlos a mano. Te tinca ver cómo quedaría en tu operación?", botones: ["Sí, veámoslo", "Ahora no"] } }),
-  P("rm4", "p", 8, 0, "Toque 4 · Precio especial", "Día 14 · correo, con plazo real", ["Un precio especial solo para quienes consultaron, con fecha límite (sin decir cuánto: se ve en la reunión)."], { est: "propuesta", correo: { asunto: "Un precio especial por haber consultado", url: "app/correos/rmk-toque4-precio-especial.html" } }),
-  P("rm5", "p", 8, 1, "Toque 5 · Vence el precio especial", "Día 21 · WhatsApp", ["Aviso corto de que el precio especial vence y la reunión con un toque."], { est: "propuesta", wa: { plantilla: "maria_manipuladores_rmk_vence (borrador)", texto: "Hola Juan, te recuerdo que el precio especial por los manipuladores vale hasta el viernes 19. Lo vemos esta semana con un ejecutivo?", botones: ["Sí, agendemos", "Más adelante"] } }),
-  P("rm6", "r", 8, 0, "Nutrición mensual", "Un contenido útil al mes, 6 meses", ["Mes 1 · WhatsApp: sirve para distintas cargas.", "Mes 2 · correo: 3 señales de que tu operación necesita un manipulador.", "Mes 3 · WhatsApp: video de otra operación.", "Mes 4 · correo: la ley del saco, recordatorio.", "Mes 5 · WhatsApp: caso real.", "Mes 6 · correo: volvemos con el precio especial.", "Si responde o vuelve a la página, María lo llama."], { est: "propuesta", wa: { plantilla: "maria_manipuladores_nutri_cargas (borrador) · mes 1", media: { tipo: "imagen", src: "https://soluciones.neisstech.com/images/hovmand/heroe-v2.jpg" }, texto: "Hola Juan, una consulta que nos hacen harto: sirve para distintas cargas? Sí, el agarre se adapta a lo que muevan. Si en algún momento lo quieren ver, me escribes por aquí", botones: ["Quiero verlo"] }, correo: { asunto: "3 señales de que tu operación necesita un manipulador", url: "app/correos/nutricion-mes2-senales.html" } }),
-  P("rm_meta", "r", 9, 0, "Anuncios solo para esta lista", "En paralelo, en Instagram y Facebook", ["Audiencia de Meta con estos contactos: ven el caso real y la oferta mientras dura la secuencia."], PROP),
-  P("rm_vuelve", "a", 9, 0, "Responde o vuelve a la página", "Vuelve al embudo principal", ["La secuencia se corta y María conversa (o lo llama si volvió a la página)."], PROP),
-  P("sinresp", "x", 8, 0, "Nunca contestó", "", ["Después de 6 meses de nutrición sin respuesta, queda cerrado; más adelante lo retoma Sofía."], { tipo: "salida" }),
+  // ═══ REMARKETING ═══ (estándar: segmentar por qué se enfrió, valor antes que pedir la reunión, prueba social, oferta con plazo real,
+  // nutrición larga y anuncios a la misma lista; cada toque tiene su reingreso al embudo principal)
+  P("rm_in", "k0", 8, 0, "No contestó la semana", "Desde Si no contesta", ["Nunca hablamos con él: el toque 1 parte mostrando el equipo."], PROP()),
+  P("rm_in2", "k0", 9, 0, "Conversó pero no agendó", "Desde Conversación", ["Ya sabe qué es: los toques usan lo que conversó (su carga, su cargo)."], PROP()),
+  P("rm_in3", "k0", 8, 1, "Dijo que no le interesa", "Solo nutrición", ["No recibe los toques de venta: solo la nutrición mensual, sin llamadas."], PROP()),
+  P("rm_in4", "k0", 9, 1, "Solo dejó su correo", "Todo por correo", ["Recibe los toques que son por correo."], PROP()),
+
+  P("rm1", "k1", 8, 0, "Video del equipo", "WhatsApp", ["Video corto real: en una planta en Chile una sola persona mueve la carga con el equipo.", "Una pregunta sobre su operación, sin pedir la reunión todavía."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_video (borrador)", media: { tipo: "video", src: IMG + "/video/hovmand-terreno-vertical-poster.jpg" }, texto: "Hola Juan, soy María de Neisstech. Te dejo un video corto de cómo trabaja el equipo en una planta en Chile: una sola persona mueve la carga sin levantarla. En tu operación qué se mueve a mano hoy?", botones: ["Quiero verlo", "Más adelante"] } })),
+  P("rm1_r", "k1", 9, 0, "Si toca o responde", "Vuelve a Primer contacto", ["\"Quiero verlo\" o responde: María lo llama al tiro (9 a 17 h).", "\"Más adelante\": María le pregunta qué mes y lo programa (Llamada programada)."], VUELVE()),
+  P("rm2", "k2", 8, 0, "Correo: ley del saco", "Correo con diseño", ["El máximo legal de carga a mano (25 kg) y un chequeo de su operación, con fotos de antes y después."], PROP({ correo: { asunto: "¿Tu operación cumple con la ley del saco?", url: "app/correos/rmk-toque2-ley-del-saco.html" } })),
+  P("rm2_r", "k2", 9, 0, "Si toca Agendar", "Vuelve a Conversación", ["El botón abre un WhatsApp con María con el mensaje escrito; María le ofrece un horario."], VUELVE()),
+  P("rm3", "k3", 8, 0, "Caso real", "WhatsApp con foto", ["Foto real de una planta de bebidas en Chile usando el equipo, sin nombrar a la empresa."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_caso (borrador)", media: { tipo: "imagen", src: IMG + "/images/bobinas/ccu-3-lleva.jpg" }, texto: "Hola Juan, te muestro un caso real. En una planta de bebidas en Chile los operadores mueven los rollos con este equipo, sin levantarlos a mano. Te tinca ver cómo quedaría en tu operación?", botones: ["Sí, veámoslo", "Ahora no"] } })),
+  P("rm3_r", "k3", 9, 0, "Si toca Sí, veámoslo", "Vuelve a Reunión agendada", ["María le ofrece un horario por WhatsApp y agenda.", "\"Ahora no\": sigue la secuencia."], VUELVE()),
+  P("rm4", "k4", 8, 0, "Correo: precio especial", "Correo con diseño", ["Un precio especial solo para quienes consultaron, con fecha límite, sin decir cuánto: se ve en la reunión."], PROP({ correo: { asunto: "Un precio especial por haber consultado", url: "app/correos/rmk-toque4-precio-especial.html" } })),
+  P("rm4_r", "k4", 9, 0, "Si pide su precio", "Vuelve a Reunión agendada", ["El botón abre un WhatsApp con María; ella le ofrece un horario y agenda la reunión con el precio especial anotado."], VUELVE()),
+  P("rm5", "k5", 8, 0, "Vence el precio especial", "WhatsApp", ["Aviso corto de que el precio especial vence."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_vence (borrador)", texto: "Hola Juan, te recuerdo que el precio especial por los manipuladores vale hasta el viernes 19. Lo vemos esta semana con un ejecutivo?", botones: ["Sí, agendemos", "Más adelante"] } })),
+  P("rm5_r", "k5", 9, 0, "Si toca Agendemos", "Vuelve a Reunión agendada", ["María le ofrece un horario y agenda.", "\"Más adelante\": pregunta qué mes y lo programa."], VUELVE()),
+  P("rm6", "k6", 8, 0, "Un contenido útil al mes", "6 meses, WhatsApp y correo", ["Mes 1 WhatsApp: sirve para distintas cargas.", "Mes 2 correo: 3 señales de que tu operación necesita un manipulador.", "Mes 3 WhatsApp: video de otra operación.", "Mes 4 correo: la ley del saco.", "Mes 5 WhatsApp: el caso real.", "Mes 6 correo: el precio especial de nuevo."], PROP({ wa: { plantilla: "maria_manipuladores_nutri_cargas (borrador) · mes 1", media: { tipo: "imagen", src: IMG + "/images/hovmand/heroe-v2.jpg" }, texto: "Hola Juan, una consulta que nos hacen harto: sirve para distintas cargas? Sí, el agarre se adapta a lo que muevan. Si en algún momento lo quieren ver, me escribes por aquí", botones: ["Quiero verlo"] }, correo: { asunto: "3 señales de que tu operación necesita un manipulador", url: "app/correos/nutricion-mes2-senales.html" } })),
+  P("rm6_r", "k6", 9, 0, "Si responde", "Vuelve a Conversación", ["María conversa desde lo que dijo."], VUELVE()),
+  P("rm_meta", "k6", 8, 1, "Anuncios solo para esta lista", "En paralelo, Instagram y Facebook", ["Audiencia de Meta con estos contactos: ven el caso real y el precio especial mientras dura la secuencia."], PROP()),
+  P("rm_meta_r", "k6", 9, 1, "Si vuelve a la página", "Vuelve a Primer contacto", ["Si deja sus datos de nuevo o vuelve a la página, María lo llama al tiro."], VUELVE()),
+  P("sinresp", "kx", 8, 0, "Nunca contestó", "", ["Después de 6 meses sin respuesta queda cerrado; más adelante lo retoma Sofía."], { tipo: "salida" }),
+  P("rm_no", "kx", 9, 0, "Pide no recibir más", "", ["No contactar: nadie le escribe más."], { tipo: "salida" }),
 ];
 
-// [desde, hasta, etiqueta, tipo]: eje (camino principal), rama, sale (se cae), vuelve (regresa), baja/bajo (curvas hacia abajo).
+// [desde, hasta, etiqueta, tipo]: eje (camino principal), rama, sale (se cae), vuelve (regresa al principal), baja/bajo (curvas hacia abajo).
 const FLECHAS_HOV = [
-  // principal
+  // Embudo principal
   ["anuncio", "landing", "", "eje"], ["landing", "llamada1", "al tiro", "eje"], ["llamada1", "conversa", "contesta", "eje"], ["conversa", "agenda", "", "eje"],
   ["agenda", "confirmacion", "", "eje"], ["confirmacion", "prereunion", "", "eje"], ["prereunion", "mismodia", "", "eje"], ["mismodia", "reunion", "", "eje"],
   ["whatsapp", "conversa", "es de manipuladores", "rama"],
@@ -93,15 +128,22 @@ const FLECHAS_HOV = [
   ["confirmacion", "pregunta", "", "rama"], ["prereunion", "reagenda", "otra hora", "rama"], ["reagenda", "mismodia", "", "rama"], ["prereunion", "cancela", "", "rama"],
   ["reunion", "noshow", "no se conecta", "rama"], ["noshow", "tarde", "", "rama"],
   ["conversa", "humano", "", "sale"], ["conversa", "nocal", "", "sale"], ["conversa", "nointeres", "", "sale"], ["conversa", "nocontactar", "", "sale"],
-  // hacia Si no contesta y de vuelta
-  ["llamada1", "snc1", "no contesta", "rama"], ["snc1", "snc2", "", "rama"], ["snc2", "telmalo", "", "rama"], ["telmalo", "humano", "", "sale"],
-  ["snc2", "snc_d3", "día 3", "rama"], ["snc_d3", "snc_d5", "día 5", "rama"], ["snc_d5", "snc_fin", "", "rama"], ["snc_fin", "snc_vuelve", "", "rama"], ["snc_vuelve", "conversa", "vuelve", "vuelve"],
-  ["cancela", "snc1", "no atiende", "vuelve"], ["noshow", "snc1", "no atiende", "vuelve"],
-  // hacia Remarketing y de vuelta
-  ["snc_fin", "rm1", "7 días sin respuesta", "rama"], ["noagenda", "rm1", "7 días sin avanzar", "rama"], ["porwa", "rm1", "7 días sin respuesta", "rama"],
-  ["abandono_correo", "rm2", "por correo", "rama"], ["nointeres", "rm6", "solo nutrición", "vuelve"],
-  ["rm1", "rm2", "", "rama"], ["rm2", "rm3", "", "rama"], ["rm3", "rm4", "", "rama"], ["rm4", "rm5", "", "rama"], ["rm5", "rm6", "", "rama"], ["rm6", "sinresp", "6 meses", "sale"],
-  ["rm1", "rm_meta", "", "baja"], ["rm3", "rm_vuelve", "", "rama"], ["rm_vuelve", "conversa", "vuelve", "vuelve"],
+  // Al embudo Si no contesta
+  ["llamada1", "snc1", "no contesta", "rama"], ["cancela", "snc1", "no atiende", "vuelve"], ["noshow", "snc1", "no atiende", "vuelve"],
+  ["snc1", "snc1_r", "", "rama"], ["snc1", "snc2", "", "rama"], ["snc2", "snc2_r", "", "rama"], ["snc2", "telmalo", "", "rama"], ["telmalo", "humano", "", "sale"],
+  ["snc2", "snc_d3", "", "rama"], ["snc_d3", "snc_d3_r", "", "rama"], ["snc_d3", "snc_d5", "", "rama"], ["snc_d5", "snc_d5_r", "", "rama"], ["snc_d5", "snc_fin", "", "rama"],
+  // Reingresos de Si no contesta
+  ["snc1_r", "conversa", "contesta", "vuelve"], ["snc2_r", "conversa", "contesta", "vuelve"], ["snc_d3_r", "llamada1", "a su hora", "vuelve"], ["snc_d5_r", "llamada1", "en su franja", "vuelve"],
+  // Al embudo Remarketing
+  ["snc_fin", "rm_in", "", "rama"], ["noagenda", "rm_in2", "7 días sin avanzar", "rama"], ["porwa", "rm_in2", "7 días sin responder", "rama"],
+  ["nointeres", "rm_in3", "", "vuelve"], ["abandono_correo", "rm_in4", "", "rama"],
+  ["rm_in", "rm1", "", "rama"], ["rm_in2", "rm1", "", "rama"], ["rm_in3", "rm6", "solo nutrición", "bajo"], ["rm_in4", "rm2", "por correo", "bajo"],
+  ["rm1", "rm1_r", "", "rama"], ["rm1", "rm2", "", "rama"], ["rm2", "rm2_r", "", "rama"], ["rm2", "rm3", "", "rama"], ["rm3", "rm3_r", "", "rama"], ["rm3", "rm4", "", "rama"],
+  ["rm4", "rm4_r", "", "rama"], ["rm4", "rm5", "", "rama"], ["rm5", "rm5_r", "", "rama"], ["rm5", "rm6", "", "rama"], ["rm6", "rm6_r", "", "rama"], ["rm6", "rm_meta", "", "rama"], ["rm_meta", "rm_meta_r", "", "rama"],
+  ["rm6", "sinresp", "6 meses", "sale"],
+  // Reingresos de Remarketing
+  ["rm1_r", "llamada1", "quiere verlo", "vuelve"], ["rm2_r", "conversa", "responde", "vuelve"], ["rm3_r", "agenda", "sí, veámoslo", "vuelve"],
+  ["rm4_r", "agenda", "pide su precio", "vuelve"], ["rm5_r", "agenda", "sí, agendemos", "vuelve"], ["rm6_r", "conversa", "responde", "vuelve"], ["rm_meta_r", "llamada1", "vuelve a la página", "vuelve"],
 ];
 
 export const CASOS = { hovmand: { carriles: CARRILES_HOV, pasos: PASOS_HOV, flechas: FLECHAS_HOV, columnas: COLUMNAS_HOV } };
