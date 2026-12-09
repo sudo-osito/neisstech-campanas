@@ -65,6 +65,7 @@ export async function probar(env, b, por) {
   // (si ya hay una, la reserva responde "ya tiene cita" y no crea la nueva). Solo llegan aquí contactos de prueba (el de Max o uno marcado prueba_sistema).
   const rs = await nx(env, `/leads/${id}/meetings`);
   const vivas = (rs.d?.meetings || []).filter((m) => m.status === "scheduled" && Date.parse(m.starts_at) > Date.now());
+  if (vivas.length) { const l0 = await nx(env, `/leads/${id}`); await nx(env, `/leads/${id}`, "PATCH", { metadata: { ...(l0.d?.lead?.metadata || {}), prueba_limpieza: new Date().toISOString() } }); } // así el aviso de "canceló" no la toma como cancelación real
   for (const m of vivas) await nx(env, `/meetings/${m.id}/cancel`, "POST", { reason: "Prueba de María: se limpia antes de una llamada nueva" });
   // 2. Corrida nueva en el flujo elegido (sin forzar todavía). La María general mueve sola al lead al flujo de su producto
   //    (función de contexto), y una llamada forzada en pleno traspaso se pierde (cadence_not_started, 7-dic).

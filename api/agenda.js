@@ -94,40 +94,121 @@ if(d.ok){bar.classList.remove("on");c.innerHTML='<div class="ok"><i>✓</i><h1>L
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 }
 
-// ── Cron: WhatsApp de antes de la reunión (manipuladores) ──
-// Una vez por reunión: si la reunión es mañana o más adelante, sale el día hábil anterior entre 10:00 y 17:00; si se agendó para el mismo día
-// o para muy pronto, sale 2 horas antes (nunca si faltan menos de 45 minutos). Nunca de 21:00 a 8:00.
+// ── Cron (cada 30 min): todo lo que pasa entre agendar y la reunión, para manipuladores ──
+// v2 (9-dic-2026, Max: "el flujo de Hovmand impecable, todos los casos"):
+// 1) ENLACE: apenas aparece una reunión agendada, el lead queda con su link para reagendar (metadata link_reagendar y reunion_cuando), y se le
+//    borra la "SITUACIÓN" vieja (no llegó / canceló) porque ya tiene reunión nueva.
+// 2) AVISO DE ANTES: una vez por reunión (y por horario: si un ejecutivo la mueve, sale de nuevo), el día hábil anterior entre 10:00 y 17:00,
+//    con el día dicho bien ("mañana", "el lunes 15"). Si se agendó hace menos de 3 horas, no sale (recién habló con María). El mismo día solo
+//    sale si la reunión se agendó ese mismo día (si no, ya le llega el "buenos días" del servidor de reuniones). Si reagendó él con el link, no sale.
+// 3) CANCELÓ: si un lead de manipuladores cancela y nadie retomó (sigue en reunion_agendada y sin otra reunión), María lo llama en 10 minutos
+//    (de lunes a viernes de 9:00 a 17:00) para entender qué pasó y dejar otra fecha. Las limpiezas de las pruebas de Max no cuentan.
+const FERIADOS = ["2026-12-08", "2026-12-25", "2027-01-01", "2027-03-26", "2027-03-27", "2027-05-01", "2027-05-21", "2027-06-20", "2027-06-28", "2027-07-16", "2027-08-15", "2027-09-18", "2027-09-19", "2027-10-11", "2027-10-31", "2027-11-01", "2027-12-08", "2027-12-25"];
+const esHabil = (f) => { const d = new Date(f + "T12:00:00Z").getUTCDay(); return d > 0 && d < 6 && !FERIADOS.includes(f); };
+const habilAnterior = (f) => { let t = Date.parse(f + "T12:00:00Z"); for (let k = 0; k < 10; k++) { t -= 864e5; const g = new Date(t).toISOString().slice(0, 10); if (esHabil(g)) return g; } return null; };
+const hora = (iso) => fmt(iso, { hour: "2-digit", minute: "2-digit", hour12: false });
+function cuandoAviso(iso) {
+  const hoy = ymd(Date.now()), dia = ymd(iso), man = ymd(Date.now() + 864e5);
+  if (dia === hoy) return `hoy a las ${hora(iso)}`;
+  if (dia === man) return `mañana a las ${hora(iso)}`;
+  return `el ${fmt(iso, { weekday: "long", day: "numeric" })} a las ${hora(iso)}`;
+}
+const esManip = (L) => { const wf = L.active_workflow_run?.workflow?.id || "", md = L.metadata || {}; return HOV.includes(wf) || /hovmand|bobina|manipulador/i.test(`${md.campana_ficha || ""} ${md.servicio || ""}`); };
+const sinSituacion = (t) => String(t || "").replace(/^SITUACIÓN DE ESTA LLAMADA:[^\n]*\n\n?/, "");
+const chileTxt = (t) => { const p = {}; new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(t)).forEach((x) => { p[x.type] = x.value; }); return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`; };
+
+// Herramientas de Nexor que la API pública no tiene (cambiar la etapa del lead): por su MCP, con la clave del servidor.
+async function mcp(env, herramienta, args) {
+  if (!env.NEXOR_MCP_KEY) return { error: "sin_clave_mcp" };
+  const U = "https://mcp.getnexor.ai/mcp", H0 = { "X-API-Key": env.NEXOR_MCP_KEY, "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+  const r0 = await fetch(U, { method: "POST", headers: H0, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "neisstech-campanas", version: "1" } } }) });
+  const sid = r0.headers.get("Mcp-Session-Id"); await r0.text();
+  const H1 = { ...H0, ...(sid ? { "Mcp-Session-Id": sid } : {}) };
+  await fetch(U, { method: "POST", headers: H1, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) }).then((x) => x.text()).catch(() => {});
+  const r = await fetch(U, { method: "POST", headers: H1, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: herramienta, arguments: args } }) });
+  let t = await r.text(); if (t.includes("data:")) t = t.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).pop();
+  try { const d = JSON.parse(t); return d.error ? { error: d.error } : { ok: true, texto: (d.result?.content || []).map((c) => c.text || "").join("") }; } catch { return { error: "respuesta_rara" }; }
+}
+
 export async function avisosAntes(env, base) {
   if (!env.NEXOR_API_KEY) return { skipped: "sin_clave" };
   const hNow = +new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date());
-  if (hNow < 8 || hNow >= 21) return { skipped: "noche" };
   const reg = await env.DB.prepare("SELECT datos FROM docs WHERE tipo = 'config' AND id = 'agenda-avisos'").first();
   const hechos = reg ? JSON.parse(reg.datos) : {};
+  const out = { enlaces: [], enviados: [], cancelaciones: [] };
+  const leads = {};
+  const lead = async (id) => { if (!leads[id]) { const r = await nx(env, `/leads/${id}`); leads[id] = r.d.lead || {}; } return leads[id]; };
   const r = await nx(env, `/meetings?status=scheduled&limit=100`);
   const ms = (r.d.meetings || r.d.items || []).filter((m) => m.starts_at && Date.parse(m.starts_at) > Date.now());
-  const out = { revisadas: ms.length, enviados: [] };
+  out.revisadas = ms.length;
   for (const m of ms) {
-    if (hechos[m.id]) continue;
-    const falta = Date.parse(m.starts_at) - Date.now();
-    const mañana = ymd(m.starts_at) !== ymd(Date.now());
-    const toca = mañana ? (falta < 30 * 36e5 && hNow >= 10 && hNow < 17) : (falta < 2 * 36e5 && falta > 45 * 6e4);
-    if (!toca) continue;
     const lid = m.lead_id || m.lead?.id; if (!lid) continue;
-    const ld = await nx(env, `/leads/${lid}`); const L = ld.d.lead || {}, md = L.metadata || {};
-    const wf = L.active_workflow_run?.workflow?.id || "";
-    if (!(HOV.includes(wf) || /hovmand|bobina|manipulador/i.test(`${md.campana_ficha || ""} ${md.servicio || ""}`))) { hechos[m.id] = "no_manip"; continue; }
-    if (L.do_not_contact || L.is_unsubscribed) { hechos[m.id] = "no_contactar"; continue; }
-    const tk = await firmarAgenda(env, { l: lid, m: m.id, w: HOV[0], n: String(L.first_name || "").trim().split(/\s+/)[0], x: Date.parse(m.starts_at) });
-    const link = `${base}/agenda/${tk}`;
+    const kv = "v:" + m.id; if (!hechos[kv]) hechos[kv] = Date.now();
+    const kl = "l:" + m.id + "@" + m.starts_at, ka = "a:" + m.id + "@" + m.starts_at;
+    if (hechos[m.id] === "no_manip" || hechos[kl] === "no_manip") continue;
+    // 1) Enlace para reagendar, apenas aparece la reunión
+    if (!hechos[kl]) {
+      const L = await lead(lid), md = L.metadata || {};
+      if (!esManip(L)) { hechos[kl] = "no_manip"; continue; }
+      const tk = await firmarAgenda(env, { l: lid, m: m.id, w: HOV[0], n: String(L.first_name || "").trim().split(/\s+/)[0], x: Date.parse(m.starts_at) });
+      const link = `${base}/agenda/${tk}`;
+      const up = await nx(env, `/leads/${lid}`, "PATCH", { metadata: { ...md, link_reagendar: link, reunion_cuando: cuando(m.starts_at), contexto_campana: sinSituacion(md.contexto_campana) } });
+      hechos[kl] = up.ok ? "ok" : "error " + up.status; if (up.ok) { md.link_reagendar = link; out.enlaces.push(m.id); }
+    }
+    // 2) Aviso de antes
+    if (hechos[ka] || String(hechos[m.id] || "").startsWith("enviado")) continue;
+    if (hNow < 8 || hNow >= 21) continue;
+    const dia = ymd(m.starts_at), hoy = ymd(Date.now()), falta = Date.parse(m.starts_at) - Date.now(), visto = Date.now() - hechos[kv];
+    let toca = false;
+    if (dia !== hoy) toca = habilAnterior(dia) === hoy && hNow >= 10 && hNow < 17 && visto > 3 * 36e5;
+    else toca = ymd(hechos[kv]) === hoy && visto > 3 * 36e5 && falta < 2 * 36e5 && falta > 45 * 6e4;
+    if (!toca) continue;
+    const L = await lead(lid), md = L.metadata || {};
+    if (!esManip(L)) { hechos[ka] = "no_manip"; continue; }
+    if (L.do_not_contact || L.is_unsubscribed) { hechos[ka] = "no_contactar"; continue; }
+    if (md.maria_reagendo_link && Date.now() - Date.parse(String(md.maria_reagendo_link).slice(0, 24)) < 48 * 36e5) { hechos[ka] = "reagendo_el"; continue; }
+    const link = md.link_reagendar || `${base}/agenda/${await firmarAgenda(env, { l: lid, m: m.id, w: HOV[0], n: String(L.first_name || "").trim().split(/\s+/)[0], x: Date.parse(m.starts_at) })}`;
     const nombre = String(L.first_name || "").trim().split(/\s+/)[0];
-    const cuandoTxt = mañana ? `mañana a las ${fmt(m.starts_at, { hour: "2-digit", minute: "2-digit", hour12: false })}` : `hoy a las ${fmt(m.starts_at, { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+    const wf = L.active_workflow_run?.workflow?.id || "";
     const envio = await nx(env, "/messages", "POST", { lead_id: lid, ...(wf ? { workflow_id: wf } : {}), channel: "whatsapp", template_id: PLANTILLA_ANTES_ID,
-      components: [{ type: "body", parameters: [{ type: "text", parameter_name: "nombre", text: nombre || "qué tal" }, { type: "text", parameter_name: "cuando", text: cuandoTxt }, { type: "text", parameter_name: "link", text: link }] }] });
-    hechos[m.id] = envio.ok ? "enviado " + new Date().toISOString() : "error " + envio.status;
+      components: [{ type: "body", parameters: [{ type: "text", parameter_name: "nombre", text: nombre && !/^(cliente|desconocido)$/i.test(nombre) ? nombre : "qué tal" }, { type: "text", parameter_name: "cuando", text: cuandoAviso(m.starts_at) }, { type: "text", parameter_name: "link", text: link }] }] });
+    hechos[ka] = envio.ok ? "enviado " + new Date().toISOString() : "error " + envio.status;
     out.enviados.push([m.id, envio.status, envio.ok ? "" : JSON.stringify(envio.d).slice(0, 160)]);
     if (envio.ok) await nx(env, `/leads/${lid}`, "PATCH", { metadata: { ...md, link_reagendar: link, maria_aviso_antes: new Date().toISOString() } });
   }
+  // 3) Canceló la reunión
+  try { out.cancelaciones = await cancelaciones(env, hechos, lead); } catch (e) { out.cancelaciones = ["error " + String(e).slice(0, 80)]; }
   await env.DB.prepare("INSERT OR REPLACE INTO docs (tipo, id, estado, titulo, datos, version, por, creado, actualizado) VALUES ('config', 'agenda-avisos', 'ok', 'Avisos antes de la reunión', ?, 1, 'cron', ?, ?)")
     .bind(JSON.stringify(hechos), new Date().toISOString(), new Date().toISOString()).run();
+  return out;
+}
+
+async function cancelaciones(env, hechos, lead) {
+  const r = await nx(env, `/meetings?status=cancelled&limit=100`);
+  const ms = r.d.meetings || r.d.items || [];
+  const out = [];
+  const primera = !hechos.c_base;
+  for (const m of ms) {
+    const kc = "c:" + m.id; if (hechos[kc]) continue;
+    if (primera) { hechos[kc] = "base"; continue; }
+    hechos[kc] = "visto";
+    if (!HOV.includes(m.workflow_id)) { hechos[kc] = "no_manip"; continue; }
+    if (Date.parse(m.starts_at) < Date.now() - 36e5) { hechos[kc] = "ya_paso"; continue; }
+    const lid = m.lead?.id || m.lead_id; if (!lid) continue;
+    const L = await lead(lid), md = L.metadata || {};
+    const st = L.active_workflow_run?.current_status?.key || "", wf = L.active_workflow_run?.workflow?.id || "";
+    if (md.prueba_limpieza && Date.now() - Date.parse(md.prueba_limpieza) < 3 * 36e5) { hechos[kc] = "prueba"; continue; }
+    if (L.do_not_contact || L.is_unsubscribed) { hechos[kc] = "no_contactar"; continue; }
+    if (st !== "reunion_agendada" || !HOV.includes(wf)) { hechos[kc] = "ya_retomado:" + st; continue; }
+    const otras = await nx(env, `/leads/${lid}/meetings`);
+    if ((otras.d.meetings || []).some((x) => x.status === "scheduled" && Date.parse(x.starts_at) > Date.now())) { hechos[kc] = "tiene_otra"; continue; }
+    const sit = `SITUACIÓN DE ESTA LLAMADA: CANCELÓ LA REUNIÓN del ${cuando(m.starts_at)}. Llámalo para saber qué pasó (sin reproches) y dejar otra fecha. Sigue la sección CANCELÓ LA REUNIÓN del guion.`;
+    await nx(env, `/leads/${lid}`, "PATCH", { metadata: { ...md, contexto_campana: sit + "\n\n" + sinSituacion(md.contexto_campana), maria_cancelo: new Date().toISOString() + " " + m.starts_at,
+      maria_seq: "", maria_hov_dia: 0, maria_wa_a: "", maria_wa_inicial: "", maria_llamada_ultima: "", maria_llamada_intentos: 0, maria_llamada_contestada: "", maria_llamadas_total: 0, maria_llamada_programada_meta: chileTxt(Date.now() + 10 * 6e4) } });
+    const s = await mcp(env, "set_lead_status", { lead_id: lid, workflow_id: wf, status_key: "llamada_programada", reason: "Canceló la reunión: María lo llama para reagendar" });
+    hechos[kc] = s.ok ? "llamada " + new Date().toISOString() : "error_estado " + JSON.stringify(s.error).slice(0, 80);
+    out.push([m.id, hechos[kc]]);
+  }
+  hechos.c_base = hechos.c_base || new Date().toISOString();
   return out;
 }
