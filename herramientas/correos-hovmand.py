@@ -1,72 +1,94 @@
 #!/usr/bin/env python3
-# Correos de María · manipuladores (Si no contesta y Remarketing), con el diseño de correo de Neisstech (cabecera, botones azules,
-# dos fotos con etiqueta, pie azul con redes). Genera app/correos/*.html para verlos y evaluarlos en el lienzo (9-dic-2026, Max).
-# Reglas: nunca nombrar clientes (CCU sale como "una planta de bebidas"), nunca a Bastián ni a César, nada de cifras inventadas;
-# la oferta es "un precio especial" sin decir cuánto. "Juan" y la fecha límite son de ejemplo: en el envío real van las del lead.
-import html, os, urllib.parse
+# Correos de María · manipuladores (Si no contesta, Remarketing por correo y nutrición general de Neisstech), v2 (9-dic-2026).
+# Max: "los correos los debemos mejorar bastante… fotos buenas… fundamentos de copywriting". Estructura por correo: asunto con curiosidad o costo
+# concreto + preheader, foto héroe que muestra el mensaje, titular-gancho (ángulo aprobado de Hovmand: transporte y lesiones; "Tu planta no es
+# gimnasio", "Tu operador no es grúa", "Tu mejor operador, con licencia"), 2 a 4 párrafos cortos en la voz de María, UN botón y una P.D.
+# Reglas: nunca nombrar clientes (CCU = "una planta de bebidas en Chile"); nunca a Bastián ni a César; la oferta es "un precio especial" sin cifra;
+# nada de cifras inventadas; sin «» ni muletillas de IA. Fotos: biblioteca aprobada de Hovmand subida al tema de neisstech.com.
+import html, os
 IMG = "https://soluciones.neisstech.com"
-WA = "https://wa.me/56964551014?text="
+CDN = "https://www.neisstech.com/cdn/shop/t/34/assets/"
+VIDEO = IMG + "/hovmand/"
+AGENDA = "https://www.neisstech.com/pages/agenda?c=CODIGO"  # en el envío real: el link personal del lead
 SAL = os.path.join(os.path.dirname(__file__), "..", "app", "correos")
 e = lambda s: html.escape(s, quote=True)
-T = "font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:23px;color:#1d1d1f"
+F = "font-family:Arial,Helvetica,sans-serif"
 
-def boton(txt, url, sec=False):
-    bg, col, borde = ("#ffffff", "#1188d6", "border:2px solid #1188d6;") if sec else ("#1188d6", "#ffffff", "")
-    return f'<td align="center" style="padding:6px 6px"><a href="{e(url)}" style="display:inline-block;background:{bg};color:{col};{borde}font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;line-height:18px;text-decoration:none;padding:12px 24px;border-radius:22px">{e(txt)}</a></td>'
-
-def foto(src, etiqueta, color):
-    return (f'<td width="50%" valign="top" style="padding:0 7px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding-bottom:7px">'
-            f'<span style="display:inline-block;background:{color};color:#fff;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:12px;letter-spacing:.4px;padding:5px 14px;border-radius:14px">{e(etiqueta)}</span></td></tr>'
-            f'<tr><td><img src="{IMG}{src}" width="262" alt="{e(etiqueta)}" style="display:block;width:100%;height:auto;border-radius:12px;border:0"></td></tr></table></td>')
-
-def correo(nombre_archivo, asunto, preheader, cuerpo, botones, fotos=None, ps=""):
+def correo(archivo, asunto, preheader, foto, titular, cuerpo, boton, url, pd="", foto2=None):
     redes = "".join(f'<a href="{u}" style="text-decoration:none"><img src="{IMG}/correo/red-{r}.png" width="24" height="24" alt="{r}" style="border:0;display:inline-block;margin-right:6px"></a>'
-                    for r, u in [("linkedin", "https://www.linkedin.com/company/neisstech-spa"), ("youtube", "https://www.youtube.com/@neisstech"), ("instagram", "https://www.instagram.com/neisstech/"), ("tiktok", "https://www.tiktok.com/@neisstechspa"), ("facebook", "https://www.facebook.com/Neisstech.Chile/")])
-    filas = "".join(f'<p style="margin:0 0 15px">{p}</p>' for p in cuerpo)
-    fotos_html = f'<tr><td style="padding:8px 26px 22px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{"".join(foto(*f) for f in fotos)}</tr></table></td></tr>' if fotos else ""
-    bt = "".join(boton(*b) for b in botones)
+                    for r, u in [("linkedin", "https://www.linkedin.com/company/neisstech-spa"), ("youtube", "https://www.youtube.com/@neisstech"), ("instagram", "https://www.instagram.com/neisstech/"), ("facebook", "https://www.facebook.com/Neisstech.Chile/")])
+    p = "".join(f'<p style="margin:0 0 16px">{x}</p>' for x in cuerpo)
+    f2 = f'<tr><td style="padding:0 32px 22px"><img src="{foto2[0]}" width="536" alt="{e(foto2[1])}" style="display:block;width:100%;height:auto;border-radius:12px;border:0"><p style="{F};font-size:12px;color:#888;margin:6px 0 0">{e(foto2[1])}</p></td></tr>' if foto2 else ""
     doc = f'''<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{e(asunto)}</title></head>
-<body style="margin:0;padding:0;background:#efefef"><div style="display:none;max-height:0;overflow:hidden">{e(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efefef"><tr><td align="center" style="padding:18px 8px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff">
+<body style="margin:0;padding:0;background:#eef1f5"><div style="display:none;max-height:0;overflow:hidden">{e(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f5"><tr><td align="center" style="padding:20px 8px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden">
 <tr><td><img src="{IMG}/correo/cabecera.png" width="600" alt="Neisstech" style="display:block;width:100%;height:auto;border:0"></td></tr>
-<tr><td style="padding:20px 34px 4px;{T}">{filas}</td></tr>
-<tr><td style="padding:2px 20px 14px"><table role="presentation" align="center" cellpadding="0" cellspacing="0"><tr>{bt}</tr></table></td></tr>
-{fotos_html}
-<tr><td style="padding:0 34px 22px;{T}"><p style="margin:0 0 2px;font-weight:bold">María</p><p style="margin:0;color:#555">Equipo comercial · Neisstech</p>{f'<p style="margin:16px 0 0;font-size:13px;line-height:19px;color:#666">{ps}</p>' if ps else ''}</td></tr>
-<tr><td style="background:#1188d6;padding:14px 22px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left" style="line-height:0">{redes}</td>
-<td align="right"><img src="{IMG}/correo/logo-blanco.png" width="120" alt="Neisstech" style="display:inline-block;border:0;height:auto"></td></tr></table></td></tr>
-</table><p style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#999;margin:12px 0 0">Si no quieres recibir más correos, respóndenos "no más correos" y listo.</p></td></tr></table></body></html>'''
-    open(os.path.join(SAL, nombre_archivo), "w").write(doc)
-    return {"archivo": nombre_archivo, "asunto": asunto}
+<tr><td><img src="{foto[0]}" width="600" alt="{e(foto[1])}" style="display:block;width:100%;height:auto;border:0"></td></tr>
+<tr><td style="padding:26px 32px 6px;{F};font-size:16px;line-height:25px;color:#1d1d1f">
+<h1 style="{F};font-size:27px;line-height:32px;margin:0 0 16px;color:#0b1b33">{titular}</h1>{p}</td></tr>
+<tr><td style="padding:4px 32px 24px"><a href="{e(url)}" style="display:inline-block;background:#056cf2;color:#ffffff;{F};font-size:16px;font-weight:bold;text-decoration:none;padding:14px 26px;border-radius:24px">{e(boton)}</a></td></tr>
+{f2}
+<tr><td style="padding:0 32px 26px;{F};font-size:15px;line-height:23px;color:#1d1d1f"><p style="margin:0 0 2px;font-weight:bold">María</p><p style="margin:0;color:#667085">Equipo comercial · Neisstech</p>{f'<p style="margin:18px 0 0;color:#475467">{pd}</p>' if pd else ''}</td></tr>
+<tr><td style="background:#0b1b33;padding:16px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="left" style="line-height:0">{redes}</td>
+<td align="right" style="{F};font-size:12px;color:#9fb0c8">neisstech.com</td></tr></table></td></tr>
+</table><p style="{F};font-size:11px;color:#98a2b3;margin:12px 0 0">Te escribimos porque consultaste por los manipuladores de carga en Neisstech.</p></td></tr></table></body></html>'''
+    open(os.path.join(SAL, archivo), "w").write(doc)
+    return {"archivo": archivo, "asunto": asunto}
 
-wa = lambda t: WA + urllib.parse.quote(t)
-VIDEO = IMG + "/hovmand/"
-salidas = [
- correo("snc-dia3-te-llame.html", "Te intenté llamar por los manipuladores", "Te dejo el video de cómo funcionan",
-   ["Hola Juan,", "Te intenté llamar un par de veces por los manipuladores de carga que consultaste en Neisstech.",
-    "Te dejo un video corto de cómo funcionan: el operador mueve la carga con el equipo, sin levantar el peso.",
+out = [
+ # ── Si no contesta · día 3 ──
+ correo("snc-dia3-te-llame.html", "Te llamé por los manipuladores", "Te dejo el video de un minuto para cuando puedas",
+   (CDN + "rmk-split.jpg", "Antes y después: la misma bobina, a mano y con el equipo"), "Te estuve llamando, Juan.",
+   ["Te he llamado un par de veces por los manipuladores que consultaste. Sé que en planta no siempre se puede contestar.",
+    "Te dejo un video de un minuto: el operador lleva la carga del pallet a la máquina con el equipo, sin levantarla.",
     "¿Qué día y a qué hora te acomoda que te llame?"],
-   [("Ver el video", VIDEO), ("Escribirle a María", wa("Hola María, vi tu correo por los manipuladores"), True)],
-   [("/images/hovmand/comparar-a-mano.jpg", "HOY, A MANO", "#e5242b"), ("/images/hovmand/comparar-hovmand.jpg", "CON EL EQUIPO", "#1188d6")]),
- correo("rmk-toque2-ley-del-saco.html", "¿Tu operación cumple con la ley del saco?", "25 kg es el máximo que una persona puede cargar a mano",
-   ["Hola Juan,", "En Chile, <b>25 kg es lo máximo que una persona puede cargar a mano</b> (Ley 20.949, la ley del saco). Lo que se pasa de eso, y lo que se levanta muchas veces por turno, termina en lesiones de espalda y licencias.",
-    "Un chequeo rápido de tu operación:",
+   "Ver el video (1 min)", VIDEO),
+ # ── Remarketing por correo ──
+ correo("rmk-correo1-gimnasio.html", "Tu planta no es gimnasio", "Lo que cuesta mover bobinas a mano, y cómo dejar de hacerlo",
+   (CDN + "rmk-antes-despues.jpg", "El mismo operador: a mano y con un Hovmand"), "Tu planta no es gimnasio.",
+   ["Hola Juan,", "Si en tu operación alguien levanta bobinas, sacos o tambores a mano para llevarlos a la máquina, ese esfuerzo se paga después: una espalda que dice basta, una licencia y un puesto vacío justo cuando la línea más lo necesita.",
+    "Con un Hovmand, tu operador lleva la carga del pallet a la máquina solo y sin cargarla. Funciona a batería y no necesita instalación: llega y se usa.",
+    "Te dejo un video de un minuto para que lo veas funcionando en una planta en Chile."],
+   "Ver el video (1 min)", VIDEO, pd="P.D. Si me respondes qué mueven y cuánto pesa, te digo qué equipo calza con tu operación."),
+ correo("rmk-correo2-ley-del-saco.html", "25 kg. Ni un gramo más.", "Lo que dice la ley del saco y cómo saber si tu operación cumple",
+   (CDN + "rmk-a-mano.jpg", "Una bobina de más de 25 kg, a mano"), "25 kg. Ni un gramo más.",
+   ["Hola Juan,", "En Chile, 25 kg es lo máximo que una persona puede cargar a mano (Ley 20.949, la ley del saco). El peso importa, y también cuántas veces se levanta en el turno.",
+    "Hazte estas cuatro preguntas:",
     "&#9744;&nbsp; ¿Alguien levanta a mano cargas de más de 25 kg?<br>&#9744;&nbsp; ¿Hay cargas que se mueven entre dos personas?<br>&#9744;&nbsp; ¿Se levanta lo mismo muchas veces en el turno?<br>&#9744;&nbsp; ¿Han tenido licencias por dolor de espalda?",
-    "Si marcaste alguna, un manipulador te sirve: el operador toma la carga, la levanta, la gira y la deja donde va, sin cargar él el peso. Lo vemos con tu caso en una reunión cortita con uno de nuestros ejecutivos."],
-   [("Agendar una reunión", wa("Hola María, quiero agendar una reunión por los manipuladores")), ("Ver cómo funciona", VIDEO, True)],
-   [("/images/hovmand/comparar-a-mano.jpg", "SOBRE 25 KG A MANO", "#e5242b"), ("/images/hovmand/comparar-hovmand.jpg", "SIN CARGAR EL PESO", "#1188d6")]),
- correo("rmk-toque4-precio-especial.html", "Un precio especial por haber consultado", "Solo para quienes consultaron por los manipuladores, hasta el viernes 19",
-   ["Hola Juan,", "Como consultaste por los manipuladores de carga, tenemos <b>un precio especial para ti</b>. Es solo para quienes nos dejaron sus datos y vale <b>hasta el viernes 19 de diciembre</b>.",
-    "Para darte el precio con el equipo que calza con tu operación, lo vemos en una reunión cortita con uno de nuestros ejecutivos. Ahí ves cómo funciona, qué equipo te sirve y el valor final con el descuento.",
-    "Una planta de bebidas en Chile ya trabaja así: una sola persona mueve los rollos con el equipo, sin levantarlos."],
-   [("Quiero mi precio especial", wa("Hola María, quiero el precio especial por los manipuladores"))],
-   [("/images/bobinas/ccu-3-lleva.jpg", "PLANTA DE BEBIDAS", "#1188d6"), ("/video/hovmand-terreno-vertical-poster.jpg", "UNA SOLA PERSONA", "#1188d6")],
-   ps="El precio especial vale hasta el viernes 19 de diciembre."),
- correo("nutricion-mes2-senales.html", "3 señales de que tu operación necesita un manipulador", "Lo que vemos seguido en plantas y bodegas",
-   ["Hola Juan,", "Te comparto algo que vemos seguido en las plantas que visitamos:",
-    "<b>1. Cargas que se mueven entre dos personas.</b> Si hacen falta dos, la carga ya es demasiado pesada para hacerla a mano.<br><b>2. Siempre la misma persona en ese puesto.</b> Cuando falta, la línea se atrasa.<br><b>3. Licencias por espalda.</b> Casi siempre vienen de levantar lo mismo muchas veces.",
-    "Si te pasa alguna, lo vemos cuando quieras. Me respondes este correo y lo coordinamos."],
-   [("Ver cómo funciona", VIDEO)], None),
+    "Si respondiste que sí a una, vale la pena verlo con uno de nuestros ejecutivos en una reunión cortita."],
+   "Agendar la reunión", AGENDA, pd="P.D. Eliges el horario tú, en un minuto, desde el botón."),
+ correo("rmk-correo3-caso-real.html", "Así lo resolvió una planta de bebidas en Chile", "Fotos reales de la operación, sin montajes",
+   (CDN + "rmk-caso-real.jpg", "Planta de bebidas en Chile: el operador lleva el rollo con el equipo"), "Una sola persona. Sin cargar el rollo.",
+   ["Hola Juan,", "Esta es una planta de bebidas en Chile. Ahí, los rollos de film que alimentan la línea los lleva una sola persona con un Hovmand, del pallet a la máquina, sin levantarlos.",
+    "Puede ser tu línea con bobinas, tu bodega con sacos o tu planta con tambores: el agarre se adapta a la carga."],
+   "Ver el video del caso", VIDEO, pd="P.D. En la reunión te mostramos casos parecidos al tuyo.",
+   foto2=(CDN + "rmk-caso-real-2.jpg", "La misma planta: el equipo junto a la máquina")),
+ correo("rmk-correo4-precio-especial.html", "Tienes un precio especial (hasta el viernes)", "Solo para quienes consultaron por los manipuladores",
+   (CDN + "rmk-producto.jpg", "Manipulador Hovmand"), "Tienes un precio especial.",
+   ["Hola Juan,", "Como consultaste por los manipuladores, te dejamos un precio especial en tu equipo. Vale hasta el <b>viernes 19 de diciembre</b>.",
+    "Para darte el valor exacto necesitamos ver qué equipo calza con tu carga. Lo vemos en una reunión cortita y ahí mismo te queda el precio con el descuento."],
+   "Quiero mi precio especial", AGENDA, pd="P.D. Eliges el horario tú, en un minuto, desde el botón."),
+ correo("rmk-correo5-vence.html", "Mañana vence tu precio especial", "Te queda un día para agendar",
+   (CDN + "rmk-con-equipo.jpg", "El operador transporta la bobina con el equipo"), "Mañana vence.",
+   ["Hola Juan,", "Te recuerdo que tu precio especial en los manipuladores vence mañana.", "Si quieres aprovecharlo, agenda la reunión hoy y te lo dejamos anotado."],
+   "Agendar y guardar mi precio", AGENDA),
+ # ── Nutrición general de Neisstech (reutilizable en todas las campañas) ──
+ correo("nutricion-safetygate.html", "El portón cuesta más que el aviso", "Un golpe en altura detiene la operación: así se evita",
+   (IMG + "/correo/safetygate-1.jpg", "Safety Gate en un portón"), "El portón cuesta más que el aviso.",
+   ["Hola Juan,", "Un golpe de grúa horquilla en un portón, un rack o una tubería no solo se repara: también detiene la operación mientras tanto.",
+    "Safety Gate es una barra que cuelga antes del punto crítico. Si el mástil o la carga la toca, suena una alarma de 105 dB y se enciende una baliza: el operador frena antes del golpe. Se instala colgada de cables, sin romper muros, y funciona a batería.",
+    "Si en tu planta hay un portón o un pórtico que ya recibió un golpe, lo vemos cuando quieras."],
+   "Ver cómo funciona", IMG + "/safetygate/", pd="P.D. Te escribo por esto porque en plantas como la tuya suele pasar. Si no aplica, no pasa nada."),
+ correo("nutricion-senales.html", "Tu mejor operador, con licencia", "3 señales de que tu operación necesita un manipulador",
+   (CDN + "rmk-puesto-vacio.jpg", "Un puesto vacío en la línea"), "Tu mejor operador, con licencia.",
+   ["Hola Juan,", "Tres cosas que vemos seguido en las plantas que visitamos:",
+    "<b>1. Cargas que se mueven entre dos personas.</b> Si hacen falta dos, la carga ya es demasiado para hacerla a mano.<br><b>2. Siempre la misma persona en ese puesto.</b> Cuando falta, la línea se atrasa.<br><b>3. Licencias por espalda.</b> Casi siempre vienen de levantar lo mismo muchas veces.",
+    "Si te pasa alguna, lo vemos cuando quieras."],
+   "Ver cómo funciona", VIDEO),
 ]
-print(salidas)
+viejos = ["rmk-toque2-ley-del-saco.html", "rmk-toque4-precio-especial.html", "nutricion-mes2-senales.html"]
+for v in viejos:
+    p = os.path.join(SAL, v)
+    if os.path.exists(p): os.remove(p)
+print(out)

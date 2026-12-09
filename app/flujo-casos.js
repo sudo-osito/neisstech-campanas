@@ -12,7 +12,8 @@ const COLUMNAS_HOV = [
   { c0: 0, c1: 3, t: "Embudo principal", s: "Del anuncio a la reunión", color: "#056CF2" },
   { c0: 5, c1: 6, t: "Reagendar", s: "Si no puede, elige otra hora", color: "#0E7490" },
   { c0: 8, c1: 9, t: "Si no contesta", s: "Una semana insistiendo con orden", color: "#D97706" },
-  { c0: 11, c1: 12, t: "Remarketing", s: "Retomar a los que se enfriaron", color: "#7C3AED" },
+  { c0: 11, c1: 12, t: "Remarketing · WhatsApp", s: "Mensajes cortos, como conversación", color: "#7C3AED" },
+  { c0: 14, c1: 15, t: "Remarketing · Correo", s: "Correos con diseño y una sola acción", color: "#9333EA" },
 ];
 const CARRILES_HOV = [
   // Embudo principal
@@ -38,15 +39,23 @@ const CARRILES_HOV = [
   { id: "s3", col: 2, t: "Día 3", s: "Correo", c: "#D97706", filas: 1 },
   { id: "s5", col: 2, t: "Día 5", s: "WhatsApp", c: "#D97706", filas: 1 },
   { id: "sx", col: 2, t: "Salida", s: "Pasa a Remarketing", c: "#B45309", filas: 1 },
-  // Remarketing
+  // Remarketing · WhatsApp
   { id: "k0", col: 3, t: "Entrada", s: "Por qué se enfrió", c: "#7C3AED", filas: 2 },
-  { id: "k1", col: 3, t: "Toque 1 · día 1", s: "Mostrar", c: "#7C3AED", filas: 1 },
-  { id: "k2", col: 3, t: "Toque 2 · día 4", s: "Educar", c: "#7C3AED", filas: 1 },
-  { id: "k3", col: 3, t: "Toque 3 · día 8", s: "Prueba social", c: "#7C3AED", filas: 1 },
-  { id: "k4", col: 3, t: "Toque 4 · día 14", s: "Oferta con plazo", c: "#7C3AED", filas: 1 },
-  { id: "k5", col: 3, t: "Toque 5 · día 21", s: "Vence la oferta", c: "#7C3AED", filas: 1 },
-  { id: "k6", col: 3, t: "Nutrición · 6 meses", s: "Un contenido al mes", c: "#7C3AED", filas: 2 },
+  { id: "k1", col: 3, t: "Mensaje 1 · día 2", s: "Mostrar", c: "#7C3AED", filas: 1 },
+  { id: "k2", col: 3, t: "Mensaje 2 · día 9", s: "Prueba real", c: "#7C3AED", filas: 1 },
+  { id: "k3", col: 3, t: "Mensaje 3 · día 16", s: "Precio especial", c: "#7C3AED", filas: 1 },
+  { id: "k4", col: 3, t: "Mensaje 4 · día 21", s: "Vence el precio", c: "#7C3AED", filas: 1 },
+  { id: "k5", col: 3, t: "Nutrición Neisstech", s: "Un mensaje al mes · otras soluciones", c: "#7C3AED", filas: 2 },
   { id: "kx", col: 3, t: "Salida", s: "Cierre sin insistir", c: "#B42318", filas: 1 },
+  // Remarketing · Correo
+  { id: "m0", col: 4, t: "Entrada", s: "Todos los que tienen correo", c: "#9333EA", filas: 1 },
+  { id: "m1", col: 4, t: "Correo 1 · día 1", s: "El dolor", c: "#9333EA", filas: 1 },
+  { id: "m2", col: 4, t: "Correo 2 · día 5", s: "Educar", c: "#9333EA", filas: 1 },
+  { id: "m3", col: 4, t: "Correo 3 · día 10", s: "Prueba real", c: "#9333EA", filas: 1 },
+  { id: "m4", col: 4, t: "Correo 4 · día 15", s: "Precio especial", c: "#9333EA", filas: 1 },
+  { id: "m5", col: 4, t: "Correo 5 · día 20", s: "Vence el precio", c: "#9333EA", filas: 1 },
+  { id: "m6", col: 4, t: "Nutrición Neisstech", s: "Un correo al mes · otras soluciones", c: "#9333EA", filas: 1 },
+  { id: "mx", col: 4, t: "Salida", s: "Cierre sin insistir", c: "#B42318", filas: 1 },
 ];
 
 
@@ -188,29 +197,41 @@ const PASOS_HOV = [
   P("snc_d5_r", "s5", 9, 0, "Si responde", "Vuelve a Primer contacto", ["Si dice cuándo le acomoda: María lo llama al día siguiente a esa hora.", "Si prefiere por WhatsApp: siguen conversando por ahí."], VUELVE({ guion: GUION.programada })),
   P("snc_fin", "sx", 8, 0, "7 días sin contestar", "Deja de llamar", ["Al día hábil siguiente entra a Remarketing."]),
 
-  // ═══ REMARKETING ═══ (estándar: segmentar por qué se enfrió, valor antes que pedir la reunión, prueba social, oferta con plazo real,
-  // nutrición larga y anuncios a la misma lista; cada toque tiene su reingreso al embudo principal)
-  P("rm_in", "k0", 11, 0, "No contestó la semana", "Desde Si no contesta", ["Nunca hablamos con él: el toque 1 parte mostrando el equipo."], PROP()),
-  P("rm_in2", "k0", 12, 0, "Conversó pero no agendó", "Desde Conversación", ["Ya sabe qué es: los toques usan lo que conversó (su carga, su cargo)."], PROP()),
-  P("rm_in3", "k0", 11, 1, "Dijo que no le interesa", "Solo nutrición", ["No recibe los toques de venta: solo la nutrición mensual, sin llamadas."], PROP()),
-  P("rm_in4", "k0", 12, 1, "Solo dejó su correo", "Todo por correo", ["Recibe los toques que son por correo."], PROP()),
-
-  P("rm1", "k1", 11, 0, "Video del equipo", "WhatsApp", ["Video corto real: en una planta en Chile una sola persona mueve la carga con el equipo.", "Una pregunta sobre su operación, sin pedir la reunión todavía."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_video (borrador)", media: { tipo: "video", src: IMG + "/video/hovmand-terreno-vertical-poster.jpg" }, texto: "Hola Juan, soy María de Neisstech. Te dejo un video corto de cómo trabaja el equipo en una planta en Chile: una sola persona mueve la carga sin levantarla. En tu operación qué se mueve a mano hoy?" } })),
-  P("rm1_r", "k1", 12, 0, "Si responde", "Vuelve a Primer contacto", ["Si le interesa: María lo llama al tiro (9 a 17 h) o sigue por WhatsApp si prefiere.", "Si dice que más adelante: María le pregunta qué mes y lo programa (Llamada programada)."], VUELVE({ llega: "Su MEMORIA completa: lo que habló antes y qué mensaje de Remarketing le respondió. Parte desde lo que contestó." , guion: GUION.remarketing })),
-  P("rm2", "k2", 11, 0, "Correo: ley del saco", "Correo con diseño", ["El máximo legal de carga a mano (25 kg) y un chequeo de su operación, con fotos de antes y después."], PROP({ correo: { asunto: "¿Tu operación cumple con la ley del saco?", url: "app/correos/rmk-toque2-ley-del-saco.html" } })),
-  P("rm2_r", "k2", 12, 0, "Si responde el correo o escribe", "Vuelve a Conversación", ["El botón abre un WhatsApp con María con el mensaje escrito; María le ofrece un horario o le manda su link para elegirlo él."], VUELVE()),
-  P("rm3", "k3", 11, 0, "Caso real", "WhatsApp con foto", ["Foto real de una planta de bebidas en Chile usando el equipo, sin nombrar a la empresa."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_caso (borrador)", media: { tipo: "imagen", src: IMG + "/images/bobinas/ccu-3-lleva.jpg" }, texto: "Hola Juan, te muestro un caso real. En una planta de bebidas en Chile los operadores mueven los rollos con este equipo, sin levantarlos a mano. Te tinca ver cómo quedaría en tu operación?" } })),
-  P("rm3_r", "k3", 12, 0, "Si responde que sí", "Vuelve a Reunión agendada", ["María le ofrece un horario por WhatsApp (o su link para elegirlo) y agenda.", "Si dice que ahora no: sigue la secuencia."], VUELVE()),
-  P("rm4", "k4", 11, 0, "Correo: precio especial", "Correo con diseño", ["Un precio especial solo para quienes consultaron, con fecha límite, sin decir cuánto: se ve en la reunión."], PROP({ correo: { asunto: "Un precio especial por haber consultado", url: "app/correos/rmk-toque4-precio-especial.html" } })),
-  P("rm4_r", "k4", 12, 0, "Si pide su precio especial", "Vuelve a Reunión agendada", ["El botón abre un WhatsApp con María; ella le ofrece un horario (o su link para elegirlo) y agenda la reunión con el precio especial anotado."], VUELVE()),
-  P("rm5", "k5", 11, 0, "Vence el precio especial", "WhatsApp", ["Aviso corto de que el precio especial vence."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_vence (borrador)", texto: "Hola Juan, te recuerdo que el precio especial por los manipuladores vale hasta el viernes 19. Lo vemos esta semana con un ejecutivo?" } })),
-  P("rm5_r", "k5", 12, 0, "Si responde que sí", "Vuelve a Reunión agendada", ["María le ofrece un horario (o su link) y agenda.", "Si dice que más adelante: le pregunta qué mes y lo programa."], VUELVE()),
-  P("rm6", "k6", 11, 0, "Un contenido útil al mes", "6 meses, WhatsApp y correo", ["Mes 1 WhatsApp: sirve para distintas cargas.", "Mes 2 correo: 3 señales de que tu operación necesita un manipulador.", "Mes 3 WhatsApp: video de otra operación.", "Mes 4 correo: la ley del saco.", "Mes 5 WhatsApp: el caso real.", "Mes 6 correo: el precio especial de nuevo."], PROP({ wa: { plantilla: "maria_manipuladores_nutri_cargas (borrador) · mes 1", media: { tipo: "imagen", src: IMG + "/images/hovmand/heroe-v2.jpg" }, texto: "Hola Juan, una consulta que nos hacen harto: sirve para distintas cargas? Sí, el agarre se adapta a lo que muevan. Ustedes qué es lo que más mueven?" }, correo: { asunto: "3 señales de que tu operación necesita un manipulador", url: "app/correos/nutricion-mes2-senales.html" } })),
-  P("rm6_r", "k6", 12, 0, "Si responde", "Vuelve a Conversación", ["María conversa desde lo que dijo."], VUELVE()),
-  P("rm_meta", "k6", 11, 1, "Anuncios solo para esta lista", "En paralelo, Instagram y Facebook", ["Audiencia de Meta con estos contactos: ven el caso real y el precio especial mientras dura la secuencia."], PROP()),
-  P("rm_meta_r", "k6", 12, 1, "Si vuelve a la página", "Vuelve a Primer contacto", ["Si deja sus datos de nuevo o vuelve a la página, María lo llama al tiro."], VUELVE()),
+  // ═══ REMARKETING ═══ (Max: "se debe separar en 2, WhatsApp y correo"; "dentro del remarketing también se debe nutrir con otras soluciones de Neisstech,
+  // eso ya es un remarketing más general que podemos reutilizar para las otras campañas"). Los dos corren en paralelo, en días distintos.
+  P("rm_in", "k0", 11, 0, "No contestó la semana", "Desde Si no contesta", ["Nunca hablamos con él: el primer mensaje parte mostrando el equipo."], PROP()),
+  P("rm_in2", "k0", 12, 0, "Conversó pero no agendó", "Desde Conversación o Reagendar", ["Ya sabe qué es: los mensajes usan lo que conversó (su carga, su cargo)."], PROP()),
+  P("rm_in3", "k0", 11, 1, "Dijo que no le interesa", "Solo nutrición", ["No recibe los mensajes de venta: solo la nutrición de Neisstech, sin llamadas."], PROP()),
+  P("rm1", "k1", 11, 0, "Video del equipo", "WhatsApp con video", ["Video corto real: en una planta en Chile, una persona lleva la carga sin levantarla.", "Termina en una pregunta sobre su operación, sin pedir la reunión."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_video (borrador)", media: { tipo: "video", src: IMG + "/video/hovmand-terreno-vertical-poster.jpg" }, texto: "Hola Juan, soy María de Neisstech. Te dejo un video de 30 segundos: en una planta en Chile, una sola persona lleva la bobina del pallet a la máquina sin cargarla. Ustedes cómo lo hacen hoy?" } })),
+  P("rm1_r", "k1", 12, 0, "Si responde", "Vuelve a Primer contacto", ["Si le interesa: María lo llama (9 a 17 h) o siguen por WhatsApp si prefiere.", "Si dice que más adelante: le pregunta qué mes y lo programa."], VUELVE({ guion: GUION.remarketing, llega: "Su MEMORIA y qué mensaje respondió. Parte desde lo que contestó." })),
+  P("rm3", "k2", 11, 0, "Caso real", "WhatsApp con foto real", ["Foto real de una planta de bebidas en Chile usando el equipo, sin nombrar a la empresa."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_caso (borrador)", media: { tipo: "imagen", src: "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-caso-real.jpg" }, texto: "Hola Juan, te muestro algo real. En esta planta de bebidas en Chile, una sola persona lleva los rollos a la máquina con el equipo, sin levantarlos. Cuánto pesa lo que mueven ustedes?" } })),
+  P("rm3_r", "k2", 12, 0, "Si responde", "Vuelve a Conversación", ["María conversa desde lo que dijo y le propone la reunión (con horario o con su link)."], VUELVE()),
+  P("rm5a", "k3", 11, 0, "Precio especial", "WhatsApp", ["Un precio especial por haber consultado, con plazo real, sin decir cuánto."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_precio (borrador)", texto: "Hola Juan, te cuento: por haber consultado tienes un precio especial en los manipuladores, hasta el viernes 19. Lo vemos en una reunión cortita esta semana?" } })),
+  P("rm5a_r", "k3", 12, 0, "Si responde que sí", "Vuelve a Reunión agendada", ["María le ofrece un horario o su link y deja anotado el precio especial."], VUELVE()),
+  P("rm5", "k4", 11, 0, "Vence el precio especial", "WhatsApp", ["Aviso corto de que el precio vence."], PROP({ wa: { plantilla: "maria_manipuladores_rmk_vence (borrador)", texto: "Hola Juan, el viernes vence tu precio especial por los manipuladores. Te guardo un horario esta semana?" } })),
+  P("rm5_r", "k4", 12, 0, "Si responde que sí", "Vuelve a Reunión agendada", ["María le ofrece un horario y agenda."], VUELVE()),
+  P("rm6", "k5", 11, 0, "Nutrición Neisstech", "WhatsApp, una vez al mes", ["Contenido general de Neisstech, reutilizable en todas las campañas: no solo manipuladores.", "Mes 1: Safety Gate (golpes en portones y pórticos). Mes 2: demarcación virtual (líneas que no se desgastan). Mes 3: un caso de manipuladores. Mes 4: pintura de piso. Mes 5: gestión de tráfico (grúas y peatones). Mes 6: el precio especial de nuevo.", "Si responde o vuelve a la página por cualquier solución, María lo retoma (o lo deriva a la campaña de esa solución)."], PROP({ wa: { plantilla: "neisstech_nutricion_safetygate (borrador, general)", media: { tipo: "imagen", src: IMG + "/correo/safetygate-1.jpg" }, texto: "Hola Juan, María de Neisstech. Te muestro otra cosa que hacemos: una barra que avisa con alarma antes de que una grúa horquilla golpee un portón. En tu planta ha pasado alguna vez?" } })),
+  P("rm6_r", "k5", 12, 0, "Si responde", "Vuelve a Conversación", ["María conversa desde lo que dijo, aunque sea por otra solución."], VUELVE()),
+  P("rm_meta", "k5", 11, 1, "Anuncios solo para esta lista", "En paralelo, Instagram y Facebook", ["Audiencia de Meta con estos contactos: ven el caso real y el precio especial mientras duran los mensajes."], PROP()),
+  P("rm_meta_r", "k5", 12, 1, "Si vuelve a la página", "Vuelve a Primer contacto", ["Si deja sus datos de nuevo, María lo llama al tiro."], VUELVE()),
   P("sinresp", "kx", 11, 0, "Nunca contestó", "", ["Después de 6 meses sin respuesta queda cerrado; más adelante lo retoma Sofía."], { tipo: "salida" }),
   P("rm_no", "kx", 12, 0, "Pide no recibir más", "", ["No contactar: nadie le escribe más."], { tipo: "salida" }),
+
+  P("rmc_in", "m0", 14, 0, "Tiene correo", "Desde cualquier entrada de la izquierda", ["Los mismos que entran a Remarketing por WhatsApp, si tienen correo. Los correos salen en días distintos a los WhatsApp.", "El que dijo que no solo recibe la nutrición. El que solo dejó su correo recibe todo por aquí."], PROP()),
+  P("rmc1", "m1", 14, 0, "Tu planta no es gimnasio", "El dolor, con antes y después", ["Gancho aprobado de Hovmand: el costo de cargar a mano (espalda, licencia, puesto vacío) y el antes y después del mismo operador."], PROP({ correo: { asunto: "Tu planta no es gimnasio", url: "app/correos/rmk-correo1-gimnasio.html" } })),
+  P("rmc1_r", "m1", 15, 0, "Si responde o ve el video", "Vuelve a Conversación", ["Si responde: María conversa por correo o WhatsApp. Si abrió el video dos veces, María lo llama."], VUELVE()),
+  P("rmc2", "m2", 14, 0, "25 kg. Ni un gramo más.", "La ley del saco y un chequeo", ["El máximo legal de carga a mano y cuatro preguntas para saber si su operación cumple."], PROP({ correo: { asunto: "25 kg. Ni un gramo más.", url: "app/correos/rmk-correo2-ley-del-saco.html" } })),
+  P("rmc2_r", "m2", 15, 0, "Si agenda con el botón", "Vuelve a Le confirmamos", ["El botón abre su link personal: elige la hora y la reunión queda agendada."], VUELVE()),
+  P("rmc3", "m3", 14, 0, "Caso real", "Planta de bebidas en Chile", ["Fotos reales de la operación, sin nombrar a la empresa."], PROP({ correo: { asunto: "Así lo resolvió una planta de bebidas en Chile", url: "app/correos/rmk-correo3-caso-real.html" } })),
+  P("rmc3_r", "m3", 15, 0, "Si responde o ve el video", "Vuelve a Conversación", ["María lo retoma desde ahí."], VUELVE()),
+  P("rmc4", "m4", 14, 0, "Tienes un precio especial", "Con plazo real, sin cifra", ["Solo para quienes consultaron. El valor exacto se ve en la reunión."], PROP({ correo: { asunto: "Tienes un precio especial (hasta el viernes)", url: "app/correos/rmk-correo4-precio-especial.html" } })),
+  P("rmc4_r", "m4", 15, 0, "Si agenda con el botón", "Vuelve a Le confirmamos", ["Queda la reunión con el precio especial anotado."], VUELVE()),
+  P("rmc5", "m5", 14, 0, "Mañana vence", "Último aviso del precio", ["Corto, con un solo botón para agendar."], PROP({ correo: { asunto: "Mañana vence tu precio especial", url: "app/correos/rmk-correo5-vence.html" } })),
+  P("rmc5_r", "m5", 15, 0, "Si agenda con el botón", "Vuelve a Le confirmamos", ["Queda la reunión nueva."], VUELVE()),
+  P("rmc6", "m6", 14, 0, "Nutrición Neisstech", "Un correo al mes", ["Contenido general de Neisstech, reutilizable en todas las campañas: no solo manipuladores.", "Mes 1: Safety Gate (golpes en portones y pórticos). Mes 2: demarcación virtual (líneas que no se desgastan). Mes 3: un caso de manipuladores. Mes 4: pintura de piso. Mes 5: gestión de tráfico (grúas y peatones). Mes 6: el precio especial de nuevo.", "Si responde o vuelve a la página por cualquier solución, María lo retoma (o lo deriva a la campaña de esa solución)."], PROP({ correo: { asunto: "El portón cuesta más que el aviso", url: "app/correos/nutricion-safetygate.html" } })),
+  P("rmc6_r", "m6", 15, 0, "Si responde o hace clic", "Vuelve a Conversación", ["María lo retoma por la solución que le interesó."], VUELVE({ correo: { asunto: "Tu mejor operador, con licencia (otro ejemplo)", url: "app/correos/nutricion-senales.html" } })),
+  P("rmc_fin", "mx", 14, 0, "Sin respuesta en 6 meses", "", ["Queda cerrado; más adelante lo retoma Sofía."], { tipo: "salida" }),
+  P("rmc_no", "mx", 15, 0, "Se da de baja", "", ["No recibe más correos."], { tipo: "salida" }),
 ];
 
 // [desde, hasta, etiqueta, tipo]: eje (camino principal), rama, sale (se cae), vuelve (regresa al principal), baja/bajo (curvas hacia abajo).
@@ -234,23 +255,28 @@ const FLECHAS_HOV = [
   ["g_ld", "g_ld_r", "", "rama"], ["g_ld", "g_link", "no se concreta", "rama"], ["g_link", "g_link_r", "", "rama"], ["g_link", "g_llama", "24 h sin elegir", "rama"],
   ["g_llama", "g_llama_r", "", "rama"], ["g_llama", "g_sem", "sin fecha", "rama"], ["g_sem", "g_sem_r", "", "rama"], ["g_sem", "g_fin", "", "rama"], ["g_sem_r", "confirmacion", "agenda", "vuelve"],
   ["g_l15_r", "confirmacion", "agenda", "vuelve"], ["g_l60_r", "confirmacion", "agenda", "vuelve"], ["g_ld_r", "confirmacion", "agenda", "vuelve"],
-  ["g_link_r", "confirmacion", "elige otra hora", "vuelve"], ["g_llama_r", "confirmacion", "agenda", "vuelve"], ["g_fin", "rm_in2", "sin fecha", "rama"],
+  ["g_link_r", "confirmacion", "elige otra hora", "vuelve"], ["g_llama_r", "confirmacion", "agenda", "vuelve"], 
   // Al embudo Si no contesta
   ["llamada1", "snc1", "no contesta", "rama"], 
   ["snc1", "snc1_r", "", "rama"], ["snc1", "snc2", "", "rama"], ["snc2", "snc2_r", "", "rama"], ["snc2", "telmalo", "", "rama"], ["telmalo", "humano", "", "sale"],
   ["snc2", "snc_d3", "", "rama"], ["snc_d3", "snc_d3_r", "", "rama"], ["snc_d3", "snc_d5", "", "rama"], ["snc_d5", "snc_d5_r", "", "rama"], ["snc_d5", "snc_fin", "", "rama"],
   // Reingresos de Si no contesta
   ["snc1_r", "conversa", "contesta", "vuelve"], ["snc2_r", "conversa", "contesta", "vuelve"], ["snc_d3_r", "llamada1", "a su hora", "vuelve"], ["snc_d5_r", "llamada1", "en su franja", "vuelve"],
-  // Al embudo Remarketing
-  ["snc_fin", "rm_in", "", "rama"], ["noagenda", "rm_in2", "7 días sin avanzar", "rama"], ["porwa", "rm_in2", "7 días sin responder", "rama"],
-  ["nointeres", "rm_in3", "", "vuelve"], ["abandono_correo", "rm_in4", "", "rama"],
-  ["rm_in", "rm1", "", "rama"], ["rm_in2", "rm1", "", "rama"], ["rm_in3", "rm6", "solo nutrición", "bajo"], ["rm_in4", "rm2", "por correo", "bajo"],
-  ["rm1", "rm1_r", "", "rama"], ["rm1", "rm2", "", "rama"], ["rm2", "rm2_r", "", "rama"], ["rm2", "rm3", "", "rama"], ["rm3", "rm3_r", "", "rama"], ["rm3", "rm4", "", "rama"],
-  ["rm4", "rm4_r", "", "rama"], ["rm4", "rm5", "", "rama"], ["rm5", "rm5_r", "", "rama"], ["rm5", "rm6", "", "rama"], ["rm6", "rm6_r", "", "rama"], ["rm6", "rm_meta", "", "rama"], ["rm_meta", "rm_meta_r", "", "rama"],
-  ["rm6", "sinresp", "6 meses", "sale"],
+  
+  
+  // Al Remarketing (WhatsApp y correo en paralelo)
+  ["snc_fin", "rm_in", "", "rama"], ["noagenda", "rm_in2", "7 días sin avanzar", "rama"], ["porwa", "rm_in2", "7 días sin responder", "rama"], ["g_fin", "rm_in2", "sin fecha", "rama"],
+  ["nointeres", "rm_in3", "", "vuelve"], ["abandono_correo", "rmc_in", "solo correo", "rama"], ["rm_in", "rmc_in", "si tiene correo", "rama"],
+  ["rm_in", "rm1", "", "rama"], ["rm_in2", "rm1", "", "rama"], ["rm_in3", "rm6", "solo nutrición", "bajo"],
+  ["rm1", "rm1_r", "", "rama"], ["rm1", "rm3", "", "rama"], ["rm3", "rm3_r", "", "rama"], ["rm3", "rm5a", "", "rama"], ["rm5a", "rm5a_r", "", "rama"], ["rm5a", "rm5", "", "rama"],
+  ["rm5", "rm5_r", "", "rama"], ["rm5", "rm6", "", "rama"], ["rm6", "rm6_r", "", "rama"], ["rm6", "rm_meta", "", "rama"], ["rm_meta", "rm_meta_r", "", "rama"], ["rm6", "sinresp", "6 meses", "sale"],
+  ["rmc_in", "rmc1", "", "rama"], ["rmc1", "rmc1_r", "", "rama"], ["rmc1", "rmc2", "", "rama"], ["rmc2", "rmc2_r", "", "rama"], ["rmc2", "rmc3", "", "rama"], ["rmc3", "rmc3_r", "", "rama"], ["rmc3", "rmc4", "", "rama"],
+  ["rmc4", "rmc4_r", "", "rama"], ["rmc4", "rmc5", "", "rama"], ["rmc5", "rmc5_r", "", "rama"], ["rmc5", "rmc6", "", "rama"], ["rmc6", "rmc6_r", "", "rama"], ["rmc6", "rmc_fin", "6 meses", "sale"],
   // Reingresos de Remarketing
-  ["rm1_r", "llamada1", "le interesa", "vuelve"], ["rm2_r", "conversa", "responde", "vuelve"], ["rm3_r", "agenda", "responde que sí", "vuelve"],
-  ["rm4_r", "agenda", "pide su precio", "vuelve"], ["rm5_r", "agenda", "responde que sí", "vuelve"], ["rm6_r", "conversa", "responde", "vuelve"], ["rm_meta_r", "llamada1", "vuelve a la página", "vuelve"],
+  ["rm1_r", "llamada1", "le interesa", "vuelve"], ["rm3_r", "conversa", "responde", "vuelve"], ["rm5a_r", "agenda", "responde que sí", "vuelve"], ["rm5_r", "agenda", "responde que sí", "vuelve"],
+  ["rm6_r", "conversa", "responde", "vuelve"], ["rm_meta_r", "llamada1", "vuelve a la página", "vuelve"],
+  ["rmc1_r", "conversa", "responde", "vuelve"], ["rmc2_r", "confirmacion", "agenda", "vuelve"], ["rmc3_r", "conversa", "responde", "vuelve"], ["rmc4_r", "confirmacion", "agenda", "vuelve"],
+  ["rmc5_r", "confirmacion", "agenda", "vuelve"], ["rmc6_r", "conversa", "responde", "vuelve"],
 ];
 
 export const CASOS = { hovmand: { carriles: CARRILES_HOV, pasos: PASOS_HOV, flechas: FLECHAS_HOV, columnas: COLUMNAS_HOV } };
