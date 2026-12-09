@@ -346,7 +346,8 @@ export default {
       if (p === "/org" && req.method === "GET") return json(await ORG.datos(env), 200, o);
       if (p === "/org/actualizar" && req.method === "POST") {
         const u = await env.DB.prepare("SELECT en FROM org_corridas WHERE por != 'bandeja' ORDER BY id DESC LIMIT 1").first();
-        if (u && Date.now() - new Date(u.en) < 10 * 60e3) return json({ error: "Se actualizó hace menos de 10 minutos" }, 429, o);
+        // Si la completa corrió hace menos de 10 min, el botón trae igual los comentarios y privados nuevos (versión liviana, pocas consultas).
+        if (u && Date.now() - new Date(u.en) < 10 * 60e3) return json({ ok: true, liviano: true, ...(await ORG.recoger(env, por, { liviano: true })) }, 200, o);
         return json({ ok: true, ...(await ORG.recoger(env, por)) }, 200, o);
       }
       if (p === "/org/conectar/youtube" && req.method === "POST") { const r = await ORG.urlConectarYoutube(env, por); return json(r, r.error ? 400 : 200, o); }
