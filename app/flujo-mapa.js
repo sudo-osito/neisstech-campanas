@@ -5,6 +5,7 @@
 // (María en Nexor, 9-dic) y Nexor en vivo (/flujo/estado: qué flujos están activos y en qué etapa está hoy cada lead).
 // Cada paso dice qué pasa, quién lo hace, si está activo, cuántos leads hay ahí hoy y cuándo se probó por última vez.
 import { esc, icon } from "./ui.js";
+import { CASOS } from "./flujo-casos.js";
 
 const PRODUCTO = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pintura", hologramas: "Hologramas", "demarcacion-virtual": "Hologramas" };
 
@@ -169,9 +170,9 @@ export function contarLeads(leads = []) {
 // principal es más grande que las ramas, y las salidas más chicas aún.
 const IZQ = 330, SW = 350, SH = 172, PX = 450, PY = 206, TOPE = 40, PIE = 40;
 const TAM = { eje: [350, 172], rama: [300, 136], salida: [270, 108] };
-function geometria(PSs) {
+function geometria(PSs, carr = CARRILES) {
   let y = 0; const g = {};
-  for (const c of CARRILES) { g[c.id] = { y, h: TOPE + c.filas * PY - (PY - SH) + PIE }; y += g[c.id].h + 28; }
+  for (const c of carr) { g[c.id] = { y, h: TOPE + c.filas * PY - (PY - SH) + PIE }; y += g[c.id].h + 28; }
   const cols = Math.max(...PSs.map((p) => p.c)) + 1;
   return { carril: g, W: IZQ + cols * PX + 40, H: y - 28 };
 }
@@ -198,18 +199,23 @@ function ruta(G, PS, [a, b, , tipo]) {
   return `M${acx} ${A.y + A.h} V${my - r} Q${acx} ${my} ${acx + d * r} ${my} H${bcx - d * r} Q${bcx} ${my} ${bcx} ${my + r} V${B.y}`;
 }
 
-const ESTADOS = { activo: ["Funcionando", "ok"], pausado: ["En pausa", "pau"], falta: ["Por construir", "fal"], plan: ["Esta campaña", "plan"], salida: ["Se cae aquí", "sal"], vivo: ["Cargando", "plan"], nada: ["Sin construir", "nada"] };
+const ESTADOS = { activo: ["Funcionando", "ok"], pausado: ["En pausa", "pau"], falta: ["Por construir", "fal"], plan: ["Esta campaña", "plan"], salida: ["Se cae aquí", "sal"], vivo: ["Cargando", "plan"], nada: ["Sin construir", "nada"], meta: ["Espera a Meta", "pau"], joaco: ["Espera a Joaquín", "pau"] };
 const DIA = 864e5, VIGENCIA = 7;   // una prueba vale 7 días: después hay que volver a probar
 const ultimaPrueba = (log, id) => (log?.[id] || [])[0] || null;
 const estadoPrueba = (u) => !u ? "no" : u.ok === false ? "mal" : (Date.now() - new Date(u.en)) / DIA > VIGENCIA ? "vieja" : "ok";
 const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short" }).replace(".", "");
 
-export function slideFlujo(P, { api, llamar = null, conteo = null }) {
+export function slideFlujo(P, opts = {}) {
+  const { api, llamar = null, conteo = null } = opts;
+  // 9-dic (Max: "todos los casos mapeados, más visual"): segunda vista con cada caso y sus ramas (flujo-casos.js), mismo lienzo.
+  const vista = opts.vista === "casos" && CASOS[P.servicio] ? "casos" : "resumen";
+  const M = vista === "casos" ? CASOS[P.servicio] : { carriles: CARRILES, pasos: pasos(P.servicio), flechas: FLECHAS };
+  const CARR = M.carriles, FL = M.flechas;
   // Con conteo (página de la campaña) se ven los leads en cada paso; en la presentación no hay números.
   const serv = P.servicio, F = PRODUCTO[serv];
-  const PSs = pasos(serv), PS = Object.fromEntries(PSs.map((p) => [p.id, p]));
-  for (const [a, b, , t] of FLECHAS) if (t === "eje") PS[a].eje = PS[b].eje = true;
-  const G = geometria(PSs), CAR = Object.fromEntries(CARRILES.map((c) => [c.id, c]));
+  const PSs = M.pasos, PS = Object.fromEntries(PSs.map((p) => [p.id, p]));
+  for (const [a, b, , t] of FL) if (t === "eje") PS[a].eje = PS[b].eje = true;
+  const G = geometria(PSs, CARR), CAR = Object.fromEntries(CARR.map((c) => [c.id, c]));
   const est = { vivo: null, log: null, cargando: !!(api && F), error: "", sel: null, x: 0, y: 0, k: 0.3, ley: false };
   // Un paso puede tener varios flujos posibles (el propio del producto o el general): vale el primero activo.
   const flujoDe = (p) => { const fs = [].concat(p.flujo || []).map((k) => est.vivo?.flujos?.[k]).filter(Boolean); return fs.find((f) => f.activo) || fs[0] || null; };
@@ -221,7 +227,7 @@ export function slideFlujo(P, { api, llamar = null, conteo = null }) {
   };
   const funciona = (p) => !["pausado", "falta", "nada"].includes(estadoDe(p));
 
-  const carriles = () => CARRILES.map((c) => { const g = G.carril[c.id];
+  const carriles = () => CARR.map((c) => { const g = G.carril[c.id];
     return `<div class="fl-car${c.apagado ? " off" : ""}" data-car="${c.id}" style="top:${g.y}px;height:${g.h}px;--c:${c.c}"><button class="fl-car-t" data-ir-car="${c.id}"><b>${c.t}</b><span>${c.s}${c.apagado ? " · sin construir" : ""}</span></button></div>`; }).join("");
   const nodo = (p, cnt) => { const q = caja(G, p), e = estadoDe(p), [eT, eC] = ESTADOS[e], u = ultimaPrueba(est.log, p.id), pe = estadoPrueba(u);
     const prueba = p.prueba && api ? `<span class="fl-pr ${pe}">${pe === "no" ? "Sin probar" : pe === "mal" ? "Falló " + fechaCorta(u.en) : (pe === "vieja" ? "Volver a probar · " : "Probado ") + fechaCorta(u.en)}</span>` : "";
@@ -231,14 +237,15 @@ export function slideFlujo(P, { api, llamar = null, conteo = null }) {
       ${cnt?.n ? `<span class="fl-c" title="Leads aquí hoy">${cnt.n}</span>` : ""}</button>`; };
   const flechas = (cnts) => `<svg class="fl-s" width="${G.W}" height="${G.H}"><defs>
       ${["eje", "rama", "sale", "off"].map((k) => `<marker id="fl-m-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="${k === "eje" ? 4 : 7}" markerHeight="${k === "eje" ? 4 : 7}" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>`).join("")}</defs>
-    ${FLECHAS.map((f, j) => { const d = ruta(G, PS, f); const A = PS[f[0]], B = PS[f[1]];
+    ${FL.map((f, j) => { const d = ruta(G, PS, f); const A = PS[f[0]], B = PS[f[1]];
       const off = CAR[A.l].apagado || CAR[B.l].apagado || !funciona(B), t = f[3], mk = off ? "off" : t === "eje" ? "eje" : t === "sale" ? "sale" : "rama";
       const vivo = !off && t !== "sale" && (cnts[f[0]]?.n || 0) > 0;
       return `<path class="fl-a ${t}${off ? " off" : ""}${vivo ? " vivo" : ""}" data-f="${j}" data-a="${f[0]}" data-b="${f[1]}" d="${d}" style="--c:${CAR[A.l].c}" marker-end="url(#fl-m-${mk})"/>`; }).join("")}</svg>`
-    + FLECHAS.map((f, j) => f[2] ? `<span class="fl-et ${f[3]}" data-et="${j}">${esc(f[2])}</span>` : "").join("");
+    + FL.map((f, j) => f[2] ? `<span class="fl-et ${f[3]}" data-et="${j}">${esc(f[2])}</span>` : "").join("");
 
   const html = `<div class="sl fl"><div class="fl-v" tabindex="0" aria-label="Lienzo del flujo: arrastra para moverte, pellizca o usa + y − para acercar"><div class="fl-w" style="width:${G.W}px;height:${G.H}px"></div></div>
     <div class="fl-hud"><div class="fl-tit"><b>Flujo del lead${F ? " · " + esc(F) : ""}</b><span class="fl-res"></span></div>
+      ${CASOS[serv] ? `<div class="fl-vis"><button data-vista="resumen" class="${vista === "resumen" ? "on" : ""}">Resumen</button><button data-vista="casos" class="${vista === "casos" ? "on" : ""}">Todos los casos</button></div>` : ""}
       <button class="fl-lb" data-ley aria-expanded="false">Cómo leerlo</button></div>
     <div class="fl-ley" hidden>
       <div><i class="eje"></i>Camino principal</div><div><i class="rama"></i>Camino alternativo</div><div><i class="sale"></i>Se cae del camino</div><div><i class="vuelve"></i>Vuelve atrás</div>
@@ -251,7 +258,7 @@ export function slideFlujo(P, { api, llamar = null, conteo = null }) {
   const wire = async (sl) => {
     const V = sl.querySelector(".fl-v"), W = sl.querySelector(".fl-w"), Pn = sl.querySelector(".fl-p"), R = sl.querySelector(".fl-res"), MI = sl.querySelector(".fl-mini"), MV = sl.querySelector(".fl-mini-v");
     const MS = 200 / G.W;   // escala del minimapa
-    MI.style.height = G.H * MS + "px"; MI.querySelector(".fl-mini-w").innerHTML = CARRILES.map((c) => `<i style="top:${G.carril[c.id].y * MS}px;height:${G.carril[c.id].h * MS}px;background:${c.c}"></i>`).join("")
+    MI.style.height = G.H * MS + "px"; MI.querySelector(".fl-mini-w").innerHTML = CARR.map((c) => `<i style="top:${G.carril[c.id].y * MS}px;height:${G.carril[c.id].h * MS}px;background:${c.c}"></i>`).join("")
       + PSs.map((p) => { const q = caja(G, p); return `<b class="${clase(p)}" style="left:${q.x * MS}px;top:${q.y * MS}px;width:${q.w * MS}px;height:${q.h * MS}px;--c:${CAR[p.l].c}"></b>`; }).join("");
     const escalaDeck = () => sl.getBoundingClientRect().width / sl.offsetWidth || 1;
     const libre = () => V.clientWidth - (Pn.hidden ? 0 : 520);   // el panel de detalle tapa la derecha
@@ -272,7 +279,7 @@ export function slideFlujo(P, { api, llamar = null, conteo = null }) {
     const enfocar = (p) => { const q = caja(G, p), k = Math.max(est.k, 0.75), vw = libre(); est.k = Math.min(k, 1.1); est.x = vw / 2 - (q.x + q.w / 2) * est.k; est.y = V.clientHeight / 2 - (q.y + q.h / 2) * est.k; aplicar(true); };
 
     const etiquetas = () => W.querySelectorAll(".fl-et").forEach((e) => { const pa = W.querySelector(`.fl-a[data-f="${e.dataset.et}"]`); if (!pa) return;
-      const L = pa.getTotalLength(), pt = pa.getPointAtLength(L * (FLECHAS[+e.dataset.et][3] === "eje" ? 0.5 : 0.5)); e.style.left = pt.x + "px"; e.style.top = pt.y + "px"; });
+      const L = pa.getTotalLength(), pt = pa.getPointAtLength(L * (FL[+e.dataset.et][3] === "eje" ? 0.5 : 0.5)); e.style.left = pt.x + "px"; e.style.top = pt.y + "px"; });
     const pintar = () => {
       const cnts = conteo?.por || {};
       W.innerHTML = carriles() + flechas(cnts) + PSs.map((p) => nodo(p, cnts[p.id])).join("");
@@ -309,6 +316,7 @@ export function slideFlujo(P, { api, llamar = null, conteo = null }) {
         <div class="fl-pe ${ESTADOS[e][1]}">${ESTADOS[e][0]}</div>
         ${conteo ? `<div class="fl-ph"><b>${cnt?.n || 0}</b><span>${p.tipo === "salida" ? ((cnt?.n || 0) === 1 ? "lead quedó aquí" : "leads quedaron aquí") : ((cnt?.n || 0) === 1 ? "lead en este paso" : "leads en este paso")}</span></div>` : ""}
         <h4>Qué pasa aquí</h4><ul class="fl-q">${p.d.map((x2) => `<li>${esc(x2)}</li>`).join("")}</ul>
+        ${p.msg ? `<h4>Mensaje que sale</h4><div class="fl-msg">${esc(p.msg)}</div>` : ""}
         ${p.fallas?.length ? `<h4>Por mejorar</h4><ul class="fl-q mal">${p.fallas.map((x2) => `<li>${esc(x2)}</li>`).join("")}</ul>` : ""}
         ${p.prueba && api && !car.apagado ? `<h4>¿Lo probamos?</h4>
           ${p.prueba.caso && llamar ? `<button class="fl-go" data-llamar="${p.prueba.caso}">${icon("fono", 18)} Que María me llame</button>` : ""}
@@ -352,6 +360,8 @@ export function slideFlujo(P, { api, llamar = null, conteo = null }) {
       if (b.dataset.z === "mas") zoom(1.3); if (b.dataset.z === "menos") zoom(1 / 1.3); if (b.dataset.z === "ajustar") todo(true); });
     sl.querySelector("[data-ley]").addEventListener("click", (ev) => { ev.stopPropagation(); est.ley = !est.ley; sl.querySelector(".fl-ley").hidden = !est.ley; ev.currentTarget.setAttribute("aria-expanded", est.ley); });
 
+    sl.querySelector(".fl-vis")?.addEventListener("click", (ev) => { const bt = ev.target.closest("[data-vista]"); if (!bt || bt.dataset.vista === vista) return; ev.stopPropagation();
+      const nuevo = slideFlujo(P, { ...opts, vista: bt.dataset.vista }), t = document.createElement("div"); t.innerHTML = nuevo.html; const n = t.firstElementChild; sl.replaceWith(n); nuevo.wire(n); });
     pintar(); todo(false);
     if (api && F) {
       const [vivo, log] = await Promise.all([api(`/flujo/estado?servicio=${serv}`).catch((e) => ({ error: e.message })), api(`/doc/config/flujo-pruebas-${serv}`).catch(() => ({ doc: null }))]);

@@ -1424,6 +1424,11 @@ svg.lg { flex: none; display: block; }
 /* controles flotantes */
 .sl.fl .fl-hud { position: absolute; left: 24px; top: 22px; display: flex; gap: 8px; align-items: stretch; pointer-events: none; }
 .sl.fl .fl-hud > * { pointer-events: auto; }
+/* 9-dic: vista Resumen / Todos los casos y el mensaje exacto en el panel */
+.sl.fl .fl-vis { display: flex; background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: var(--sh2), 0 0 0 1px var(--line); padding: 4px; gap: 2px; }
+.sl.fl .fl-vis button { border: 0; background: none; border-radius: 10px; padding: 0 14px; font: 600 14px var(--body); color: var(--ink2, #3B4452); cursor: pointer; }
+.sl.fl .fl-vis button.on { background: #056CF2; color: #fff; }
+.sl.fl .fl-msg { background: #E7F8EE; border: 1px solid #CDEFD9; border-radius: 12px 12px 12px 3px; padding: 10px 13px; font-size: 14px; line-height: 1.45; color: #11331F; margin-bottom: 6px; }
 .sl.fl .fl-tit { background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: var(--sh2), 0 0 0 1px var(--line); padding: 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 15px; }
 .sl.fl .fl-tit b { font: 700 18px var(--display); }
 .sl.fl .fl-res { display: flex; gap: 12px; color: var(--muted); } .sl.fl .fl-res em { font-style: normal; font-weight: 600; color: var(--ink-2); } .sl.fl .fl-res em + em::before { content: "·"; margin-right: 12px; color: var(--faint); }
