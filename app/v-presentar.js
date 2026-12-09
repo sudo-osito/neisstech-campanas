@@ -41,7 +41,8 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
 
   if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
   if (mariaVisible(P)) { out.push(slideMariaPlan(P), slideMariaCasos(P), slideMariaLlamada(P)); if (P.maria?.objeciones?.length) out.push(slideMariaObjeciones(P)); }
-  if (api && piezas.length) out.push(slideMaria(P, piezas, api, M));
+  if (api && piezas.length) out.push(slideMaria(P, piezas, api));
+  if (piezas.length || EDITA) out.push(slideRecorrido(P, piezas));
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
   out.push(contraportada(P, piezas));
@@ -172,28 +173,42 @@ function formularioHTML(f) {
 
 // Probar el recorrido completo: María llama a Max como si fuera un lead nuevo que llegó por el anuncio elegido.
 const FLUJO_DE = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pintura", hologramas: "Hologramas" };
-function slideMaria(P, piezas, api, M) {
-  const est = { pieza: 0, modo: "landing", flujos: null, enviando: false, res: null };
-  const html = `<div class="sl maria2">${hdr(P.titulo, "")}<div class="mr2"><h2>Test María</h2><div class="mr2-g"><div class="mr2-piezas"></div><aside class="mr2-card"></aside></div></div></div>`;
+// Test María (Mejora 2.0, 9-dic, Max): solo un botón. Entra como lo haría un lead real de esta campaña (por la landing si la
+// campaña tiene landing; si no, directo al flujo del producto) desde la primera pieza. El número se puede cambiar con un clic
+// y queda guardado en este navegador; por defecto, el de Max.
+const TEL_MAX = "+56998029260";
+const telBonito = (t) => t.replace(/^\+569(\d{4})(\d{4})$/, "+56 9 $1 $2");
+function slideMaria(P, piezas, api) {
+  const est = { flujos: null, enviando: false, res: null, editando: false };
+  const telGuardado = () => { try { return localStorage.getItem("nt-mk-tel-maria") || TEL_MAX; } catch { return TEL_MAX; } };
+  const html = `<div class="sl maria3">${hdr(P.titulo, "María")}<div class="m3"><div class="mp-k">Test María</div><div class="m3-c"></div></div></div>`;
   const wire = async (sl) => {
-    const cp = sl.querySelector(".mr2-piezas"), card = sl.querySelector(".mr2-card");
-    const flujo = () => { const f = est.flujos || []; return est.modo === "landing" ? f.find((x) => x.general) : f.find((x) => x.nombre === "Directo a " + FLUJO_DE[P.servicio]); };
+    const c = sl.querySelector(".m3-c");
+    const flujo = () => { const f = est.flujos || [], landing = /landing/i.test(P.tecnica?.destino || "Landing") && P.tecnica?.url; return (landing && f.find((x) => x.general)) || f.find((x) => x.nombre === "Directo a " + FLUJO_DE[P.servicio]) || f.find((x) => x.general); };
     const pinta = () => {
-      cp.innerHTML = piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
-        return `<button data-p="${i}" class="${i === est.pieza ? "on" : ""}"><span class="mr2-m">${md ? `<img loading="lazy" src="${md.mini}" alt="">` : ""}</span><span>${esc(p.nombre || `Pieza ${i + 1}`)}</span></button>`; }).join("");
-      const directo = FLUJO_DE[P.servicio];
-      card.innerHTML = `<div class="mr2-k">Llega desde</div><div class="mr2-pz">${esc(piezas[est.pieza].nombre || "")}</div>
-        <div class="mr2-k">Flujo</div><div class="mr2-seg"><button data-m="landing" class="${est.modo === "landing" ? "on" : ""}">Como la landing</button>${directo ? `<button data-m="directo" class="${est.modo === "directo" ? "on" : ""}">Directo a ${esc(directo)}</button>` : ""}</div>
-        <div class="mr2-k">Llama a</div><div class="mr2-tel">+56 9 9802 9260</div>
-        <button class="mr2-go" ${est.enviando || !flujo() ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : "Llamarme ahora"}</button>
-        ${est.res ? `<div class="mr2-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? "María te está llamando." : esc(est.res.error)}</div>` : ""}`;
-      cp.querySelectorAll("[data-p]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.pieza = +b.dataset.p; est.res = null; pinta(); }));
-      card.querySelectorAll("[data-m]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.modo = b.dataset.m; est.res = null; pinta(); }));
-      card.querySelector(".mr2-go").onclick = async (e) => {
-        e.stopPropagation(); const p = piezas[est.pieza];
-        if (!confirm(`María va a llamar ahora al +56 9 9802 9260 como si llegaras desde "${p.nombre}". ¿Sigo?`)) return;
+      const tel = telGuardado();
+      c.innerHTML = `<p class="m3-q">María llama a</p>
+        ${est.editando ? `<form class="m3-tel-f"><input class="m3-tel-i" value="${esc(telBonito(tel))}" inputmode="tel" aria-label="Número al que llama María"><button class="m3-ok">Listo</button></form>` : `<button class="m3-tel" title="Cambiar el número">${esc(telBonito(tel))}<span>${icon("editar", 18)}</span></button>`}
+        <button class="m3-go" ${est.enviando || !flujo() ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : `${icon("fono", 22)} Llamar a María`}</button>
+        ${est.res ? `<div class="m3-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? "María está llamando." : esc(est.res.error)}</div>` : ""}
+        ${tel !== TEL_MAX && !est.editando ? `<button class="m3-def">Volver al número de Max</button>` : ""}`;
+      const fTel = c.querySelector(".m3-tel-f");
+      c.querySelector(".m3-tel")?.addEventListener("click", (e) => { e.stopPropagation(); est.editando = true; est.res = null; pinta(); const i = c.querySelector(".m3-tel-i"); i.focus(); i.select(); });
+      fTel?.addEventListener("submit", (e) => { e.preventDefault(); e.stopPropagation(); const d = fTel.querySelector("input").value.replace(/\D/g, ""); const x = d.startsWith("569") ? d : d.length === 9 && d.startsWith("9") ? "56" + d : "";
+        if (!/^569\d{8}$/.test(x)) { est.res = { error: "Tiene que ser un celular de Chile: +56 9 y 8 dígitos." }; est.editando = false; pinta(); return; }
+        try { localStorage.setItem("nt-mk-tel-maria", "+" + x); } catch {} est.editando = false; est.res = null; pinta(); });
+      fTel?.querySelector("input").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { est.editando = false; pinta(); } });
+      c.querySelector(".m3-def")?.addEventListener("click", (e) => { e.stopPropagation(); try { localStorage.removeItem("nt-mk-tel-maria"); } catch {} est.res = null; pinta(); });
+      c.querySelector(".m3-go").onclick = async (e) => {
+        e.stopPropagation(); const p = piezas[0], tel = telGuardado(), esMax = tel === TEL_MAX;
+        let nombre = "";
+        if (!esMax) { try { nombre = localStorage.getItem("nt-mk-nom-" + tel) || ""; } catch {} nombre = prompt("¿Cómo se llama la persona que va a contestar?", nombre) || ""; if (!nombre.trim()) return; try { localStorage.setItem("nt-mk-nom-" + tel, nombre.trim()); } catch {} }
+        if (!confirm(`María va a llamar ahora al ${telBonito(tel)}. ¿Sigo?`)) return;
+        const cuerpo = { flujo: flujo().id, tel, nombre, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p?.nombre || "", landing: P.tecnica?.url || "" };
         est.enviando = true; est.res = null; pinta();
-        try { est.res = await api("/maria/probar", { method: "POST", body: { flujo: flujo().id, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p.nombre || "", landing: P.tecnica?.url || "" } }); }
+        try { est.res = await api("/maria/probar", { method: "POST", body: cuerpo });
+          if (est.res.crear) { est.res = null;
+            if (confirm(`El ${telBonito(tel)} no está en Nexor. Crear el contacto de prueba cuesta cerca de US$1 (una sola vez). ¿Lo creo y llamo?`)) est.res = await api("/maria/probar", { method: "POST", body: { ...cuerpo, crear: true } }); } }
         catch (er) { est.res = { error: er.message }; }
         est.enviando = false; pinta();
       };
@@ -267,6 +282,40 @@ function slideMariaObjeciones(P) {
   return { html: `<div class="sl mp ml">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">Si el cliente dice</div>
       <div class="ml-ob">${ob.map((x, k) => `<div>${ed(`maria.objeciones.${k}.t`, x.t, `<b>${esc(x.t)}</b>`, { tag: "b", ph: "Objeción" })}${ed(`maria.objeciones.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", ph: "Respuesta" })}</div>`).join("")}</div></div></div></div>`,
     wire: (sl) => encajar(sl.querySelector(".mp-g")) };
+}
+
+// ── Recorrido del lead (Mejora 2.0, 9-dic, Max): de que ve el anuncio a que agenda la reunión, por dónde pasa y adónde va
+// en cada caso. Camino principal de izquierda a derecha y, colgando de cada etapa, las ramas. Animado: las etapas se encienden en
+// orden mientras un punto (el lead) recorre el camino; después aparecen las ramas. Vive en P.maria.camino / P.maria.ramas; si
+// está vacío se arma solo desde el destino de la campaña.
+export function recorridoDe(P, piezas = P.piezas || []) {
+  const R = P.maria || {};
+  if (R.camino?.length) return { camino: R.camino, ramas: R.ramas || [], propio: true };
+  const T = P.tecnica || {}, dest = T.destino || "Landing (sitio web)", ub = String(T.ubicaciones || "");
+  const redes = [/instagram/i.test(ub) && "Instagram", /facebook/i.test(ub) && "Facebook"].filter(Boolean).join(" y ") || "Instagram y Facebook";
+  const n2 = piezas.length, landing = /landing/i.test(dest), form = /formulario/i.test(dest), wa = /whatsapp/i.test(dest);
+  const host = String(T.url || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const camino = [{ t: "Anuncio", d: `${redes}${n2 ? ` · ${n2} ${n2 === 1 ? "pieza" : "piezas"}` : ""}` },
+    ...(landing ? [{ t: "Landing", d: host || "La página de la campaña" }, { t: "Formulario", d: "Deja nombre, empresa, cargo, teléfono y correo" }]
+      : form ? [{ t: "Formulario de Meta", d: "Se abre dentro de Instagram o Facebook, con sus datos ya puestos" }]
+      : wa ? [{ t: "WhatsApp", d: "Escribe directo a Neisstech" }] : []),
+    { t: "María llama", d: "Al tiro, de lunes a viernes de 9 a 19 h" }, { t: "Reunión agendada", d: "Por Google Meet con un ejecutivo comercial" }];
+  const iMaria = camino.length - 2, iForm = landing ? 2 : 1;
+  const ramas = [...(landing || form ? [{ desde: iForm, cuando: "Empieza el formulario y no lo envía", va: "María le escribe por WhatsApp y correo durante 5 días" }] : []),
+    { desde: iMaria, cuando: "No contesta", va: "WhatsApp y correo por 5 días; después, 3 días de remarketing" },
+    { desde: iMaria, cuando: "Dice que no le interesa", va: "Seguimiento pasivo: un WhatsApp por semana, 2 veces" },
+    { desde: camino.length - 1, cuando: "No llega a la reunión", va: "Se le escribe para reagendar" }];
+  return { camino, ramas, propio: false };
+}
+function slideRecorrido(P, piezas) {
+  const { camino, ramas, propio } = recorridoDe(P, piezas), nC = camino.length, dur = 0.55 * (nC - 1) + 0.4;
+  const e = (ruta, v, tag, ph, cls = "") => propio ? ed(ruta, v, `<${tag}${cls ? ` class="${cls}"` : ""}>${esc(v || "")}</${tag}>`, { tag, ph }) : `<${tag}${cls ? ` class="${cls}"` : ""}>${esc(v || "")}</${tag}>`;
+  const cols = camino.map((c, k) => { const rs = ramas.map((r, j) => ({ ...r, j })).filter((r) => +r.desde === k);
+    return `<div class="rc-col${k === nC - 1 ? " fin" : ""}" style="--i:${k}"><div class="rc-node"><span>${k + 1}</span></div>${e(`maria.camino.${k}.t`, c.t, "b", "Etapa")}${e(`maria.camino.${k}.d`, c.d, "p", "Qué pasa")}
+      ${rs.length ? `<div class="rc-ramas">${rs.map((r, q) => `<div class="rc-r" style="--q:${q}">${e(`maria.ramas.${r.j}.cuando`, r.cuando, "em", "Si…")}${e(`maria.ramas.${r.j}.va`, r.va, "p", "Adónde va")}</div>`).join("")}</div>` : ""}</div>`; }).join("");
+  return { html: `<div class="sl rc">${hdr(P.titulo, "Recorrido")}<div class="rc-w" style="--n:${nC};--dur:${dur}s"><div class="rc-top"><div class="mp-k">Recorrido del lead</div><button class="rc-rep" data-rep title="Ver de nuevo">${icon("play", 14)} Ver de nuevo</button></div>
+      <div class="rc-g"><div class="rc-track"><i class="rc-fill"></i><b class="rc-dot"></b></div>${cols}</div></div></div>`,
+    wire: (sl) => { const b = sl.querySelector("[data-rep]"), w = sl.querySelector(".rc-w"); if (b) b.onclick = (ev) => { ev.stopPropagation(); w.classList.remove("anima"); void w.offsetWidth; w.classList.add("anima"); }; requestAnimationFrame(() => w.classList.add("anima")); } };
 }
 
 // ── Motor del deck ──

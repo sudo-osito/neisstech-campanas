@@ -3,7 +3,7 @@
 // Lo «nuevo» se logra así: se reemplaza su metadata por la que manda la landing (las claves viejas, incluido el contexto que
 // arma la función de entrada, se vacían) y se reasigna a la María general con restart (corrida nueva desde el primer paso,
 // sin las variables de la corrida anterior) y force_touchpoint. Es el mismo camino de la landing (llamada.ts).
-// Solo si Max no existe aún en Nexor se crea una vez. El número está fijo: esta ruta no puede llamar a nadie más.
+// Solo si el contacto no existe aún en Nexor se crea una vez. Otro número que no sea el de Max solo si no es un lead real (ver probar).
 const NEXOR = "https://api.getnexor.ai/api/public";
 const TEL_PRUEBA = "+56998029260";
 const SERVICIOS = { hovmand: "Manipuladores de bobinas Hovmand", safetygate: "Sistema anticolisión en altura Safetygate", pintura: "Demarcación industrial con pintura", hologramas: "Demarcación virtual de pisos (proyectores)" };
@@ -25,33 +25,44 @@ export async function flujos(env) {
   return { v: 3, flujos: [...general, ...lista.sort((a, b) => a.nombre.localeCompare(b.nombre))] };
 }
 
+// 9-dic (Mejora 2.0, Max): el número es configurable; por defecto, el de Max. Resguardos para otro número: solo celulares
+// chilenos; si ese número ya es un lead REAL en Nexor (sin la marca prueba_sistema), no se toca; si no existe, se crea una vez
+// como contacto de prueba solo con crear: true (cuesta ≈ US$1 y la pantalla lo avisa antes).
+const normTel = (t) => { const d = String(t || "").replace(/\D/g, ""); const x = d.startsWith("569") ? d : d.startsWith("9") && d.length === 9 ? "56" + d : d; return /^569\d{8}$/.test(x) ? "+" + x : null; };
 export async function probar(env, b, por) {
   if (!env.NEXOR_API_KEY) return { error: "Falta la clave de Nexor en el servidor" };
-  const { flujo, servicio = "", campana = "", conjunto = "", anuncio = "", landing = "", ensayo = false } = b || {};
+  const { flujo, servicio = "", campana = "", conjunto = "", anuncio = "", landing = "", ensayo = false, crear = false } = b || {};
+  const TEL = b?.tel ? normTel(b.tel) : TEL_PRUEBA;
+  if (!TEL) return { error: "El número tiene que ser un celular de Chile (+56 9 y 8 dígitos)" };
+  const esMax = TEL === TEL_PRUEBA;
+  const [nom, ...ape] = String(b?.nombre || "").trim().split(/\s+/);
+  const nombre = esMax ? { first_name: "Maximiliano", last_name: "Pino" } : { first_name: nom || "Contacto", last_name: ape.join(" ") || "de prueba" };
   if (!/^[0-9a-f-]{36}$/i.test(flujo || "")) return { error: "Elige el flujo de María" };
   const fl = (await flujos(env)).flujos || [];
   if (!fl.some((f) => f.id === flujo)) return { error: "Ese flujo no es una María de prospección" };
   const meta = { servicio, servicio_nombre: SERVICIOS[servicio] || servicio, canal_origen: "formulario_web", solicitud: "llamada_inmediata", landing_url: landing,
     utm_source: "meta", utm_medium: "paid_social", utm_campaign: campana, utm_content: anuncio, utm_term: conjunto, prueba_sistema: `Prueba de ${por} desde la presentación` };
   // 1. El contacto de Max (siempre el mismo)
-  const prev = await nx(env, `/leads?search=${encodeURIComponent(TEL_PRUEBA.slice(4))}`);
-  const mio = (prev.d.leads || []).filter((l) => String(l.phone || "").replace(/\D/g, "") === TEL_PRUEBA.slice(1)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))[0];
+  const prev = await nx(env, `/leads?search=${encodeURIComponent(TEL.slice(4))}`);
+  const mio = (prev.d.leads || []).filter((l) => String(l.phone || "").replace(/\D/g, "") === TEL.slice(1)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))[0];
   let id = mio?.id, creado = false;
   if (id) {
     const actual = await nx(env, `/leads/${id}`); const viejo = actual.d?.lead?.metadata || {};
+    if (!esMax && !viejo.prueba_sistema) return { error: "Ese número es de un lead real en Nexor: la prueba no lo toca. Usa otro número." };
     const limpio = Object.fromEntries(Object.keys(viejo).filter((k) => !(k in meta)).map((k) => [k, ""]));
     // 7-dic (Max): se llama Maximiliano Pino (no "Max Prueba"). El contacto de prueba es prevencionista de riesgos en Farko (no Neisstech), para que María confirme el cargo de la ficha.
-    const up = await nx(env, `/leads/${id}`, "PATCH", { first_name: "Maximiliano", last_name: "Pino", company: "Farko", title: "Prevencionista de riesgos", source: `landing-${servicio || "neisstech"}`, metadata: { ...limpio, ...meta, cargo: "Prevencionista de riesgos" } });
+    const up = await nx(env, `/leads/${id}`, "PATCH", { ...nombre, company: "Farko", title: "Prevencionista de riesgos", source: `landing-${servicio || "neisstech"}`, metadata: { ...limpio, ...meta, cargo: "Prevencionista de riesgos" } });
     if (!up.ok) return { error: `Nexor no actualizó el contacto (${up.status})`, detalle: up.d };
   } else {
     if (ensayo) return { ok: true, ensayo: true, crearia: true };
-    const lead = await nx(env, "/leads", "POST", { first_name: "Maximiliano", last_name: "Pino", phone: TEL_PRUEBA, company: "Farko", title: "Prevencionista de riesgos", source: `landing-${servicio || "neisstech"}`, metadata: { ...meta, cargo: "Prevencionista de riesgos" } });
+    if (!esMax && !crear) return { crear: true, tel: TEL };
+    const lead = await nx(env, "/leads", "POST", { ...nombre, phone: TEL, company: "Farko", title: "Prevencionista de riesgos", source: `landing-${servicio || "neisstech"}`, metadata: { ...meta, cargo: "Prevencionista de riesgos" } });
     id = lead.d?.lead?.id; creado = true;
     if (!lead.ok || !id) return { error: `Nexor no creó el contacto (${lead.status})`, detalle: lead.d };
   }
   if (ensayo) return { ok: true, ensayo: true, lead: id, creado };
   // 9-dic (Max): en las pruebas con su contacto, antes de cada llamada se cancelan sus reuniones agendadas, para que María parta limpia
-  // (si ya hay una, la reserva responde "ya tiene cita" y no crea la nueva). Solo el contacto de prueba de Max.
+  // (si ya hay una, la reserva responde "ya tiene cita" y no crea la nueva). Solo llegan aquí contactos de prueba (el de Max o uno marcado prueba_sistema).
   const rs = await nx(env, `/leads/${id}/meetings`);
   const vivas = (rs.d?.meetings || []).filter((m) => m.status === "scheduled" && Date.parse(m.starts_at) > Date.now());
   for (const m of vivas) await nx(env, `/meetings/${m.id}/cancel`, "POST", { reason: "Prueba de María: se limpia antes de una llamada nueva" });
