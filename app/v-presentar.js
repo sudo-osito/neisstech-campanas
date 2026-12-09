@@ -200,7 +200,7 @@ function slideMaria(P, piezas, api) {
       const tel = telGuardado();
       c.innerHTML = `<p class="m3-q">María llama a</p>
         ${est.editando ? `<form class="m3-tel-f"><input class="m3-tel-i" value="${esc(telBonito(tel))}" inputmode="tel" aria-label="Número al que llama María"><button class="m3-ok">Listo</button></form>` : `<button class="m3-tel" title="Cambiar el número">${esc(telBonito(tel))}<span>${icon("editar", 18)}</span></button>`}
-        <button class="m3-go" ${est.enviando || !flujo() ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : `${icon("fono", 22)} Llamar a María`}</button>
+        <button class="m3-go" ${est.enviando || !flujo() ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : `${icon("fono", 22)} Llámame`}</button>
         ${est.res ? `<div class="m3-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? "María está llamando." : esc(est.res.error)}</div>` : ""}
         ${tel !== TEL_MAX && !est.editando ? `<button class="m3-def">Volver al número de Max</button>` : ""}`;
       const fTel = c.querySelector(".m3-tel-f");
