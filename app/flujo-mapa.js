@@ -170,8 +170,8 @@ export function contarLeads(leads = []) {
 // principal es más grande que las ramas, y las salidas más chicas aún.
 const IZQ = 330, SW = 350, SH = 172, PX = 450, PY = 206, TOPE = 40, PIE = 40;
 const TAM = { eje: [350, 172], rama: [300, 136], salida: [270, 108] };
-function geometria(PSs, carr = CARRILES) {
-  let y = 0; const g = {};
+function geometria(PSs, carr = CARRILES, arriba = 0) {
+  let y = arriba; const g = {};
   for (const c of carr) { g[c.id] = { y, h: TOPE + c.filas * PY - (PY - SH) + PIE }; y += g[c.id].h + 28; }
   const cols = Math.max(...PSs.map((p) => p.c)) + 1;
   return { carril: g, W: IZQ + cols * PX + 40, H: y - 28 };
@@ -199,7 +199,7 @@ function ruta(G, PS, [a, b, , tipo]) {
   return `M${acx} ${A.y + A.h} V${my - r} Q${acx} ${my} ${acx + d * r} ${my} H${bcx - d * r} Q${bcx} ${my} ${bcx} ${my + r} V${B.y}`;
 }
 
-const ESTADOS = { activo: ["Funcionando", "ok"], pausado: ["En pausa", "pau"], falta: ["Por construir", "fal"], plan: ["Esta campaña", "plan"], salida: ["Se cae aquí", "sal"], vivo: ["Cargando", "plan"], nada: ["Sin construir", "nada"], meta: ["Espera a Meta", "pau"], joaco: ["Espera a Joaquín", "pau"] };
+const ESTADOS = { activo: ["Funcionando", "ok"], pausado: ["En pausa", "pau"], falta: ["Por construir", "fal"], plan: ["Esta campaña", "plan"], salida: ["Se cae aquí", "sal"], vivo: ["Cargando", "plan"], nada: ["Sin construir", "nada"], meta: ["Espera a Meta", "pau"], joaco: ["Espera a Joaquín", "pau"], propuesta: ["Propuesta · por aprobar", "plan"], apagado: ["Apagado", "nada"] };
 const DIA = 864e5, VIGENCIA = 7;   // una prueba vale 7 días: después hay que volver a probar
 const ultimaPrueba = (log, id) => (log?.[id] || [])[0] || null;
 const estadoPrueba = (u) => !u ? "no" : u.ok === false ? "mal" : (Date.now() - new Date(u.en)) / DIA > VIGENCIA ? "vieja" : "ok";
@@ -215,7 +215,7 @@ export function slideFlujo(P, opts = {}) {
   const serv = P.servicio, F = PRODUCTO[serv];
   const PSs = M.pasos, PS = Object.fromEntries(PSs.map((p) => [p.id, p]));
   for (const [a, b, , t] of FL) if (t === "eje") PS[a].eje = PS[b].eje = true;
-  const G = geometria(PSs, CARR), CAR = Object.fromEntries(CARR.map((c) => [c.id, c]));
+  const COLS = M.columnas || [], G = geometria(PSs, CARR, COLS.length ? 96 : 0), CAR = Object.fromEntries(CARR.map((c) => [c.id, c]));
   const est = { vivo: null, log: null, cargando: !!(api && F), error: "", sel: null, x: 0, y: 0, k: 0.3, ley: false };
   // Un paso puede tener varios flujos posibles (el propio del producto o el general): vale el primero activo.
   const flujoDe = (p) => { const fs = [].concat(p.flujo || []).map((k) => est.vivo?.flujos?.[k]).filter(Boolean); return fs.find((f) => f.activo) || fs[0] || null; };
@@ -227,7 +227,9 @@ export function slideFlujo(P, opts = {}) {
   };
   const funciona = (p) => !["pausado", "falta", "nada"].includes(estadoDe(p));
 
-  const carriles = () => CARR.map((c) => { const g = G.carril[c.id];
+  // 9-dic (Max): embudos lado a lado (principal, si no contesta, remarketing): una franja vertical por embudo con su título arriba.
+  const columnas = () => COLS.map((k) => `<div class="fl-col" style="left:${IZQ + k.c0 * PX - 34}px;width:${(k.c1 - k.c0 + 1) * PX - 32}px;height:${G.H}px;--c:${k.color}"><div class="fl-col-t"><b>${esc(k.t)}</b><span>${esc(k.s || "")}</span></div></div>`).join("");
+  const carriles = () => columnas() + CARR.map((c) => { const g = G.carril[c.id];
     return `<div class="fl-car${c.apagado ? " off" : ""}" data-car="${c.id}" style="top:${g.y}px;height:${g.h}px;--c:${c.c}"><button class="fl-car-t" data-ir-car="${c.id}"><b>${c.t}</b><span>${c.s}${c.apagado ? " · sin construir" : ""}</span></button></div>`; }).join("");
   const nodo = (p, cnt) => { const q = caja(G, p), e = estadoDe(p), [eT, eC] = ESTADOS[e], u = ultimaPrueba(est.log, p.id), pe = estadoPrueba(u);
     const prueba = p.prueba && api ? `<span class="fl-pr ${pe}">${pe === "no" ? "Sin probar" : pe === "mal" ? "Falló " + fechaCorta(u.en) : (pe === "vieja" ? "Volver a probar · " : "Probado ") + fechaCorta(u.en)}</span>` : "";

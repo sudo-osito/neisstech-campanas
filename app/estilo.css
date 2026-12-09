@@ -1428,6 +1428,10 @@ svg.lg { flex: none; display: block; }
 .sl.fl .fl-vis { display: flex; background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: var(--sh2), 0 0 0 1px var(--line); padding: 4px; gap: 2px; }
 .sl.fl .fl-vis button { border: 0; background: none; border-radius: 10px; padding: 0 14px; font: 600 14px var(--body); color: var(--ink2, #3B4452); cursor: pointer; }
 .sl.fl .fl-vis button.on { background: #056CF2; color: #fff; }
+.sl.fl .fl-col { position: absolute; top: 0; border-radius: 22px; background: color-mix(in srgb, var(--c) 6%, transparent); outline: 2px dashed color-mix(in srgb, var(--c) 35%, transparent); outline-offset: -2px; z-index: 0; }
+.sl.fl .fl-col-t { position: absolute; left: 0; right: 0; top: 14px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.sl.fl .fl-col-t b { font: 800 46px var(--display); color: var(--c); }
+.sl.fl .fl-col-t span { font-size: 22px; color: #475467; }
 .sl.fl .fl-msg { background: #E7F8EE; border: 1px solid #CDEFD9; border-radius: 12px 12px 12px 3px; padding: 10px 13px; font-size: 14px; line-height: 1.45; color: #11331F; margin-bottom: 6px; }
 .sl.fl .fl-tit { background: rgba(255,255,255,.94); backdrop-filter: blur(8px); border-radius: 14px; box-shadow: var(--sh2), 0 0 0 1px var(--line); padding: 10px 16px; display: flex; align-items: center; gap: 14px; font-size: 15px; }
 .sl.fl .fl-tit b { font: 700 18px var(--display); }
