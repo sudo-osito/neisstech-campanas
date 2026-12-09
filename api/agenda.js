@@ -106,7 +106,7 @@ if(d.ok){bar.classList.remove("on");c.innerHTML='<div class="ok"><i>✓</i><h1>L
 const FERIADOS = ["2026-12-08", "2026-12-25", "2027-01-01", "2027-03-26", "2027-03-27", "2027-05-01", "2027-05-21", "2027-06-20", "2027-06-28", "2027-07-16", "2027-08-15", "2027-09-18", "2027-09-19", "2027-10-11", "2027-10-31", "2027-11-01", "2027-12-08", "2027-12-25"];
 const esHabil = (f) => { const d = new Date(f + "T12:00:00Z").getUTCDay(); return d > 0 && d < 6 && !FERIADOS.includes(f); };
 const habilAnterior = (f) => { let t = Date.parse(f + "T12:00:00Z"); for (let k = 0; k < 10; k++) { t -= 864e5; const g = new Date(t).toISOString().slice(0, 10); if (esHabil(g)) return g; } return null; };
-const hora = (iso) => fmt(iso, { hour: "2-digit", minute: "2-digit", hour12: false });
+const hora = (iso) => fmt(iso, { hour: "2-digit", minute: "2-digit", hour12: false }).replace(/^0/, "").replace(/:00$/, ""); // 9-dic (Max, menos IA): "a las 9", "a las 10:30"
 function cuandoAviso(iso) {
   const hoy = ymd(Date.now()), dia = ymd(iso), man = ymd(Date.now() + 864e5);
   if (dia === hoy) return `hoy a las ${hora(iso)}`;
