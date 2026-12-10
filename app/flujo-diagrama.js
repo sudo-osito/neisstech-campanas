@@ -2,7 +2,7 @@
 // (ELK, herramientas/diagrama/layout.mjs) · detalle de cada paso (mensajes, correos, guiones): flujo-casos.js (ref).
 // Se lee de arriba hacia abajo: rombos con Sí / No, flechas naranjas = ciclos que vuelven atrás, conectores para saltar entre embudos.
 import { esc, icon } from "./ui.js";
-import { EMBUDOS, FORMAS } from "./flujo-diagrama-datos.js";
+import { GRUPOS, NODOS, FLECHAS, FORMAS } from "./flujo-diagrama-datos.js";
 import { LAYOUT } from "./flujo-diagrama-layout.js";
 import { CASOS } from "./flujo-casos.js";
 
@@ -57,13 +57,12 @@ function trazo(pts, R = 12) {
 export function slideDiagrama(P, opts = {}) {
   const { llamar = null, alternar = null } = opts;
   const CA = CASOS[P.servicio] || CASOS.hovmand, REF = Object.fromEntries(CA.pasos.map((p) => [p.id, p]));
-  const L = LAYOUT, COLS = Object.fromEntries(L.cols.map((c) => [c.id, c]));
-  // Todo en un índice: nodo → embudo, caja, flechas que salen y entran
+  const L = LAYOUT, GR = Object.fromEntries(GRUPOS.map((g) => [g.id, g]));
+  // Un solo grafo (Max: "debería ser solo UN gran funnel"): cada forma sabe en qué embudo (zona) está, y las flechas cruzan entre zonas.
   const N = {}, FL = [];
-  for (const E of EMBUDOS) for (const nd of E.nodos) N[nd.id] = { ...nd, _E: E, q: COLS[E.id].nodos[nd.id], sal: [], ent: [], desde: [] };
-  for (const E of EMBUDOS) E.flechas.forEach(([a, b, t], i) => { const g = COLS[E.id].flechas[i], f = { j: FL.length, a, b, t: t || "", E, ...g }; FL.push(f); N[a].sal.push(f); N[b].ent.push(f); });
-  for (const nd of Object.values(N)) for (const a of [].concat(nd.a || [])) N[a]?.desde.push(nd.id);   // "Viene de": qué conectores apuntan aquí
-  const destinos = (nd) => [].concat(nd.a || []).map((id) => N[id]).filter(Boolean);
+  for (const nd of NODOS) N[nd.id] = { ...nd, _E: GR[nd.g], q: L.nodos[nd.id], sal: [], ent: [], desde: [] };
+  FLECHAS.forEach(([a, b, t], j) => { const f = { j, a, b, t: t || "", ...L.flechas[j], cruza: N[a].g !== N[b].g }; FL.push(f); N[a].sal.push(f); N[b].ent.push(f); });
+  const destinos = () => [];
   const colDe = (nd) => destinos(nd)[0]?._E.color || nd._E.color;
   const estDe = (nd) => nd.est || (nd.k === "dec" ? "activo" : REF[nd.ref]?.est) || "activo";
   // Ciclo = la flecha termina más arriba de donde salió (vuelve atrás en el flujo)
@@ -71,7 +70,7 @@ export function slideDiagrama(P, opts = {}) {
     f.ciclo = N[f.b].q.y + N[f.b].q.h / 2 < N[f.a].q.y; f.cls = /^Sí(,|$)/.test(f.t) ? "si" : /^No(,|$)/.test(f.t) ? "no" : ""; }
 
   const est = { sel: null, x: 0, y: 0, k: 0.3, ley: false };
-  const nodoHTML = (nd) => { const q = nd.q, e = estDe(nd), [f, s] = tinta(nd, colDe), lbl = nd.k === "ir" ? "Va a otro embudo" : CAB[nd.k];
+  const nodoHTML = (nd) => { const q = nd.q, e = estDe(nd), [f, s] = tinta(nd, colDe), lbl = CAB[nd.k];
     const ancho = nd.k === "dec" ? q.w * 0.6 : nd.k === "ir" ? q.w - 40 : q.w - 28;
     return `<button class="dg-n k-${nd.k}${e !== "activo" ? " prop" : ""}" data-n="${nd.id}" style="left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;--s:${s}">
       <span class="dg-in" style="max-width:${ancho}px">${lbl ? `<i class="dg-k">${nd.k === "llam" ? icon("fono", 12) + " " : ""}${esc(lbl)}</i>` : ""}<b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>
@@ -80,19 +79,19 @@ export function slideDiagrama(P, opts = {}) {
     <g class="dg-formas">${Object.values(N).map((nd) => { const e = estDe(nd), [f, s] = tinta(nd, colDe); return `<g class="dg-f${e !== "activo" ? " prop" : ""}" data-f="${nd.id}">${forma(nd, nd.q, f, s)}</g>`; }).join("")}</g>
     <g class="dg-fl">${FL.map((f) => `<path class="dg-a ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" data-a="${f.a}" data-b="${f.b}" d="${trazo(f.pts)}" marker-end="url(#dg-m-${f.ciclo ? "ci" : f.cls || "n"})"/>`).join("")}</g></svg>`;
   const etiquetas = () => FL.filter((f) => f.t && f.lab).map((f) => `<span class="dg-et ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" style="left:${f.lab.x}px;top:${f.lab.y}px;min-width:${f.lab.w}px">${esc(f.t)}</span>`).join("");
-  const cabeceras = () => EMBUDOS.map((E) => { const c = COLS[E.id]; return `<div class="dg-col" style="left:${c.x - 40}px;width:${c.w + 80}px;height:${c.h + 20}px;--c:${E.color}" data-col="${E.id}"><div class="dg-col-t"><b>${esc(E.t)}</b><span>${esc(E.s)}</span></div></div>${c.evY ? `<div class="dg-ev-t" style="left:${c.x}px;top:${c.evY}px;width:${c.w}px;--c:${E.color}"><b>En cualquier momento</b><span>Cosas que el lead puede hacer fuera del camino de arriba</span></div>` : ""}`; }).join("");
+  const cabeceras = () => GRUPOS.map((E) => { const z = L.zonas[E.id]; return `<div class="dg-col" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px;--c:${E.color}" data-col="${E.id}"><div class="dg-col-t"><b>${esc(E.t)}</b><span>${esc(E.s)}</span></div></div>`; }).join("");
 
-  const ley = `<div class="dg-ley-g">${["ini", "fin", "acc", "llam", "dec", "esp", "wa", "mail", "ev", "viene", "ir"].map((k) => { const nd = { k, tono: k === "fin" ? "x" : undefined, color: "#056CF2", _E: { color: "#056CF2" } };
+  const ley = `<div class="dg-ley-g">${["ini", "fin", "acc", "llam", "dec", "esp", "wa", "mail", "ev"].map((k) => { const nd = { k, tono: k === "fin" ? "x" : undefined, color: "#056CF2", _E: { color: "#056CF2" } };
       const [f, s] = tinta(nd, () => "#056CF2"), q = { x: 2, y: 2, w: 52, h: k === "dec" ? 34 : 30 }; return `<div><svg width="56" height="38">${forma(nd, q, f, s)}</svg>${esc(FORMAS[k])}</div>`; }).join("")}</div>
     <hr><div class="dg-ley-f"><i class="si"></i>Sí</div><div class="dg-ley-f"><i class="no"></i>No</div><div class="dg-ley-f"><i class="ci"></i>Ciclo: vuelve atrás en el flujo</div>
     <hr><div class="dg-ley-f"><i class="pr"></i>Borde punteado: propuesta, aún no está en el flujo real</div>
-    <p>Sigue una flecha desde Inicio. En cada rombo elige Sí o No. Toca cualquier forma para ver qué pasa ahí y adónde puede seguir; los conectores te llevan al otro embudo.</p>`;
+    <p>Sigue una flecha desde Inicio. En cada rombo elige Sí o No. Toca cualquier forma para ver qué pasa ahí y adónde puede seguir. Es un solo flujo: las flechas cruzan de un embudo a otro.</p>`;
 
   const html = `<div class="sl fl dg"><div class="fl-v" tabindex="0" aria-label="Diagrama de flujo: arrastra para moverte, pellizca o usa + y − para acercar"><div class="fl-w" style="width:${L.W}px;height:${L.H}px"></div></div>
     <div class="fl-hud"><div class="fl-tit"><b>Flujo del lead · Hovmand</b></div>
       ${alternar ? `<div class="fl-vis"><button data-vista="diagrama" class="on">Diagrama</button><button data-vista="resumen">Resumen</button><button data-vista="casos">Todos los casos</button></div>` : ""}
       <button class="fl-lb" data-ley aria-expanded="false">Cómo leerlo</button></div>
-    <nav class="dg-ir">${EMBUDOS.map((E) => `<button data-ir-col="${E.id}" style="--c:${E.color}">${esc(E.t)}</button>`).join("")}</nav>
+    <nav class="dg-ir">${GRUPOS.map((E) => `<button data-ir-col="${E.id}" style="--c:${E.color}">${esc(E.t)}</button>`).join("")}</nav>
     <div class="fl-ley dg-ley" hidden>${ley}</div>
     <div class="fl-mini"><div class="fl-mini-w"></div><div class="fl-mini-v"></div></div>
     <div class="fl-z"><button data-z="menos" aria-label="Alejar">−</button><button data-z="mas" aria-label="Acercar">+</button><button data-z="ajustar">Ver todo</button></div>
@@ -103,24 +102,22 @@ export function slideDiagrama(P, opts = {}) {
     const MS = 200 / L.W;
     W.innerHTML = cabeceras() + svg() + etiquetas() + Object.values(N).map(nodoHTML).join("");
     MI.style.height = L.H * MS + "px";
-    MI.querySelector(".fl-mini-w").innerHTML = EMBUDOS.map((E) => { const c = COLS[E.id]; return `<i style="left:${c.x * MS}px;width:${c.w * MS}px;top:0;height:${c.h * MS}px;background:${E.color}"></i>`; }).join("")
+    MI.querySelector(".fl-mini-w").innerHTML = GRUPOS.map((E) => { const z = L.zonas[E.id]; return `<i style="left:${z.x * MS}px;width:${z.w * MS}px;top:${z.y * MS}px;height:${z.h * MS}px;right:auto;background:${E.color}"></i>`; }).join("")
       + Object.values(N).map((nd) => `<b style="left:${nd.q.x * MS}px;top:${nd.q.y * MS}px;width:${nd.q.w * MS}px;height:${nd.q.h * MS}px;--c:${nd._E.color}"></b>`).join("");
     const escalaDeck = () => sl.getBoundingClientRect().width / sl.offsetWidth || 1;
     const libre = () => V.clientWidth - (Pn.hidden ? 0 : 520);
     const aplicar = (suave) => { W.style.transition = suave ? "transform .5s cubic-bezier(.2,.7,.2,1)" : "none"; W.style.transform = `translate(${est.x}px,${est.y}px) scale(${est.k})`;
       W.classList.toggle("lejos", est.k < 0.42);
-      // La cabecera de cada embudo acompaña al bajar: queda pegada arriba de la pantalla
-      const arriba = Math.max(0, (-est.y + 150) / est.k - 10); W.querySelectorAll(".dg-col-t").forEach((t) => (t.style.transform = `translateY(${arriba}px)`));
       MV.style.cssText = `left:${-est.x / est.k * MS}px;top:${-est.y / est.k * MS}px;width:${V.clientWidth / est.k * MS}px;height:${V.clientHeight / est.k * MS}px`; };
     const ARR = 136, ABA = 20;
     const encuadrar = (x0, y0, w, h, suave = true, kMax = 1.1) => { const vw = libre() - 40, vh = V.clientHeight - ARR - ABA; est.k = Math.min(kMax, vw / w, vh / h); est.x = 20 + (vw - w * est.k) / 2 - x0 * est.k; est.y = ARR + (vh - h * est.k) / 2 - y0 * est.k; aplicar(suave); };
     const todo = (s) => encuadrar(0, 0, L.W, L.H, s);
     // Ir a un embudo: se ve entero a lo ancho, desde arriba
     // Ir a un embudo: si cabe entero a lo ancho se ve completo desde arriba; si no, se parte legible desde su primera forma (el Inicio)
-    const irCol = (id) => { const c = COLS[id], vw = libre() - 40, k = Math.min(1, vw / (c.w + 120));
-      if (k >= 0.55) { est.k = k; est.x = 20 + (vw - c.w * k) / 2 - c.x * k; }
-      else { const E = EMBUDOS.find((e) => e.id === id), q = N[E.nodos[0].id].q; est.k = 0.75; est.x = 20 + vw / 2 - (q.x + q.w / 2) * est.k; }
-      est.y = ARR - 40 * est.k; aplicar(true); };
+    const irCol = (id) => { const z = L.zonas[id], vw = libre() - 40, k = Math.min(1, vw / (z.w + 60));
+      if (k >= 0.55) { est.k = k; est.x = 20 + (vw - z.w * k) / 2 - z.x * k; }
+      else { const q = N[NODOS.find((n) => n.g === id).id].q; est.k = 0.75; est.x = 20 + vw / 2 - (q.x + q.w / 2) * est.k; }
+      est.y = ARR + 10 - z.y * est.k; aplicar(true); };
     const zoom = (f, cx = V.clientWidth / 2, cy = V.clientHeight / 2) => { const k2 = Math.max(0.08, Math.min(2, est.k * f)); est.x = cx - (cx - est.x) * (k2 / est.k); est.y = cy - (cy - est.y) * (k2 / est.k); est.k = k2; aplicar(false); };
     const enfocar = (nd) => { const q = nd.q; est.k = Math.min(1.05, Math.max(est.k, 0.8)); est.x = libre() / 2 - (q.x + q.w / 2) * est.k; est.y = (V.clientHeight + ARR) / 2 - (q.y + q.h / 2) * est.k; aplicar(true); };
 
@@ -128,7 +125,7 @@ export function slideDiagrama(P, opts = {}) {
     const resaltar = (id) => { W.classList.toggle("foco", !!id); W.querySelectorAll(".on").forEach((e) => e.classList.remove("on")); if (!id) return;
       const nd = N[id], vec = new Set([id]); for (const f of [...nd.sal, ...nd.ent]) { vec.add(f.a); vec.add(f.b); W.querySelector(`.dg-a[data-j="${f.j}"]`)?.classList.add("on"); W.querySelector(`.dg-et[data-j="${f.j}"]`)?.classList.add("on"); }
       vec.forEach((v) => { W.querySelector(`.dg-n[data-n="${v}"]`)?.classList.add("on"); W.querySelector(`.dg-f[data-f="${v}"]`)?.classList.add("on"); }); };
-    const fila = (f, haciaAdelante) => { const o = N[haciaAdelante ? f.b : f.a]; return `<button class="dg-paso${f.ciclo ? " ciclo" : ""}" data-sel="${o.id}">${f.t ? `<em class="${f.cls}">${esc(f.t)}</em>` : ""}<span><i>${esc(FORMAS[o.k])}</i>${esc(o.t)}</span>${f.ciclo ? `<small>vuelve atrás</small>` : ""}</button>`; };
+    const fila = (f, haciaAdelante) => { const o = N[haciaAdelante ? f.b : f.a]; return `<button class="dg-paso${f.ciclo ? " ciclo" : ""}" data-sel="${o.id}">${f.t ? `<em class="${f.cls}">${esc(f.t)}</em>` : ""}<span><i>${f.cruza ? esc(o._E.t) + " · " : ""}${esc(FORMAS[o.k])}</i>${esc(o.t)}</span>${f.ciclo ? `<small>vuelve atrás</small>` : f.cruza ? `<small class="cz">otro embudo</small>` : ""}</button>`; };
     const panel = () => {
       const nd = N[est.sel]; if (!nd) { Pn.hidden = true; return; }
       const p = nd.ref ? REF[nd.ref] : null, e = estDe(nd), [eT, eC] = ESTADO[e] || ESTADO.activo;
@@ -170,7 +167,6 @@ export function slideDiagrama(P, opts = {}) {
     V.addEventListener("keydown", (ev) => { if (ev.key === "+" || ev.key === "=") { zoom(1.25); ev.stopPropagation(); } if (ev.key === "-") { zoom(0.8); ev.stopPropagation(); } if (ev.key === "0") { todo(true); ev.stopPropagation(); } if (ev.key === "Escape") seleccionar(null); });
     W.addEventListener("click", (ev) => { const n2 = ev.target.closest(".dg-n"); if (!n2) return; ev.stopPropagation(); const nd = N[n2.dataset.n];
       // Tocar un conector ya seleccionado salta al otro embudo
-      if (est.sel === nd.id && ["ir", "emb"].includes(nd.k) && destinos(nd)[0]) { seleccionar(destinos(nd)[0].id, true); return; }
       seleccionar(nd.id, false); });
     W.addEventListener("pointerover", (ev) => { if (est.sel) return; const n2 = ev.target.closest(".dg-n"); if (n2) resaltar(n2.dataset.n); });
     W.addEventListener("pointerout", (ev) => { if (est.sel) return; const n2 = ev.target.closest(".dg-n"); if (n2 && !n2.contains(ev.relatedTarget)) resaltar(null); });
@@ -184,7 +180,8 @@ export function slideDiagrama(P, opts = {}) {
     sl.querySelector("[data-ley]").addEventListener("click", (ev) => { ev.stopPropagation(); est.ley = !est.ley; sl.querySelector(".fl-ley").hidden = !est.ley; ev.currentTarget.setAttribute("aria-expanded", est.ley); });
     sl.querySelector(".fl-vis")?.addEventListener("click", (ev) => { const bt = ev.target.closest("[data-vista]"); if (!bt || bt.dataset.vista === "diagrama") return; ev.stopPropagation();
       const nuevo = alternar(bt.dataset.vista), t = document.createElement("div"); t.innerHTML = nuevo.html; const n = t.firstElementChild; sl.replaceWith(n); nuevo.wire(n); });
-    irCol("mg");
+    sl.irA = (id) => seleccionar(id, true);   // para pruebas y enlaces
+    irCol("c");
     return true;
   };
   return { html, wire };

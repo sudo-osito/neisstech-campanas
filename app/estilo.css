@@ -1651,3 +1651,5 @@ svg.lg { flex: none; display: block; }
 .sl.fl.dg .dg-ev-t { position: absolute; border-top: 2px dashed color-mix(in srgb, var(--c) 40%, transparent); padding-top: 10px; display: flex; gap: 12px; align-items: baseline; pointer-events: none; }
 .sl.fl.dg .dg-ev-t b { font: 700 20px var(--display); color: var(--c); } .sl.fl.dg .dg-ev-t span { font-size: 14px; color: #64748B; }
 .sl.fl.dg .k-dec .dg-in { max-width: none !important; width: 62%; }
+.sl.fl.dg .dg-paso small.cz { color: #2563EB; }
+.sl.fl.dg .dg-col-t { top: 24px; }
