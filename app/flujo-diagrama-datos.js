@@ -53,8 +53,8 @@ export const NODOS = [
   n("snc_ll", 1, 4, "llam", "Se le vuelve a llamar", { s: "Una hora después; desde el día siguiente, una vez al día a otra hora", ref: ["snc1", "snc2"] }),
   n("d_snc", 1, 5, "dec", "¿Contesta o responde?"),
   n("d_7", 2, 5, "dec", "¿Pasó una semana?"),
-  n("d_dia1", 2, 4, "dec", "¿Sigue siendo el primer día?"),
-  n("snc_wad", 3, 4, "wa", "Se envía un mensaje por WhatsApp", { s: "Mira, te contaba por los manipuladores, no sé cómo estarás, tienes un rato para una llamada?", logos: ["whatsapp"], ref: "snc_d5" }),
+  n("d_dia1", 2, 4, "dec", "¿Es el día 2 o el día 5?"),
+  n("snc_wad", 3, 4, "wa", "Se envía un mensaje por WhatsApp", { s: "Solo el día 2 y el día 5, y cada uno distinto: no se repite ni suena a bot", logos: ["whatsapp"], ref: "snc_d5" }),
   n("snc_espd", 2, 3, "esp", "Se espera al día siguiente", { s: "El día 3 también le llega un correo", logos: ["gmail"], ref: "snc_d3" }),
 
   // ── Conversación ──
@@ -121,7 +121,7 @@ export const FLECHAS = [
   ["d_quien", "conv", "Sí"], ["d_quien", "otra", "No"], ["otra", "conv", "sigue la conversación", { s: "b", e: "l" }], ["otra", "esp10", "a quien dejó los datos"], ["esp10", "llama", "", { s: "t", e: "l" }],
   // Si no contesta
   ["snc_esp1", "snc_ll"], ["snc_ll", "d_snc"], ["d_snc", "conv", "Sí"], ["d_snc", "d_7", "No"],
-  ["d_7", "d_dia1", "No"], ["d_dia1", "snc_espd", "Sí"], ["d_dia1", "snc_wad", "No"], ["snc_wad", "snc_espd", "", { s: "t", e: "r" }], ["snc_espd", "snc_ll", "vuelve a llamar", { s: "l", e: "t" }], ["d_7", "rmk", "Sí", { s: "r", e: "r" }],
+  ["d_7", "d_dia1", "No"], ["d_dia1", "snc_wad", "Sí"], ["d_dia1", "snc_espd", "No"], ["snc_wad", "snc_espd", "", { s: "t", e: "r" }], ["snc_espd", "snc_ll", "vuelve a llamar", { s: "l", e: "t" }], ["d_7", "rmk", "Sí", { s: "r", e: "r" }],
   // Conversación
   ["conv", "d_reu"], ["d_reu", "ofrece", "Sí"], ["d_reu", "d_inter", "No"],
   ["d_inter", "d_como", "Sí, pero no ahora"], ["d_inter", "d_pq", "No"],
