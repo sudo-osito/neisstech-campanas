@@ -11,6 +11,11 @@ const { FORMAS } = ESTATICO;
 // (se edita con las herramientas MCP flujo_ver y flujo_cambiar). La página lo consulta cada pocos segundos y se redibuja sola, en el
 // mismo lugar y zoom. Si no hay sesión o el documento no existe, usa flujo-diagrama-datos.js.
 const DOC_FLUJO = (serv) => `/doc/config/flujo-diagrama-${serv || "hovmand"}`;
+// 10-dic (Max: "quiero poder configurar los mensajes yo"): los textos de los mensajes se guardan aparte, en config/flujo-mensajes-<servicio>
+// ({ pasos: { idPaso: { msg, wa, variantes: [...], asunto } } }), y pisan los de flujo-casos.js.
+const DOC_MSJ = (serv) => `/doc/config/flujo-mensajes-${serv || "hovmand"}`;
+const conMensajes = (p, o) => !o ? p : { ...p, msg: o.msg ?? p.msg, wa: p.wa && { ...p.wa, texto: o.wa ?? p.wa.texto }, variantes: p.variantes?.map((v, i) => ({ ...v, texto: o.variantes?.[i] ?? v.texto })),
+  correo: p.correo && { ...p.correo, asunto: o.asunto ?? p.correo.asunto }, editado: true };
 import { CASOS } from "./flujo-casos.js";
 
 const ESTADO = { activo: ["Funcionando hoy", "ok"], propuesta: ["Propuesta: aún no está en el flujo real", "plan"], meta: ["Listo, esperando la aprobación de Meta", "pau"], joaco: ["Listo, esperando a Joaquín", "pau"] };
@@ -83,7 +88,7 @@ function trazo(pts, saltos = [], R = 14, S = 9) {
 const aviso2 = (sl, t) => { const a = document.createElement("div"); a.className = "dg-vivo"; a.textContent = t; sl.appendChild(a); setTimeout(() => a.remove(), 2600); };
 export function slideDiagrama(P, opts = {}) {
   const { llamar = null, alternar = null } = opts, ADS = (opts.anuncios || []).filter((a) => a.img || a.video);
-  const CA = CASOS[P.servicio] || CASOS.hovmand, REF = Object.fromEntries(CA.pasos.map((p) => [p.id, p]));
+  const CA = CASOS[P.servicio] || CASOS.hovmand, MSJ = opts.mensajes?.pasos || {}, REF = Object.fromEntries(CA.pasos.map((p) => [p.id, conMensajes(p, MSJ[p.id])]));
   const D = opts.datos || ESTATICO, { NODOS, FLECHAS, BLOQUES } = D;
   const L = calcularLayout(D), N = {}, FL = [];
   for (const nd of NODOS) N[nd.id] = { ...nd, q: L.nodos[nd.id], sal: [], ent: [], refs: [].concat(nd.ref || []).map((r) => REF[r]).filter(Boolean) };
@@ -131,9 +136,7 @@ export function slideDiagrama(P, opts = {}) {
 
   const html = `<div class="sl fl dg"><div class="fl-v" tabindex="0" aria-label="Diagrama del flujo: arrastra para moverte, pellizca o usa + y − para acercar"><div class="fl-w" style="width:${L.W}px;height:${L.H}px"></div></div>
     <div class="fl-hud"><div class="fl-tit"><b>Flujo del lead · Hovmand</b></div>
-      ${alternar ? `<div class="fl-vis"><button data-vista="diagrama" class="on">Diagrama</button><button data-vista="resumen">Resumen</button><button data-vista="casos">Todos los casos</button></div>` : ""}
       <button class="fl-lb" data-ley aria-expanded="false">Cómo leerlo</button></div>
-    <nav class="dg-ir">${L.etapas.map((e, i) => `<button data-ir-et="${i}" style="--c:${e.color}">${esc(e.t)}</button>`).join("")}</nav>
     <div class="fl-ley dg-ley" hidden>${ley}</div>
     <div class="fl-mini"><div class="fl-mini-w"></div><div class="fl-mini-v"></div></div>
     <div class="fl-z"><button data-z="menos" aria-label="Alejar">−</button><button data-z="mas" aria-label="Acercar">+</button><button data-z="ajustar">Ver todo</button></div>
@@ -154,7 +157,7 @@ export function slideDiagrama(P, opts = {}) {
       const izq = Math.max(0, -est.x / est.k + 12); W.querySelectorAll(".dg-etapa-t").forEach((t) => (t.style.transform = `translateX(${izq}px)`));
       if (opts.recordar) try { sessionStorage.setItem(opts.recordar, JSON.stringify({ x: est.x, y: est.y, k: est.k })); } catch {}
       MV.style.cssText = `left:${-est.x / est.k * MS}px;top:${-est.y / est.k * MS}px;width:${V.clientWidth / est.k * MS}px;height:${V.clientHeight / est.k * MS}px`; };
-    const ARR = 136, ABA = 20;
+    const ARR = 90, ABA = 20;
     const encuadrar = (x0, y0, w, h, suave = true, kMax = 1.1) => { const vw = libre() - 40, vh = V.clientHeight - ARR - ABA; est.k = Math.min(kMax, vw / w, vh / h); est.x = 20 + (vw - w * est.k) / 2 - x0 * est.k; est.y = ARR + (vh - h * est.k) / 2 - y0 * est.k; aplicar(suave); };
     const todo = (s) => encuadrar(0, 0, L.W, L.H, s);
     const irEtapa = (i) => { const e = L.etapas[i], vw = libre() - 40; est.k = Math.min(0.9, vw / L.W * 1.6, (V.clientHeight - ARR - ABA) / e.h); est.k = Math.max(est.k, 0.5);
@@ -180,6 +183,7 @@ export function slideDiagrama(P, opts = {}) {
       Pn.hidden = false; Pn.style.setProperty("--c", tinta(nd)[1]);
       Pn.innerHTML = `<button class="fl-x" aria-label="Cerrar">${icon("cerrar", 16)}</button>
         <div class="fl-pk">${esc(FORMAS[nd.k])}</div><h3>${esc(nd.t)}</h3>${nd.s ? `<p class="dg-ps">${esc(nd.s)}</p>` : ""}
+        ${opts.api ? `<button class="dg-edit" data-editar>${icon("editar", 15)} Editar textos</button>` : ""}
         ${nd.k === "dec" ? "" : `<div class="fl-pe ${eC}">${eT}</div>`}
         ${nd.sal.length ? `<h4>${nd.k === "dec" ? "Respuestas posibles" : "Después"}</h4>${nd.sal.map((f) => fila(f, true)).join("")}` : ""}
         ${nd.ent.length ? `<h4>Llega desde</h4>${nd.ent.map((f) => fila(f, false)).join("")}` : ""}
@@ -187,6 +191,7 @@ export function slideDiagrama(P, opts = {}) {
         ${nd.notas?.length ? `<h4>María también tiene en cuenta</h4><ul class="fl-q">${nd.notas.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
         ${prueba && llamar ? `<h4>¿Lo probamos?</h4><button class="fl-go" data-llamar="${prueba.prueba.caso}">${icon("fono", 18)} Que María me llame</button><div class="fl-res2"></div>` : ""}`;
       Pn.querySelector(".fl-x").onclick = (ev) => { ev.stopPropagation(); seleccionar(null); };
+      Pn.querySelector("[data-editar]")?.addEventListener("click", (ev) => { ev.stopPropagation(); editor(nd); });
       Pn.querySelectorAll("[data-sel]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); seleccionar(b.dataset.sel, true); }));
       Pn.querySelector("[data-llamar]")?.addEventListener("click", async (ev) => { ev.stopPropagation(); const b = ev.currentTarget, out = Pn.querySelector(".fl-res2");
         b.disabled = true; out.className = "fl-res2"; out.textContent = "Pidiendo la llamada…"; const r = await llamar(b.dataset.llamar).catch((er) => ({ error: er.message }));
@@ -199,6 +204,36 @@ export function slideDiagrama(P, opts = {}) {
         <h4>Después</h4><button class="dg-paso" data-sel="e_ads"><span><i>Entrada</i>${esc(N.e_ads.t)}</span></button>`;
       Pn.querySelector(".fl-x").onclick = (ev) => { ev.stopPropagation(); Pn.hidden = true; };
       Pn.querySelector("[data-sel]").onclick = (ev) => { ev.stopPropagation(); seleccionar("e_ads", true); }; };
+    // Editor de textos: título y bajada de la forma (documento del flujo) y todos sus mensajes (documento de mensajes)
+    const editor = (nd) => {
+      const campo = (k, lbl, v, area = true) => `<label class="dg-f-l">${esc(lbl)}${area ? `<textarea data-k="${k}" rows="${Math.min(8, Math.max(2, Math.ceil(String(v || "").length / 46)))}">${esc(v || "")}</textarea>` : `<input data-k="${k}" value="${esc(v || "")}">`}</label>`;
+      const msjs = nd.refs.map((p) => { const partes = [];
+        if (p.msg) partes.push(campo(`${p.id}|msg`, nd.k === "llam" ? "Cómo parte la llamada" : "Mensaje", p.msg));
+        if (p.wa) partes.push(campo(`${p.id}|wa`, "Mensaje de WhatsApp", p.wa.texto));
+        (p.variantes || []).forEach((v, i) => partes.push(campo(`${p.id}|v${i}`, "WhatsApp · " + v.cuando, v.texto)));
+        if (p.correo) partes.push(campo(`${p.id}|asunto`, "Asunto del correo", p.correo.asunto, false));
+        return partes.length ? `${nd.refs.length > 1 ? `<h4 class="dg-sub">${esc(p.t)}</h4>` : ""}${partes.join("")}` : ""; }).join("");
+      Pn.innerHTML = `<button class="fl-x" aria-label="Cerrar">${icon("cerrar", 16)}</button><div class="fl-pk">Editar textos · ${esc(FORMAS[nd.k])}</div><h3>${esc(nd.t)}</h3>
+        <h4>Lo que dice la forma</h4>${campo("t", "Título", nd.t)}${campo("s", "Bajada", nd.s)}
+        ${msjs ? `<h4>Mensajes</h4>${msjs}` : `<p class="dg-ps">Esta forma no tiene mensajes.</p>`}
+        <p class="dg-ps">Los cambios se ven al tiro en el flujo, para todos. Los WhatsApp de verdad necesitan además que Meta apruebe la plantilla nueva.</p>
+        <div class="dg-f-b"><button class="dg-g" data-guardar>Guardar</button><button data-cancelar>Cancelar</button><span class="dg-f-r"></span></div>`;
+      Pn.querySelector(".fl-x").onclick = (ev) => { ev.stopPropagation(); seleccionar(null); };
+      Pn.querySelector("[data-cancelar]").onclick = (ev) => { ev.stopPropagation(); panel(); };
+      Pn.querySelectorAll("input,textarea").forEach((i) => i.addEventListener("keydown", (ev) => ev.stopPropagation()));
+      Pn.querySelector("[data-guardar]").onclick = async (ev) => { ev.stopPropagation(); const b = ev.currentTarget, out = Pn.querySelector(".dg-f-r"); b.disabled = true; out.textContent = "Guardando…";
+        const val = Object.fromEntries([...Pn.querySelectorAll("[data-k]")].map((i) => [i.dataset.k, i.value.trim()]));
+        try {
+          if (val.t !== nd.t || (val.s || "") !== (nd.s || "")) { const r = await opts.api(DOC_FLUJO(P.servicio)), doc = r.doc, D2 = doc?.datos || JSON.parse(JSON.stringify(D));
+            const x = D2.NODOS.find((y) => y.id === nd.id); x.t = val.t; if (val.s) x.s = val.s; else delete x.s;
+            const w = await opts.api(DOC_FLUJO(P.servicio), { method: "PUT", body: { datos: D2, version: doc?.version, titulo: "Flujo del lead", estado: "vigente" } }); if (w._status === 409 || w.error) throw new Error(w.error || "Alguien guardó justo antes: vuelve a intentarlo"); }
+          const ks = Object.keys(val).filter((k) => k.includes("|"));
+          if (ks.length) { const r = await opts.api(DOC_MSJ(P.servicio)), doc = r.doc, M2 = doc?.datos || { pasos: {} }; M2.pasos ||= {};
+            for (const k of ks) { const [id, c] = k.split("|"), o = (M2.pasos[id] ||= {}); if (c[0] === "v" && c !== "variantes") { (o.variantes ||= [])[+c.slice(1)] = val[k]; } else o[c] = val[k]; }
+            const w = await opts.api(DOC_MSJ(P.servicio), { method: "PUT", body: { datos: M2, version: doc?.version, titulo: "Mensajes del flujo", estado: "vigente" } }); if (w._status === 409 || w.error) throw new Error(w.error || "Alguien guardó justo antes: vuelve a intentarlo"); }
+          out.textContent = "Guardado"; refrescar();
+        } catch (e) { out.textContent = e.message; b.disabled = false; } };
+    };
     const seleccionar = (id, mover = false) => { est.sel = id; W.querySelectorAll(".dg-n").forEach((x) => x.classList.toggle("sel", x.dataset.n === id)); resaltar(id);
       if (!id) { Pn.hidden = true; return; } panel(); if (mover) enfocar(N[id]); };
 
@@ -220,25 +255,24 @@ export function slideDiagrama(P, opts = {}) {
     MI.addEventListener("pointermove", (ev) => mArr && irMini(ev)); MI.addEventListener("pointerup", () => (mArr = false));
     sl.querySelector(".fl-z").addEventListener("click", (ev) => { const b = ev.target.closest("[data-z]"); if (!b) return; ev.stopPropagation();
       if (b.dataset.z === "mas") zoom(1.3); if (b.dataset.z === "menos") zoom(1 / 1.3); if (b.dataset.z === "ajustar") todo(true); });
-    sl.querySelector(".dg-ir").addEventListener("click", (ev) => { const b = ev.target.closest("[data-ir-et]"); if (!b) return; ev.stopPropagation(); seleccionar(null); irEtapa(+b.dataset.irEt); });
     sl.querySelector("[data-ley]").addEventListener("click", (ev) => { ev.stopPropagation(); est.ley = !est.ley; sl.querySelector(".fl-ley").hidden = !est.ley; ev.currentTarget.setAttribute("aria-expanded", est.ley); });
-    sl.querySelector(".fl-vis")?.addEventListener("click", (ev) => { const bt = ev.target.closest("[data-vista]"); if (!bt || bt.dataset.vista === "diagrama") return; ev.stopPropagation();
-      const nuevo = alternar(bt.dataset.vista), t = document.createElement("div"); t.innerHTML = nuevo.html; const n = t.firstElementChild; sl.replaceWith(n); nuevo.wire(n); });
     sl.irA = (id) => seleccionar(id, true);   // para pruebas y enlaces
     // Página sola del flujo: al recargarse por un cambio, vuelve al mismo lugar y zoom
     let previo = null; try { previo = opts.recordar && JSON.parse(sessionStorage.getItem(opts.recordar) || "null"); } catch {}
     if (opts.vistaInicial) { aplicar(false); if (est.sel && N[est.sel]) seleccionar(est.sel, false); if (est.ley) { sl.querySelector(".fl-ley").hidden = false; sl.querySelector("[data-ley]").setAttribute("aria-expanded", true); } }
     else if (previo?.k) { Object.assign(est, previo); aplicar(false); } else todo(false);
+    let refrescar = () => {};
     // En vivo: cada 3 s mira si el documento del flujo cambió (versión) y, si cambió, se redibuja aquí mismo sin perder la vista
     if (opts.api) { let parado = false;
-      const mirar = async () => { if (parado || !sl.isConnected) return;
-        const r = await opts.api(DOC_FLUJO(P.servicio)).catch(() => null), doc = r?.doc;
-        if (doc?.datos?.NODOS && doc.version !== opts.version) { parado = true;
-          const nuevo = slideDiagrama(P, { ...opts, datos: doc.datos, version: doc.version, vistaInicial: { x: est.x, y: est.y, k: est.k, sel: est.sel, ley: est.ley } });
+      const mirar = async (forzar) => { if (parado || !sl.isConnected) return;
+        const [r, rm] = await Promise.all([opts.api(DOC_FLUJO(P.servicio)).catch(() => null), opts.api(DOC_MSJ(P.servicio)).catch(() => null)]), doc = r?.doc, dm = rm?.doc;
+        const clave = `${doc?.version || 0}:${dm?.version || 0}`;
+        if ((doc?.datos?.NODOS || dm) && (clave !== opts.clave || forzar)) { parado = true;
+          const nuevo = slideDiagrama(P, { ...opts, datos: doc?.datos?.NODOS ? doc.datos : opts.datos, mensajes: dm?.datos, version: doc?.version, clave, vistaInicial: { x: est.x, y: est.y, k: est.k, sel: est.sel, ley: est.ley } });
           const t = document.createElement("div"); t.innerHTML = nuevo.html; const n = t.firstElementChild; sl.replaceWith(n); nuevo.wire(n);
-          if (opts.version != null) aviso2(n, `Flujo actualizado${doc.por ? " por " + doc.por : ""}`); return; }
+          if (opts.clave != null) aviso2(n, "Flujo actualizado"); return; }
         setTimeout(mirar, 3000); };
-      mirar(); }
+      refrescar = () => mirar(true); mirar(); }
     return true;
   };
   return { html, wire };
