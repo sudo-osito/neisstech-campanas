@@ -47,12 +47,12 @@ export const NODOS = [
 
   // Si no contesta (rodeo a la derecha)
   n("snc_esp1", 1, 3, "esp", "Se espera 1 hora", { s: "Sin enviar ningún mensaje todavía" }),
-  n("snc_ll", 1, 4, "llam", "Se le vuelve a llamar", { s: "Una hora después; desde el día siguiente, una vez al día a otra hora", ref: ["snc1", "snc2"] }),
+  n("snc_ll", 1, 4, "llam", "Se le vuelve a llamar", { s: "Una hora después, y después todos los días de la semana a distinta hora", ref: ["snc1", "snc2"] }),
   n("d_snc", 1, 5, "dec", "¿Contesta o responde?"),
   n("d_7", 2, 5, "dec", "¿Pasó una semana?"),
   n("d_dia1", 2, 4, "dec", "¿Es el día 2 o el día 5?"),
-  n("snc_wad", 3, 4, "wa", "Se envía un mensaje por WhatsApp", { s: "Solo el día 2 y el día 5, y cada uno distinto: no se repite ni suena a bot", logos: ["whatsapp"], ref: "snc_d5" }),
-  n("snc_espd", 2, 3, "esp", "Se espera al día siguiente", { s: "El día 3 también le llega un correo", logos: ["gmail"], ref: "snc_d3" }),
+  n("snc_wad", 3, 4, "wa", "Se envía un mensaje por WhatsApp", { s: "Además de la llamada, solo el día 2 y el día 5, y cada uno distinto", logos: ["whatsapp"], ref: "snc_d5" }),
+  n("snc_espd", 2, 3, "esp", "Al día siguiente se le vuelve a llamar", { s: "La llamada es todos los días; el día 3 también le llega un correo", logos: ["gmail"], ref: "snc_d3" }),
 
   // ── Conversación ──
   n("conv", 0, 4, "acc", "Conversa con María", { s: "Cuenta qué necesita y María le explica la solución",  ic: "chat", ref: "conversa", notas: ["Si contesta otra persona, María sigue con ella: le da contexto, le pregunta su nombre y cargo, y le pide el contacto de quien dejó los datos. Quedan los dos contactos guardados."] }),
