@@ -6,6 +6,7 @@ import { esc, icon } from "./ui.js";
 import { logo } from "./logos-redes.js";
 import * as ESTATICO from "./flujo-diagrama-datos.js";
 import { calcularLayout } from "./flujo-layout.js";
+import { CORREOS, correoHTML, claveCorreo, FOTOS_CORREO } from "./flujo-correos.js";
 const { FORMAS } = ESTATICO;
 // 10-dic (Max: "que te puedas conectar con MCP y modificar en tiempo real"): el flujo vive en el documento config/flujo-diagrama-<servicio>
 // (se edita con las herramientas MCP flujo_ver y flujo_cambiar). La página lo consulta cada pocos segundos y se redibuja sola, en el
@@ -15,7 +16,9 @@ const DOC_FLUJO = (serv) => `/doc/config/flujo-diagrama-${serv || "hovmand"}`;
 // ({ pasos: { idPaso: { msg, wa, variantes: [...], asunto } } }), y pisan los de flujo-casos.js.
 const DOC_MSJ = (serv) => `/doc/config/flujo-mensajes-${serv || "hovmand"}`;
 const conMensajes = (p, o) => !o ? p : { ...p, msg: o.msg ?? p.msg, wa: p.wa && { ...p.wa, texto: o.wa ?? p.wa.texto }, variantes: p.variantes?.map((v, i) => ({ ...v, texto: o.variantes?.[i] ?? v.texto })),
-  correo: p.correo && { ...p.correo, asunto: o.asunto ?? p.correo.asunto }, editado: true };
+  correo: p.correo && { ...p.correo, asunto: o.asunto ?? o.correo?.asunto ?? p.correo.asunto, cambios: o.correo }, editado: true };
+// Contenido completo de un correo: el base (flujo-correos-datos.js) con lo que Max editó encima
+const datosCorreo = (c) => { const base = CORREOS[claveCorreo(c.url)]; return base ? { ...base, ...(c.cambios || {}), asunto: c.asunto } : null; };
 import { CASOS } from "./flujo-casos.js";
 
 const ESTADO = { activo: ["Funcionando hoy", "ok"], propuesta: ["Propuesta: aún no está en el flujo real", "plan"], meta: ["Listo, esperando la aprobación de Meta", "pau"], joaco: ["Listo, esperando a Joaquín", "pau"] };
@@ -174,7 +177,7 @@ export function slideDiagrama(P, opts = {}) {
         ${p.variantes ? `<h4>${esc(p.vt || "WhatsApp que sale, según hasta dónde llegó la llamada")}</h4>${p.variantes.map((w) => `<div class="fl-var"><b>${esc(w.cuando)}</b>${w.plantilla ? `<code>${esc(w.plantilla)}</code>` : ""}</div><div class="fl-wa"><p>${esc(w.texto)}</p></div>`).join("")}`
           : p.msg ? `<h4>${nd.k === "llam" ? "Cómo parte" : "Mensaje que sale"}</h4><div class="${nd.k === "wa" ? "fl-wa" : "fl-msg"}">${nd.k === "wa" ? `<p>${esc(p.msg)}</p>` : esc(p.msg)}</div>` : ""}
         ${p.wa ? `<h4>WhatsApp que sale${p.wa.plantilla ? ` · <code>${esc(p.wa.plantilla)}</code>` : ""}</h4><div class="fl-wa">${p.wa.media ? `<div class="fl-wa-m${p.wa.media.tipo === "video" ? " vid" : ""}"><img src="${esc(p.wa.media.src)}" alt=""></div>` : ""}<p>${esc(p.wa.texto)}</p></div>` : ""}
-        ${p.correo ? `<h4>Correo que sale</h4><div class="fl-mail-a">Asunto: <b>${esc(p.correo.asunto)}</b></div><div class="fl-mail"><iframe src="${esc(p.correo.url)}" loading="lazy" title="${esc(p.correo.asunto)}"></iframe></div><a class="fl-mail-l" href="${esc(p.correo.url)}" target="_blank" rel="noopener">Abrir el correo completo</a>` : ""}`;
+        ${p.correo ? (() => { const dc = datosCorreo(p.correo); return `<h4>Correo que sale</h4><div class="fl-mail-a">Asunto: <b>${esc(p.correo.asunto)}</b></div><div class="fl-mail"><iframe ${dc ? `srcdoc="${esc(correoHTML(dc))}"` : `src="${esc(p.correo.url)}"`} loading="lazy" title="${esc(p.correo.asunto)}"></iframe></div>`; })() : ""}`;
     const panel = () => {
       const nd = N[est.sel]; if (!nd) { Pn.hidden = true; return; }
       const e = estDe(nd), [eT, eC] = ESTADO[e] || ESTADO.activo, prueba = nd.refs.find((p) => p.prueba?.caso);
@@ -209,7 +212,13 @@ export function slideDiagrama(P, opts = {}) {
         if (p.msg) partes.push(campo(`${p.id}|msg`, nd.k === "llam" ? "Cómo parte la llamada" : "Mensaje", p.msg));
         if (p.wa) partes.push(campo(`${p.id}|wa`, "Mensaje de WhatsApp", p.wa.texto));
         (p.variantes || []).forEach((v, i) => partes.push(campo(`${p.id}|v${i}`, "WhatsApp · " + v.cuando, v.texto)));
-        if (p.correo) partes.push(campo(`${p.id}|asunto`, "Asunto del correo", p.correo.asunto, false));
+        const dc = p.correo && datosCorreo(p.correo);
+        if (dc) { const ck = (k) => `${p.id}|correo.${k}`;
+          partes.push(`<div class="dg-correo-ed"><b>Correo</b>${campo(`${p.id}|asunto`, "Asunto", dc.asunto, false)}${campo(ck("preheader"), "Texto de vista previa (lo que se ve junto al asunto)", dc.preheader, false)}
+            <label class="dg-f-l">Foto<select data-k="${ck("foto")}">${FOTOS_CORREO.concat(FOTOS_CORREO.some(([u]) => u === dc.foto) ? [] : [[dc.foto, "Foto actual"]]).map(([u, t]) => `<option value="${esc(u)}"${u === dc.foto ? " selected" : ""}>${esc(t)}</option>`).join("")}<option value="">Sin foto</option></select></label>
+            ${campo(ck("titular"), "Título", dc.titular)}${campo(ck("cuerpo"), "Texto (un párrafo por bloque, separados por una línea en blanco; <b>negrita</b> permitido)", (dc.cuerpo || []).join("\n\n"))}
+            ${campo(ck("boton"), "Texto del botón", dc.boton, false)}${campo(ck("pd"), "P.D. (opcional)", dc.pd)}</div>`); }
+        else if (p.correo) partes.push(campo(`${p.id}|asunto`, "Asunto del correo", p.correo.asunto, false));
         return partes.length ? `${nd.refs.length > 1 ? `<h4 class="dg-sub">${esc(p.t)}</h4>` : ""}${partes.join("")}` : ""; }).join("");
       Pn.innerHTML = `<button class="fl-x" aria-label="Cerrar">${icon("cerrar", 16)}</button><div class="fl-pk">Editar textos · ${esc(FORMAS[nd.k])}</div><h3>${esc(nd.t)}</h3>
         <h4>Lo que dice la forma</h4>${campo("t", "Título", nd.t)}${campo("s", "Bajada", nd.s)}
@@ -218,16 +227,20 @@ export function slideDiagrama(P, opts = {}) {
         <div class="dg-f-b"><button class="dg-g" data-guardar>Guardar</button><button data-cancelar>Cancelar</button><span class="dg-f-r"></span></div>`;
       Pn.querySelector(".fl-x").onclick = (ev) => { ev.stopPropagation(); seleccionar(null); };
       Pn.querySelector("[data-cancelar]").onclick = (ev) => { ev.stopPropagation(); panel(); };
-      Pn.querySelectorAll("input,textarea").forEach((i) => i.addEventListener("keydown", (ev) => ev.stopPropagation()));
+      Pn.querySelectorAll("input,textarea,select").forEach((i) => i.addEventListener("keydown", (ev) => ev.stopPropagation()));
       Pn.querySelector("[data-guardar]").onclick = async (ev) => { ev.stopPropagation(); const b = ev.currentTarget, out = Pn.querySelector(".dg-f-r"); b.disabled = true; out.textContent = "Guardando…";
         const val = Object.fromEntries([...Pn.querySelectorAll("[data-k]")].map((i) => [i.dataset.k, i.value.trim()]));
+        // Vista previa del correo mientras se edita no hace falta: al guardar se redibuja con el correo nuevo
         try {
           if (val.t !== nd.t || (val.s || "") !== (nd.s || "")) { const r = await opts.api(DOC_FLUJO(P.servicio)), doc = r.doc, D2 = doc?.datos || JSON.parse(JSON.stringify(D));
             const x = D2.NODOS.find((y) => y.id === nd.id); x.t = val.t; if (val.s) x.s = val.s; else delete x.s;
             const w = await opts.api(DOC_FLUJO(P.servicio), { method: "PUT", body: { datos: D2, version: doc?.version, titulo: "Flujo del lead", estado: "vigente" } }); if (w._status === 409 || w.error) throw new Error(w.error || "Alguien guardó justo antes: vuelve a intentarlo"); }
           const ks = Object.keys(val).filter((k) => k.includes("|"));
           if (ks.length) { const r = await opts.api(DOC_MSJ(P.servicio)), doc = r.doc, M2 = doc?.datos || { pasos: {} }; M2.pasos ||= {};
-            for (const k of ks) { const [id, c] = k.split("|"), o = (M2.pasos[id] ||= {}); if (c[0] === "v" && c !== "variantes") { (o.variantes ||= [])[+c.slice(1)] = val[k]; } else o[c] = val[k]; }
+            for (const k of ks) { const [id, c] = k.split("|"), o = (M2.pasos[id] ||= {});
+              if (c.startsWith("correo.")) { const cc = c.slice(7), co = (o.correo ||= {}); co[cc] = cc === "cuerpo" ? val[k].split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean) : val[k];
+                if (cc === "foto") co.foto_alt = (FOTOS_CORREO.find(([u]) => u === val[k]) || [])[1] || ""; }
+              else if (c[0] === "v" && c !== "variantes") { (o.variantes ||= [])[+c.slice(1)] = val[k]; } else o[c] = val[k]; }
             const w = await opts.api(DOC_MSJ(P.servicio), { method: "PUT", body: { datos: M2, version: doc?.version, titulo: "Mensajes del flujo", estado: "vigente" } }); if (w._status === 409 || w.error) throw new Error(w.error || "Alguien guardó justo antes: vuelve a intentarlo"); }
           out.textContent = "Guardado"; refrescar();
         } catch (e) { out.textContent = e.message; b.disabled = false; } };

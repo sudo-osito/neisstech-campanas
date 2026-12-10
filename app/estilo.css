@@ -1695,3 +1695,5 @@ svg.lg { flex: none; display: block; }
 .sl.fl.dg .dg-f-b { display: flex; gap: 8px; align-items: center; position: sticky; bottom: -24px; background: #fff; padding: 12px 0 4px; }
 .sl.fl.dg .dg-f-b button { border: 0; border-radius: 10px; padding: 10px 18px; font: 600 15px var(--body); cursor: pointer; background: var(--hover); color: var(--ink); }
 .sl.fl.dg .dg-f-b .dg-g { background: var(--blue); color: #fff; } .sl.fl.dg .dg-f-r { font-size: 14px; color: var(--muted); }
+.sl.fl.dg .dg-correo-ed { border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 14px 2px; margin: 0 0 14px; background: #FCFCFD; } .sl.fl.dg .dg-correo-ed > b { display: block; margin: 0 0 10px; font-size: 14px; }
+.sl.fl.dg .dg-f-l select { font: 400 15px var(--body); border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 10px; background: #fff; }

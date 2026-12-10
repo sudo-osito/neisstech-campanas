@@ -34,7 +34,8 @@ def correo(archivo, asunto, preheader, foto, titular, cuerpo, boton, url, pd="",
 <td align="right" style="{F};font-size:12px;color:#9fb0c8">neisstech.com</td></tr></table></td></tr>
 </table><p style="{F};font-size:11px;color:#98a2b3;margin:12px 0 0">Te escribimos porque consultaste por los manipuladores de carga en Neisstech.</p></td></tr></table></body></html>'''
     open(os.path.join(SAL, archivo), "w").write(doc)
-    return {"archivo": archivo, "asunto": asunto}
+    return {"archivo": archivo, "asunto": asunto, "datos": {"asunto": asunto, "preheader": preheader, "foto": foto[0], "foto_alt": foto[1], "titular": titular,
+            "cuerpo": cuerpo, "boton": boton, "url": url, "pd": pd, **({"foto2": foto2[0], "foto2_alt": foto2[1]} if foto2 else {})}}
 
 out = [
  # ── Si no contesta · día 3 ──
@@ -65,7 +66,7 @@ out = [
    "Ver el video del caso", VIDEO, pd="P.D. En la reunión te mostramos casos parecidos al tuyo.",
    foto2=(CDN + "rmk-caso-real-2.jpg?v=2", "La misma planta: el equipo junto a la máquina")),
  correo("rmk-correo4-precio-especial.html", "Tienes un precio especial", "Solo para quienes consultaron por los manipuladores",
-   (CDN + "rmk-producto.jpg?v=2", "Manipulador Hovmand"), "Tienes un precio especial.",
+   (CDN + "rmk-equipo-real.jpg?v=1", "El manipulador llevando un rollo en una planta en Chile"), "Tienes un precio especial.",
    ["Hola Juan,", "Como consultaste por los manipuladores, te dejamos un precio especial en tu equipo, por un tiempo acotado.",
     "Para darte el valor exacto necesitamos ver qué equipo calza con tu carga. Lo vemos en una reunión cortita y ahí mismo te queda el precio con el descuento."],
    "Quiero mi precio especial", AGENDA, pd="P.D. Eliges el horario tú, en un minuto, desde el botón."),
@@ -91,4 +92,9 @@ viejos = ["rmk-toque2-ley-del-saco.html", "rmk-toque4-precio-especial.html", "nu
 for v in viejos:
     p = os.path.join(SAL, v)
     if os.path.exists(p): os.remove(p)
-print(out)
+# Los mismos correos como datos: el flujo los dibuja con app/flujo-correos.js y Max los edita desde el panel (10-dic)
+import json
+with open(os.path.join(SAL, "..", "flujo-correos-datos.js"), "w") as f:
+    f.write("// Generado por herramientas/correos-hovmand.py: contenido base de cada correo (los cambios de Max van en config/flujo-mensajes-<servicio>).\n")
+    f.write("export const CORREOS = " + json.dumps({o["archivo"][:-5]: o["datos"] for o in out}, ensure_ascii=False, indent=1) + ";\n")
+print([o["asunto"] for o in out])
