@@ -23,7 +23,7 @@ export const ETAPAS = [
   { t: "Remarketing", s: "WhatsApp, correo y anuncios en paralelo", r0: 23, r1: 29, color: "#7C3AED" },
 ];
 export const BLOQUES = [
-  { t: "Si no contesta", s: "Una semana insistiendo con orden", c0: 1, c1: 2, r0: 3, r1: 6, color: "#D97706" },
+  { t: "Si no contesta", s: "Una semana insistiendo con orden", c0: 1, c1: 2, r0: 3, r1: 5, color: "#D97706" },
   { t: "Reagendar", s: "Busca otra fecha", c0: 1, c1: 2, r0: 17, r1: 22, color: "#0E7490" },
   { t: "WhatsApp directo", s: "No viene de un anuncio", c0: -4, c1: -3, r0: 0, r1: 2, color: "#16A34A" },
 ];
@@ -49,11 +49,11 @@ export const NODOS = [
   n("esp10", -1, 3, "esp", "Se espera 10 minutos", ),
 
   // Si no contesta (rodeo a la derecha)
-  n("snc_wa", 1, 3, "wa", "Se envía un mensaje por WhatsApp", { s: "Le avisa que lo llamamos y le pregunta cuándo le acomoda",  logos: ["whatsapp"], ref: "snc1" }),
-  n("snc_esp", 1, 4, "esp", "Se espera 1 hora, después al día siguiente", ),
-  n("snc_ll", 1, 5, "llam", "Se le vuelve a llamar", { s: "El día 3 también recibe un correo y el día 5 otro WhatsApp",  logos: ["gmail", "whatsapp"], ref: ["snc2", "snc_d3", "snc_d5"] }),
-  n("d_snc", 1, 6, "dec", "¿Contesta o responde?"),
-  n("d_7", 2, 6, "dec", "¿Pasó una semana?"),
+  n("snc_esp1", 1, 3, "esp", "Se espera 1 hora", { s: "Sin enviar ningún mensaje todavía" }),
+  n("snc_ll", 1, 4, "llam", "Se le vuelve a llamar", { s: "Una hora después; desde el día siguiente, una vez al día a otra hora", ref: ["snc1", "snc2"] }),
+  n("d_snc", 1, 5, "dec", "¿Contesta o responde?"),
+  n("d_7", 2, 5, "dec", "¿Pasó una semana?"),
+  n("snc_espd", 2, 4, "esp", "Se espera al día siguiente", { s: "El día 3 también recibe un correo y el día 5 un WhatsApp", logos: ["gmail", "whatsapp"], ref: ["snc_d3", "snc_d5"] }),
 
   // ── Conversación ──
   n("conv", 0, 5, "acc", "Conversa con María", { s: "Cuenta qué necesita y María le explica la solución",  ic: "chat", ref: "conversa" }),
@@ -115,11 +115,11 @@ export const FLECHAS = [
   ["e_wa", "d_waque"], ["d_waque", "x_cli", "Ya es cliente"], ["d_waque", "x_otro", "No es cliente"], ["d_waque", "x_cot", "Cotización simple"],
   ["d_waque", "conv", "Necesita una solución", { s: "b", e: "l" }],
   // Primer contacto
-  ["llama", "d_cont"], ["d_cont", "d_quien", "Sí"], ["d_cont", "snc_wa", "No"],
+  ["llama", "d_cont"], ["d_cont", "d_quien", "Sí"], ["d_cont", "snc_esp1", "No"],
   ["d_quien", "conv", "Sí"], ["d_quien", "otra", "No"], ["otra", "conv", "sigue la conversación", { s: "b", e: "l" }], ["otra", "esp10", "a quien dejó los datos"], ["esp10", "llama", "", { s: "t", e: "l" }],
   // Si no contesta
-  ["snc_wa", "snc_esp"], ["snc_esp", "snc_ll"], ["snc_ll", "d_snc"], ["d_snc", "conv", "Sí", { s: "l", e: "r" }], ["d_snc", "d_7", "No"],
-  ["d_7", "snc_esp", "No, otro día", { s: "t", e: "r" }], ["d_7", "rmk", "Sí", { s: "r", e: "r" }],
+  ["snc_esp1", "snc_ll"], ["snc_ll", "d_snc"], ["d_snc", "conv", "Sí"], ["d_snc", "d_7", "No"],
+  ["d_7", "snc_espd", "No, otro día"], ["snc_espd", "snc_ll", "vuelve a llamar"], ["d_7", "rmk", "Sí", { s: "r", e: "r" }],
   // Conversación
   ["conv", "d_reu"], ["d_reu", "ofrece", "Sí"], ["d_reu", "d_inter", "No"],
   ["d_inter", "d_como", "Sí, pero no ahora"], ["d_inter", "d_pq", "No"],

@@ -204,7 +204,7 @@ const PASOS_HOV = [
   P("g_fin", "gx", 8, 0, "No se concreta nada", "Recién ahí, Remarketing", ["Sin más llamadas: sigue por mensajes en Remarketing."], PROP()),
 
   // ═══ SI NO CONTESTA ═══ (estándar: 6 a 8 intentos en varios canales; si contesta en cualquier etapa, vuelve al principal)
-  P("snc1", "s0", 11, 0, "WhatsApp y otra llamada", "Al tiro y a la hora", ["Un WhatsApp corto al tiro y una segunda llamada una hora después."], { msg: "Hola Juan, soy María de Neisstech, por los manipuladores que consultaste. ¿Te llamo más tarde o prefieres que sigamos por aquí?" , llega: "Sabe que no contestó la primera llamada; si contesta, parte normal." }),
+  P("snc1", "s0", 11, 0, "Otra llamada a la hora", "Sin WhatsApp todavía", ["Si no contesta la primera llamada, no se le escribe: María lo vuelve a llamar una hora después (Max, 10-dic).", "Los mensajes recién llegan más adelante en la semana: un correo el día 3 y un WhatsApp el día 5."], { est: "propuesta", llega: "Sabe que no contestó la primera llamada; si contesta, parte normal." }),
   P("snc1_r", "s0", 12, 0, "Si contesta o responde", "Vuelve a Conversación", ["Se cortan las llamadas y María conversa desde ahí."], VUELVE({ est: "activo" })),
   P("snc2", "s1", 11, 0, "Una llamada al día", "7 días hábiles, a distinta hora", ["Una llamada por día entre 9 y 17 h: 15, 11, 16, 10, 14, 12 y 9 h."], { prueba: { caso: "dias" } , llega: "Su MEMORIA: cuántas veces lo llamó y lo que le escribió. Abre con \"te estuve llamando estos días\", sin repetir el primer guion." , guion: GUION.dias }),
   P("snc2_r", "s1", 12, 0, "Si contesta la llamada", "Vuelve a Conversación", ["María sigue desde donde quedó: \"te estuve llamando estos días\"."], VUELVE({ est: "activo" })),
