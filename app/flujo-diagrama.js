@@ -145,6 +145,7 @@ export function slideDiagrama(P, opts = {}) {
       W.classList.toggle("lejos", est.k < 0.42);
       // El nombre de la etapa acompaña al moverse: queda pegado al borde izquierdo
       const izq = Math.max(0, -est.x / est.k + 12); W.querySelectorAll(".dg-etapa-t").forEach((t) => (t.style.transform = `translateX(${izq}px)`));
+      if (opts.recordar) try { sessionStorage.setItem(opts.recordar, JSON.stringify({ x: est.x, y: est.y, k: est.k })); } catch {}
       MV.style.cssText = `left:${-est.x / est.k * MS}px;top:${-est.y / est.k * MS}px;width:${V.clientWidth / est.k * MS}px;height:${V.clientHeight / est.k * MS}px`; };
     const ARR = 136, ABA = 20;
     const encuadrar = (x0, y0, w, h, suave = true, kMax = 1.1) => { const vw = libre() - 40, vh = V.clientHeight - ARR - ABA; est.k = Math.min(kMax, vw / w, vh / h); est.x = 20 + (vw - w * est.k) / 2 - x0 * est.k; est.y = ARR + (vh - h * est.k) / 2 - y0 * est.k; aplicar(suave); };
@@ -216,7 +217,9 @@ export function slideDiagrama(P, opts = {}) {
     sl.querySelector(".fl-vis")?.addEventListener("click", (ev) => { const bt = ev.target.closest("[data-vista]"); if (!bt || bt.dataset.vista === "diagrama") return; ev.stopPropagation();
       const nuevo = alternar(bt.dataset.vista), t = document.createElement("div"); t.innerHTML = nuevo.html; const n = t.firstElementChild; sl.replaceWith(n); nuevo.wire(n); });
     sl.irA = (id) => seleccionar(id, true);   // para pruebas y enlaces
-    todo(false);
+    // Página sola del flujo: al recargarse por un cambio, vuelve al mismo lugar y zoom
+    let previo = null; try { previo = opts.recordar && JSON.parse(sessionStorage.getItem(opts.recordar) || "null"); } catch {}
+    if (previo?.k) { Object.assign(est, previo); aplicar(false); } else todo(false);
     return true;
   };
   return { html, wire };

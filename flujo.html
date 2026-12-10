@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Flujo del lead · Neisstech</title>
+<link rel="icon" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #F8FAFC; }
+  #d { position: fixed; inset: 0; } #d > .sl { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #aviso { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #0F172A; color: #fff; font: 600 14px Inter, system-ui, sans-serif; padding: 10px 18px; border-radius: 12px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 9; }
+  #aviso.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="d"></div><div id="aviso">Hay una versión nueva del flujo, actualizando…</div>
+<script type="module">
+// La página del flujo sola (10-dic, Max: "ábreme el flujo en una página distinta, completa solo para el flujo, que se actualice sola").
+// Lee version.json (lo escribe herramientas/version.py en cada publicación), carga esos módulos y, cada 20 s, si la versión cambió, se recarga
+// quedando en el mismo lugar del lienzo. Si en este navegador hay sesión de la app, muestra también los anuncios de la campaña (?c=…).
+const ver = async () => (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
+const V = await ver();
+const im = document.createElement("script"); im.type = "importmap"; im.textContent = JSON.stringify({ imports: V.imports }); document.head.appendChild(im);
+const css = document.createElement("link"); css.rel = "stylesheet"; css.href = `app/estilo.css?v=${V.v}`; document.head.appendChild(css);
+const { slideFlujo } = await import("./app/flujo-mapa.js");
+const m = await import("./app/motor.js");
+const API = "https://neisstech-campanas-api.maxpino.workers.dev", tok = localStorage.getItem("nt-mk-token");
+const camp = new URLSearchParams(location.search).get("c") || "120251617469080342";
+let anuncios = [], servicio = "hovmand", titulo = "Hovmand";
+if (tok) try {
+  const r = await fetch(API + "/datos", { headers: { Authorization: "Bearer " + tok } });
+  if (r.ok) { const M = m.prepara(await r.json()), c = M.camp.get(camp);
+    if (c) { servicio = c.servicio || servicio; titulo = c.nombre || titulo;
+      const f = { ...m.periodo("todo"), campanas: new Set([camp]), servicio: "", plataforma: "todas" };
+      anuncios = m.porAnuncio(M, f, {}).map((x) => ({ nombre: x.a.nombre, img: x.a.img ? `img/${x.a.id}.jpg` : "", video: x.a.video ? `vid/${x.a.video}.mp4` : "", tipo: x.a.tipo, leads: x.leads })); } }
+} catch {}
+const d = document.getElementById("d"), s = slideFlujo({ servicio, titulo }, { anuncios, recordar: "flujo-vista-" + camp });
+d.innerHTML = s.html; s.wire(d.firstElementChild);
+setInterval(async () => { try { const n = await ver(); if (n.v !== V.v) { document.getElementById("aviso").classList.add("on"); setTimeout(() => location.reload(), 900); } } catch {} }, 20000);
+</script>
+</body>
+</html>
