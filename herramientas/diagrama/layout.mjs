@@ -21,7 +21,7 @@ function medir(nd) {
 }
 const etiq = (t) => ({ w: Math.ceil(anchoTxt(t, 12.5) + 18), h: 22 });
 
-const COLW = 432, FILA = 216, IZQ = 432, ARR = 72;   // múltiplos de la grilla (12): los centros caen justo en una celda y las rectas salen rectas   // IZQ: espacio a la izquierda para los nombres de las etapas
+const COLW = 432, FILA = 216, IZQ = 432, TOPE_ADS = 576, ARR = 72 + TOPE_ADS;   // arriba queda la franja de los anuncios de la campaña   // múltiplos de la grilla (12): los centros caen justo en una celda y las rectas salen rectas   // IZQ: espacio a la izquierda para los nombres de las etapas
 const cMin = Math.min(...NODOS.map((n) => n.c)), cMax = Math.max(...NODOS.map((n) => n.c)), rMax = Math.max(...NODOS.map((n) => n.r));
 const X = (c) => IZQ + (c - cMin) * COLW, Y = (r) => ARR + r * FILA;
 const nodos = {};
@@ -118,7 +118,10 @@ for (const [i, f] of flechas.entries()) { f.saltos = [];
       for (let m = 1; m < g.pts.length; m++) { const [cx, cy] = g.pts[m - 1], [dx, dy] = g.pts[m]; if (Math.abs(cx - dx) > 0.5) continue;
         if (cx > Math.min(ax, bx) + 8 && cx < Math.max(ax, bx) - 8 && ay > Math.min(cy, dy) + 8 && ay < Math.max(cy, dy) - 8) f.saltos.push([k, cx]); } } } }
 
-const SAL = { W, H, IZQ, nodos, flechas, etapas, bloques };
+const eAds = NODOS.find((n) => n.id === "e_ads");
+const anuncios = { cx: X(eAds.c) + COLW / 2, y: 72, h: TOPE_ADS - 60 };
+etapas[0].y -= TOPE_ADS; etapas[0].h += TOPE_ADS;   // la franja Entradas incluye los anuncios
+const SAL = { W, H, IZQ, nodos, flechas, etapas, bloques, anuncios };
 writeFileSync(new URL("../../app/flujo-diagrama-layout.js", import.meta.url),
   `// Generado por herramientas/diagrama/layout.mjs a partir de flujo-diagrama-datos.js. No editar a mano.\nexport const LAYOUT = ${JSON.stringify(SAL)};\n`);
 console.log("total", W, "×", H, "· flechas", FLECHAS.length, "· sin ruta", fallas, "· cruces", flechas.reduce((s, f) => s + f.saltos.length, 0));

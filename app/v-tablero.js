@@ -172,7 +172,7 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
     filtro: { servicio: false },
     wire: (el) => {
       conectarTablas(el, render); conectarTips(el);
-      if (tab === "flujo") abrirDeck([slideFlujo({ servicio: c.servicio, titulo: nomCamp(c) }, { api, conteo: contarLeads(r.leadsL) })], { inline: el.querySelector("#flw") });
+      if (tab === "flujo") abrirDeck([slideFlujo({ servicio: c.servicio, titulo: nomCamp(c) }, { api, conteo: contarLeads(r.leadsL), anuncios: ads.map((x) => ({ nombre: x.a.nombre, img: x.a.img ? `img/${x.a.id}.jpg` : "", video: x.a.video ? `vid/${x.a.video}.mp4` : "", tipo: x.a.tipo, activo: x.a.estado === "ACTIVE", leads: x.leads })) })], { inline: el.querySelector("#flw") });
       el.querySelectorAll("[data-ad]").forEach((b) => (b.onclick = () => panelCreativo({ S, M, api }, M.ad.get(b.dataset.ad), f)));
       el.querySelector("#crq")?.addEventListener("input", debounce((e) => { filtroCr.q = e.target.value; render().then(() => { const i = document.getElementById("crq"); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }); }, 250));
       el.querySelectorAll("#crt button").forEach((b) => (b.onclick = () => { filtroCr.tipo = b.dataset.t; render(); }));

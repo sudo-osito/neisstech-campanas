@@ -76,7 +76,7 @@ function trazo(pts, saltos = [], R = 14, S = 9) {
 }
 
 export function slideDiagrama(P, opts = {}) {
-  const { llamar = null, alternar = null } = opts;
+  const { llamar = null, alternar = null } = opts, ADS = (opts.anuncios || []).filter((a) => a.img || a.video);
   const CA = CASOS[P.servicio] || CASOS.hovmand, REF = Object.fromEntries(CA.pasos.map((p) => [p.id, p]));
   const L = LAYOUT, N = {}, FL = [];
   for (const nd of NODOS) N[nd.id] = { ...nd, q: L.nodos[nd.id], sal: [], ent: [], refs: [].concat(nd.ref || []).map((r) => REF[r]).filter(Boolean) };
@@ -96,11 +96,18 @@ export function slideDiagrama(P, opts = {}) {
       ${ETQ[e] ? `<em class="dg-e ${e}">${ETQ[e]}</em>` : ""}</button>`; };
   const svg = () => `<svg class="dg-s" width="${L.W}" height="${L.H}"><defs>${["n", "si", "no", "ci"].map((k) => `<marker id="dg-m-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>`).join("")}</defs>
     <g>${Object.values(N).map((nd) => { const e = estDe(nd), [f, s] = tinta(nd); return `<g class="dg-f${e !== "activo" ? " prop" : ""}" data-f="${nd.id}">${forma(nd, nd.q, f, s)}</g>`; }).join("")}</g>
-    <g>${FL.map((f) => `<path class="dg-a ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" d="${trazo(f.pts, f.saltos)}" marker-end="url(#dg-m-${f.ciclo ? "ci" : f.cls || "n"})"/>`).join("")}</g></svg>`;
+    <g class="dg-ads-l">${lineasAds()}</g><g>${FL.map((f) => `<path class="dg-a ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" d="${trazo(f.pts, f.saltos)}" marker-end="url(#dg-m-${f.ciclo ? "ci" : f.cls || "n"})"/>`).join("")}</g></svg>`;
   const etiquetas = () => FL.filter((f) => f.t && f.lab).map((f) => `<span class="dg-et ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" style="left:${f.lab.x}px;top:${f.lab.y}px;min-width:${f.lab.w}px">${esc(f.t)}</span>`).join("");
   const fondo = () => L.etapas.map((e, i) => `<div class="dg-etapa${i % 2 ? " par" : ""}" style="top:${e.y}px;height:${e.h}px;--c:${e.color}"><div class="dg-etapa-t"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div></div>`).join("")
     + L.bloques.map((b) => `<div class="dg-bloque" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;--c:${b.color}"><div class="dg-bloque-t"><b>${esc(b.t)}</b><span>${esc(b.s)}</span></div></div>`).join("");
 
+  // Los anuncios de la campaña arriba de todo (Max: "mostrar los 6 anuncios al principio"): cada uno baja a la entrada
+  const AW = 176, AH = 252, AG = 22, A = L.anuncios, eq = L.nodos.e_ads;
+  const nA = Math.min(ADS.length, 8), anchoA = nA * AW + (nA - 1) * AG, xA = (i) => A.cx - anchoA / 2 + i * (AW + AG), yA = A.y + 116, busY = eq.y - 46;
+  const anuncios = () => !nA ? "" : `<div class="dg-ads-t" style="left:${A.cx - 400}px;top:${A.y}px;width:800px"><span class="dg-logos">${marca("instagram", 30)}${marca("facebook", 30)}</span><b>${ADS.length === 1 ? "El anuncio" : `Los ${ADS.length} anuncios`} de esta campaña</b><span>Cada persona entra por uno de estos</span></div>`
+    + ADS.slice(0, nA).map((a, i) => `<button class="dg-ad" data-ad="${i}" style="left:${xA(i)}px;top:${yA}px;width:${AW}px"><span class="dg-ad-m" style="height:${AH}px"><img src="${esc(a.img)}" alt="" loading="lazy">${a.tipo === "Video" || a.video ? `<i class="dg-ad-v">${icon("play", 10)} Video</i>` : ""}${a.leads != null ? `<em class="dg-ad-l"><b>${a.leads}</b> ${a.leads === 1 ? "lead" : "leads"}</em>` : ""}</span><span class="dg-ad-n">${esc(a.nombre || "Anuncio " + (i + 1))}</span></button>`).join("");
+  const lineasAds = () => !nA ? "" : ADS.slice(0, nA).map((_, i) => { const x = xA(i) + AW / 2, y0 = yA + AH + 44; return `<path class="dg-a" d="${trazo([[x, y0], [x, busY], [eq.x + eq.w / 2, busY]])}"/>`; }).join("")
+    + `<path class="dg-a" d="M${eq.x + eq.w / 2} ${busY}V${eq.y}" marker-end="url(#dg-m-n)"/>`;
   const ley = `<div class="dg-ley-g">${["ini", "fin", "acc", "llam", "dec", "esp", "wa", "mail", "ev"].map((k) => { const nd = { k, tono: "x" }, [f, s] = tinta(nd), q = { x: 2, y: 2, w: 52, h: k === "dec" ? 34 : 30 };
       return `<div><svg width="56" height="38">${forma(nd, q, f, s)}</svg>${esc(FORMAS[k])}</div>`; }).join("")}</div>
     <hr><div class="dg-ley-f"><i class="si"></i>Sí</div><div class="dg-ley-f"><i class="no"></i>No</div><div class="dg-ley-f"><i class="ci"></i>Vuelve atrás en el flujo</div>
@@ -121,7 +128,7 @@ export function slideDiagrama(P, opts = {}) {
   const wire = (sl) => {
     const V = sl.querySelector(".fl-v"), W = sl.querySelector(".fl-w"), Pn = sl.querySelector(".fl-p"), MI = sl.querySelector(".fl-mini"), MV = sl.querySelector(".fl-mini-v");
     const MS = 200 / L.W;
-    W.innerHTML = fondo() + svg() + etiquetas() + Object.values(N).map(nodoHTML).join("");
+    W.innerHTML = fondo() + svg() + etiquetas() + anuncios() + Object.values(N).map(nodoHTML).join("");
     MI.style.height = L.H * MS + "px";
     MI.querySelector(".fl-mini-w").innerHTML = L.etapas.map((e) => `<i style="left:0;right:0;top:${e.y * MS}px;height:${e.h * MS}px;background:${e.color}"></i>`).join("")
       + Object.values(N).map((nd) => `<b style="left:${nd.q.x * MS}px;top:${nd.q.y * MS}px;width:${nd.q.w * MS}px;height:${nd.q.h * MS}px;--c:${tinta(nd)[1]}"></b>`).join("");
@@ -169,11 +176,18 @@ export function slideDiagrama(P, opts = {}) {
         b.disabled = true; out.className = "fl-res2"; out.textContent = "Pidiendo la llamada…"; const r = await llamar(b.dataset.llamar).catch((er) => ({ error: er.message }));
         b.disabled = false; out.className = "fl-res2 " + (r?.ok ? "ok" : r?.cancelado ? "" : "mal"); out.textContent = r?.cancelado ? "" : r?.ok ? "María está llamando." : r?.error || "No se pudo pedir la llamada."; });
     };
+    const verAnuncio = (i) => { const a = ADS[i]; est.sel = null; resaltar(null); Pn.hidden = false; Pn.style.setProperty("--c", "#0866FF");
+      Pn.innerHTML = `<button class="fl-x" aria-label="Cerrar">${icon("cerrar", 16)}</button><div class="fl-pk">Anuncio ${i + 1} de ${ADS.length}</div><h3>${esc(a.nombre || "Anuncio")}</h3>
+        ${a.leads != null ? `<div class="fl-ph"><b>${a.leads}</b><span>${a.leads === 1 ? "lead llegó por este anuncio" : "leads llegaron por este anuncio"}</span></div>` : ""}
+        <div class="dg-ad-big">${a.video ? `<video src="${esc(a.video)}" poster="${esc(a.img)}" controls playsinline preload="none"></video>` : `<img src="${esc(a.img)}" alt="">`}</div>
+        <h4>Después</h4><button class="dg-paso" data-sel="e_ads"><span><i>Entrada</i>${esc(N.e_ads.t)}</span></button>`;
+      Pn.querySelector(".fl-x").onclick = (ev) => { ev.stopPropagation(); Pn.hidden = true; };
+      Pn.querySelector("[data-sel]").onclick = (ev) => { ev.stopPropagation(); seleccionar("e_ads", true); }; };
     const seleccionar = (id, mover = false) => { est.sel = id; W.querySelectorAll(".dg-n").forEach((x) => x.classList.toggle("sel", x.dataset.n === id)); resaltar(id);
       if (!id) { Pn.hidden = true; return; } panel(); if (mover) enfocar(N[id]); };
 
     let arr = null;
-    V.addEventListener("pointerdown", (ev) => { if (ev.target.closest(".dg-n,button,input")) return; arr = { x: ev.clientX, y: ev.clientY, x0: est.x, y0: est.y, mov: false }; V.setPointerCapture(ev.pointerId); V.classList.add("mueve"); });
+    V.addEventListener("pointerdown", (ev) => { if (ev.target.closest(".dg-n,.dg-ad,button,input")) return; arr = { x: ev.clientX, y: ev.clientY, x0: est.x, y0: est.y, mov: false }; V.setPointerCapture(ev.pointerId); V.classList.add("mueve"); });
     V.addEventListener("pointermove", (ev) => { if (!arr) return; const s = escalaDeck(); est.x = arr.x0 + (ev.clientX - arr.x) / s; est.y = arr.y0 + (ev.clientY - arr.y) / s; arr.mov ||= Math.hypot(ev.clientX - arr.x, ev.clientY - arr.y) > 4; aplicar(false); });
     const soltar = () => { if (arr && !arr.mov && est.sel) seleccionar(null); arr = null; V.classList.remove("mueve"); }; V.addEventListener("pointerup", soltar); V.addEventListener("pointercancel", () => { arr = null; V.classList.remove("mueve"); });
     V.addEventListener("wheel", (ev) => { ev.preventDefault(); const s = escalaDeck(), r = V.getBoundingClientRect(), cx = (ev.clientX - r.left) / s, cy = (ev.clientY - r.top) / s;
@@ -181,7 +195,7 @@ export function slideDiagrama(P, opts = {}) {
     V.addEventListener("dblclick", (ev) => { if (ev.target.closest(".dg-n")) return; const s = escalaDeck(), r = V.getBoundingClientRect(); zoom(1.6, (ev.clientX - r.left) / s, (ev.clientY - r.top) / s); });
     ["touchstart", "touchend"].forEach((t) => sl.addEventListener(t, (ev) => ev.stopPropagation(), { passive: true }));
     V.addEventListener("keydown", (ev) => { if (ev.key === "+" || ev.key === "=") { zoom(1.25); ev.stopPropagation(); } if (ev.key === "-") { zoom(0.8); ev.stopPropagation(); } if (ev.key === "0") { todo(true); ev.stopPropagation(); } if (ev.key === "Escape") seleccionar(null); });
-    W.addEventListener("click", (ev) => { const n2 = ev.target.closest(".dg-n"); if (!n2) return; ev.stopPropagation(); seleccionar(n2.dataset.n, false); });
+    W.addEventListener("click", (ev) => { const ad = ev.target.closest(".dg-ad"); if (ad) { ev.stopPropagation(); verAnuncio(+ad.dataset.ad); return; } const n2 = ev.target.closest(".dg-n"); if (!n2) return; ev.stopPropagation(); seleccionar(n2.dataset.n, false); });
     W.addEventListener("pointerover", (ev) => { if (est.sel) return; const n2 = ev.target.closest(".dg-n"); if (n2) resaltar(n2.dataset.n); });
     W.addEventListener("pointerout", (ev) => { if (est.sel) return; const n2 = ev.target.closest(".dg-n"); if (n2 && !n2.contains(ev.relatedTarget)) resaltar(null); });
     let mArr = false; const irMini = (ev) => { const r = MI.getBoundingClientRect(), s = r.width / 200; const wx = (ev.clientX - r.left) / s / MS, wy = (ev.clientY - r.top) / s / MS;

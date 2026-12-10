@@ -3,5 +3,5 @@
 <style>body{margin:0} #d{position:relative;width:100vw;height:100vh;overflow:hidden} #d > .sl{position:absolute;inset:0;width:100%;height:100%}</style></head>
 <body><div id="d"></div><script type="module">
 import { slideFlujo } from "../../app/flujo-mapa.js";
-const s = slideFlujo({ servicio: "hovmand", titulo: "Hovmand" }, {}); const d = document.getElementById("d"); d.innerHTML = s.html; s.wire(d.firstElementChild); window.listo = true;
+const s = slideFlujo({ servicio: "hovmand", titulo: "Hovmand" }, { anuncios: ["../../img/120250702410940342.jpg","../../img/120250702694200342.jpg","../../img/120250702736440342.jpg","../../img/120250702850260342.jpg","../../img/120251071322430342.jpg","../../img/120251071532270342.jpg"].map((img, i) => ({ img, nombre: "Anuncio de prueba " + (i + 1), leads: i, tipo: i % 2 ? "Video" : "Estático" })) }); const d = document.getElementById("d"); d.innerHTML = s.html; s.wire(d.firstElementChild); window.listo = true;
 </script></body></html>

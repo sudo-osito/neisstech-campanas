@@ -42,7 +42,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (mariaVisible(P)) { out.push(slideMariaPlan(P), slideMariaCasos(P), slideMariaLlamada(P)); if (P.maria?.objeciones?.length) out.push(slideMariaObjeciones(P)); }
   if (api && piezas.length) out.push(slideMaria(P, piezas, api));
   // 9-dic (Max): el flujo se ve como un lienzo explorable de todo lo que funciona hoy (reemplaza al embudo).
-  if (piezas.length || EDITA) out.push(slideFlujo(P, { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso) }));
+  if (piezas.length || EDITA) out.push(slideFlujo(P, { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso), anuncios: piezas.map((p) => { const m = mediosDe(p)[0]; return { nombre: p.nombre || p.titulo || "", img: m ? m.poster || m.mini || m.src : "", video: m?.tipo === "video" ? m.src : "", tipo: m?.tipo === "video" ? "Video" : "Estático" }; }) }));
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
   out.push(contraportada(P, piezas));
