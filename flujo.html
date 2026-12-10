@@ -38,7 +38,9 @@ if (tok) try {
       const f = { ...m.periodo("todo"), campanas: new Set([camp]), servicio: "", plataforma: "todas" };
       anuncios = m.porAnuncio(M, f, {}).map((x) => ({ nombre: x.a.nombre, img: x.a.img ? `img/${x.a.id}.jpg` : "", video: x.a.video ? `vid/${x.a.video}.mp4` : "", tipo: x.a.tipo, leads: x.leads })); } }
 } catch {}
-const d = document.getElementById("d"), s = slideFlujo({ servicio, titulo }, { anuncios, recordar: "flujo-vista-" + camp });
+// Con sesión el flujo queda en vivo: lo que se cambie por MCP aparece en segundos, sin recargar
+const api = tok ? async (ruta) => { const r = await fetch(API + ruta, { headers: { Authorization: "Bearer " + tok }, cache: "no-store" }); return { ...(await r.json().catch(() => ({}))), _status: r.status }; } : null;
+const d = document.getElementById("d"), s = slideFlujo({ servicio, titulo }, { anuncios, api, recordar: "flujo-vista-" + camp });
 d.innerHTML = s.html; s.wire(d.firstElementChild);
 setInterval(async () => { try { const n = await ver(); if (n.v !== V.v) { document.getElementById("aviso").classList.add("on"); setTimeout(() => location.reload(), 900); } } catch {} }, 20000);
 </script>

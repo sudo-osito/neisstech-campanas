@@ -182,11 +182,52 @@ const HERRAMIENTAS = [
   { name: "sugerir", description: "Deja una SUGERENCIA para un campo de una pieza. No escribe en la pieza: una persona la ve en el editor, la toma y la edita. Campos: estrategia, angulo, cargo, area, hook, caption, guion.", inputSchema: { type: "object", properties: { plan_id: { type: "string" }, pieza_id: { type: "string" }, campo: { type: "string", enum: ["estrategia", "angulo", "cargo", "area", "hook", "caption", "guion"] }, texto: { type: "string" }, por_que: { type: "string" } }, required: ["plan_id", "pieza_id", "campo", "texto"] } },
   { name: "resumen_metricas", description: "Resumen por campaña y anuncio: gasto, impresiones, clics, leads y lo que llegaron a ser en el ARM y en Zoho (reunión hecha, negocio, ganado y venta).", inputSchema: { type: "object", properties: {} } },
 ];
+// ── El gran flujo del lead, editable en vivo (10-dic, Max: "conectarte con MCP y modificar en tiempo real") ──
+// Documento config/flujo-diagrama-<servicio> con { NODOS, FLECHAS, ETAPAS, BLOQUES } (mismo formato que app/flujo-diagrama-datos.js).
+// La página del flujo lo consulta cada 3 s y se redibuja sola.
+const FLUJO_TOOLS = [
+  { name: "flujo_ver", description: "Lee el gran flujo del lead (diagrama de la página Flujo): NODOS {id, c columna (0 = camino central), r fila, k forma: ini|fin|acc|llam|dec|esp|wa|mail|ev, t título, s bajada, logos, ic, ref, est, tono, notas}, FLECHAS [desde, hasta, etiqueta, {s,e lados r|l|t|b}], ETAPAS (franjas por filas) y BLOQUES (recuadros de rodeos).", inputSchema: { type: "object", properties: { servicio: { type: "string", description: "hovmand por defecto" } } } },
+  { name: "flujo_cambiar", description: "Cambia el gran flujo EN VIVO (la página se redibuja sola en segundos). cambios = lista en orden de: {op:'nodo', id, ...campos} crea o actualiza (campo null = se borra) · {op:'quitar_nodo', id} (también sus flechas) · {op:'flecha', de, a, t?, s?, e?} crea o actualiza la flecha de→a · {op:'quitar_flecha', de, a} · {op:'mover', ids:[...]|'todos', dr, dc, desde_fila?} corre formas · {op:'etapa', t, ...campos} / {op:'bloque', t, ...campos} crea o actualiza por título · {op:'quitar_etapa'|'quitar_bloque', t}. Avisa si dos formas quedan en la misma celda o si una flecha apunta a algo que no existe.", inputSchema: { type: "object", properties: { servicio: { type: "string" }, cambios: { type: "array", items: { type: "object" } }, nota: { type: "string" } }, required: ["cambios"] } },
+  { name: "flujo_reemplazar", description: "Reemplaza el gran flujo completo con { NODOS, FLECHAS, ETAPAS, BLOQUES }. Para cambios chicos usa flujo_cambiar.", inputSchema: { type: "object", properties: { servicio: { type: "string" }, datos: { type: "object" } }, required: ["datos"] } },
+];
+const flujoId = (a) => "flujo-diagrama-" + String(a.servicio || "hovmand").replace(/[^\w-]/g, "");
+function revisarFlujo(D) {
+  const av = [], ids = new Set(), celda = {};
+  for (const n of D.NODOS || []) { if (ids.has(n.id)) av.push(`id repetido: ${n.id}`); ids.add(n.id); const k = n.c + "," + n.r; if (celda[k]) av.push(`${n.id} y ${celda[k]} quedan en la misma celda (c ${n.c}, r ${n.r})`); celda[k] = n.id; }
+  for (const f of D.FLECHAS || []) for (const x of [f[0], f[1]]) if (!ids.has(x)) av.push(`la flecha ${f[0]} → ${f[1]} apunta a ${x}, que no existe`);
+  return av;
+}
+function aplicarCambios(D, cambios) {
+  D.NODOS ||= []; D.FLECHAS ||= []; D.ETAPAS ||= []; D.BLOQUES ||= [];
+  const limpia = (o) => { for (const k of Object.keys(o)) if (o[k] === null) delete o[k]; return o; };
+  for (const c of cambios || []) { const { op, ...x } = c;
+    if (op === "nodo") { const n = D.NODOS.find((y) => y.id === x.id); if (n) limpia(Object.assign(n, x)); else D.NODOS.push(limpia({ c: 0, r: 0, k: "acc", t: "", ...x })); }
+    else if (op === "quitar_nodo") { D.NODOS = D.NODOS.filter((y) => y.id !== x.id); D.FLECHAS = D.FLECHAS.filter((f) => f[0] !== x.id && f[1] !== x.id); }
+    else if (op === "flecha") { const i = D.FLECHAS.findIndex((f) => f[0] === x.de && f[1] === x.a); const pista = x.s || x.e ? { ...(x.s ? { s: x.s } : {}), ...(x.e ? { e: x.e } : {}) } : null;
+      const f = [x.de, x.a, x.t ?? (i >= 0 ? D.FLECHAS[i][2] : ""), ...(pista ? [pista] : i >= 0 && D.FLECHAS[i][3] && x.s !== null ? [D.FLECHAS[i][3]] : [])]; if (i >= 0) D.FLECHAS[i] = f; else D.FLECHAS.push(f); }
+    else if (op === "quitar_flecha") D.FLECHAS = D.FLECHAS.filter((f) => !(f[0] === x.de && f[1] === x.a));
+    else if (op === "mover") { for (const n of D.NODOS) if ((x.ids === "todos" || (x.ids || []).includes(n.id)) && (x.desde_fila == null || n.r >= x.desde_fila)) { n.r += +x.dr || 0; n.c += +x.dc || 0; } }
+    else if (op === "etapa" || op === "bloque") { const L = op === "etapa" ? D.ETAPAS : D.BLOQUES, e = L.find((y) => y.t === x.t); if (e) limpia(Object.assign(e, x.nuevo_t ? { ...x, t: x.nuevo_t } : x)); else L.push(limpia(x)); }
+    else if (op === "quitar_etapa") D.ETAPAS = D.ETAPAS.filter((y) => y.t !== x.t);
+    else if (op === "quitar_bloque") D.BLOQUES = D.BLOQUES.filter((y) => y.t !== x.t);
+    else throw new Error("Operación desconocida: " + op);
+  }
+  return D;
+}
+async function mcpFlujo(env, name, a) {
+  if (!["flujo_ver", "flujo_cambiar", "flujo_reemplazar"].includes(name)) return null;
+  const id = flujoId(a), doc = await leerDoc(env, "config", id);
+  if (name === "flujo_ver") return doc ? { version: doc.version, actualizado: doc.actualizado, por: doc.por, ...doc.datos } : "Todavía no hay flujo guardado para este servicio.";
+  const D = name === "flujo_reemplazar" ? a.datos : aplicarCambios(JSON.parse(JSON.stringify(doc?.datos || {})), a.cambios);
+  const avisos = revisarFlujo(D);
+  const r = await guardarDoc(env, "config", id, { datos: D, titulo: "Flujo del lead · " + (a.servicio || "hovmand"), estado: "vigente", version: doc?.version }, "Claude" + (a.nota ? " · " + txt(a.nota, 80) : ""));
+  return { ...r, nodos: D.NODOS.length, flechas: D.FLECHAS.length, avisos };
+}
 async function mcp(env, b) {
   const r = (result) => ({ jsonrpc: "2.0", id: b.id, result });
   if (b.method === "initialize") return r({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "neisstech-marketing", version: "1.0.0" }, instructions: "Sistema de Medición y Presentación de Neisstech (Marketing) y Sistema Orgánico (redes). La IA solo SUGIERE: los textos de campaña y las respuestas a comentarios o mensajes los escribe una persona. Antes de sugerir, lee el plan y el cerebro de Neisstech Content (voz de Bastián, escena de terreno, nada de hooks de anuncio)." });
   if (b.method === "notifications/initialized") return null;
-  if (b.method === "tools/list") return r({ tools: [...HERRAMIENTAS, ...ORG.HERRAMIENTAS_ORG] });
+  if (b.method === "tools/list") return r({ tools: [...HERRAMIENTAS, ...FLUJO_TOOLS, ...ORG.HERRAMIENTAS_ORG] });
   if (b.method !== "tools/call") return { jsonrpc: "2.0", id: b.id, error: { code: -32601, message: "Método no soportado" } };
   const { name, arguments: a = {} } = b.params || {};
   const out = (x) => r({ content: [{ type: "text", text: typeof x === "string" ? x : JSON.stringify(x, null, 1) }] });
@@ -203,6 +244,7 @@ async function mcp(env, b) {
     for (const m of d.metricas) { const x = (por[m.a] ||= { gasto: 0, imp: 0, clics: 0, leads_meta: 0 }); x.gasto += m.g; x.imp += m.i; x.clics += m.c; x.leads_meta += m.l; }
     return out(d.anuncios.map((a) => { const L = d.leads.filter((l) => l.anuncio_id === a.id); return { campana: d.campanas.find((c) => c.id === a.campana_id)?.nombre, anuncio: a.nombre, tipo: a.tipo, ...por[a.id], leads_arm: L.length, reunion_hecha: L.filter((l) => l.llego?.terminada).length, negocio: L.filter((l) => l.llego?.negocio).length, ganados: L.filter((l) => l.llego?.ganado).length }; }));
   }
+  try { const fl = await mcpFlujo(env, name, a); if (fl != null) return out(fl); } catch (e) { return out("No se pudo: " + e.message); }
   const org = await ORG.mcpOrg(env, name, a); if (org != null) return out(org);
   return out("Herramienta desconocida");
 }

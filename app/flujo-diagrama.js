@@ -4,8 +4,13 @@
 // naranjas punteadas = vuelve atrás, saltitos donde una flecha pasa por encima de otra.
 import { esc, icon } from "./ui.js";
 import { logo } from "./logos-redes.js";
-import { NODOS, FLECHAS, FORMAS, BLOQUES } from "./flujo-diagrama-datos.js";
-import { LAYOUT } from "./flujo-diagrama-layout.js";
+import * as ESTATICO from "./flujo-diagrama-datos.js";
+import { calcularLayout } from "./flujo-layout.js";
+const { FORMAS } = ESTATICO;
+// 10-dic (Max: "que te puedas conectar con MCP y modificar en tiempo real"): el flujo vive en el documento config/flujo-diagrama-<servicio>
+// (se edita con las herramientas MCP flujo_ver y flujo_cambiar). La página lo consulta cada pocos segundos y se redibuja sola, en el
+// mismo lugar y zoom. Si no hay sesión o el documento no existe, usa flujo-diagrama-datos.js.
+const DOC_FLUJO = (serv) => `/doc/config/flujo-diagrama-${serv || "hovmand"}`;
 import { CASOS } from "./flujo-casos.js";
 
 const ESTADO = { activo: ["Funcionando hoy", "ok"], propuesta: ["Propuesta: aún no está en el flujo real", "plan"], meta: ["Listo, esperando la aprobación de Meta", "pau"], joaco: ["Listo, esperando a Joaquín", "pau"] };
@@ -75,10 +80,12 @@ function trazo(pts, saltos = [], R = 14, S = 9) {
   return d + `L${pts[n][0]} ${pts[n][1]}`;
 }
 
+const aviso2 = (sl, t) => { const a = document.createElement("div"); a.className = "dg-vivo"; a.textContent = t; sl.appendChild(a); setTimeout(() => a.remove(), 2600); };
 export function slideDiagrama(P, opts = {}) {
   const { llamar = null, alternar = null } = opts, ADS = (opts.anuncios || []).filter((a) => a.img || a.video);
   const CA = CASOS[P.servicio] || CASOS.hovmand, REF = Object.fromEntries(CA.pasos.map((p) => [p.id, p]));
-  const L = LAYOUT, N = {}, FL = [];
+  const D = opts.datos || ESTATICO, { NODOS, FLECHAS, BLOQUES } = D;
+  const L = calcularLayout(D), N = {}, FL = [];
   for (const nd of NODOS) N[nd.id] = { ...nd, q: L.nodos[nd.id], sal: [], ent: [], refs: [].concat(nd.ref || []).map((r) => REF[r]).filter(Boolean) };
   FLECHAS.forEach(([a, b, t], j) => { const g = L.flechas[j], f = { j, a, b, t: t || "", lab: g.lab, saltos: g.saltos || [], pts: g.pts.map((p) => p.slice()) };
     f.pts[0] = alBorde(f.pts[0], N[a].q, N[a].k); f.pts[f.pts.length - 1] = alBorde(f.pts[f.pts.length - 1], N[b].q, N[b].k);
@@ -92,7 +99,7 @@ export function slideDiagrama(P, opts = {}) {
   for (const f of FL) { const A = N[f.a], B = N[f.b], ka = enBloque(A);
     f.ciclo = atras.has(f.j) || B.r < A.r || (ka && ka !== enBloque(B) && B.r <= A.r); }
   const estDe = (nd) => nd.est || (nd.k === "dec" ? "activo" : nd.refs.some((p) => p.est === "propuesta") ? "propuesta" : nd.refs.find((p) => p.est && p.est !== "activo")?.est) || "activo";
-  const est = { sel: null, x: 0, y: 0, k: 0.3, ley: false };
+  const est = { sel: null, x: 0, y: 0, k: 0.3, ley: false, ...(opts.vistaInicial || {}) };
 
   const nodoHTML = (nd) => { const q = nd.q, e = estDe(nd), [, s] = tinta(nd), lbl = CAB[nd.k], icK = nd.ic || ICK[nd.k];
     const ancho = nd.k === "dec" ? q.w * 0.6 : q.w - 30;
@@ -220,7 +227,18 @@ export function slideDiagrama(P, opts = {}) {
     sl.irA = (id) => seleccionar(id, true);   // para pruebas y enlaces
     // Página sola del flujo: al recargarse por un cambio, vuelve al mismo lugar y zoom
     let previo = null; try { previo = opts.recordar && JSON.parse(sessionStorage.getItem(opts.recordar) || "null"); } catch {}
-    if (previo?.k) { Object.assign(est, previo); aplicar(false); } else todo(false);
+    if (opts.vistaInicial) { aplicar(false); if (est.sel && N[est.sel]) seleccionar(est.sel, false); if (est.ley) { sl.querySelector(".fl-ley").hidden = false; sl.querySelector("[data-ley]").setAttribute("aria-expanded", true); } }
+    else if (previo?.k) { Object.assign(est, previo); aplicar(false); } else todo(false);
+    // En vivo: cada 3 s mira si el documento del flujo cambió (versión) y, si cambió, se redibuja aquí mismo sin perder la vista
+    if (opts.api) { let parado = false;
+      const mirar = async () => { if (parado || !sl.isConnected) return;
+        const r = await opts.api(DOC_FLUJO(P.servicio)).catch(() => null), doc = r?.doc;
+        if (doc?.datos?.NODOS && doc.version !== opts.version) { parado = true;
+          const nuevo = slideDiagrama(P, { ...opts, datos: doc.datos, version: doc.version, vistaInicial: { x: est.x, y: est.y, k: est.k, sel: est.sel, ley: est.ley } });
+          const t = document.createElement("div"); t.innerHTML = nuevo.html; const n = t.firstElementChild; sl.replaceWith(n); nuevo.wire(n);
+          if (opts.version != null) aviso2(n, `Flujo actualizado${doc.por ? " por " + doc.por : ""}`); return; }
+        setTimeout(mirar, 3000); };
+      mirar(); }
     return true;
   };
   return { html, wire };
