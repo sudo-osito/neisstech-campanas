@@ -49,21 +49,21 @@ export const CORREOS = {
   "pd": "P.D. Eliges el horario tú, en un minuto, desde el botón."
  },
  "rmk-correo3-caso-real": {
-  "asunto": "Así lo resolvió una planta de bebidas en Chile",
-  "preheader": "Fotos reales de la operación, sin montajes",
-  "foto": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-caso-real.jpg?v=2",
-  "foto_alt": "Planta de bebidas en Chile: el operador lleva el rollo con el equipo",
-  "titular": "Una sola persona. Sin cargar el rollo.",
+  "asunto": "Tu operador no es grúa",
+  "preheader": "Si en tu planta alguien carga a mano, esto es para ti.",
+  "foto": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-a-mano.jpg?v=2",
+  "foto_alt": "Operador levantando a mano",
+  "titular": "Tu operador no es grúa.",
   "cuerpo": [
    "Hola Juan,",
-   "Esta es una planta de bebidas en Chile. Ahí, los rollos de film que alimentan la línea los lleva una sola persona con un Hovmand, del pallet a la máquina, sin levantarlos.",
-   "Puede ser tu línea con bobinas, tu bodega con sacos o tu planta con tambores: el agarre se adapta a la carga."
+   "Una lesión musculoesquelética deja la operación detenida un promedio de 33 días.",
+   "Cada vez que alguien de tu equipo levanta a mano bobinas, sacos, tambores o cualquier insumo, tu empresa asume ese riesgo: una licencia, un puesto vacío en plena producción y, si la carga pasa los 25 kg, una multa de hasta 60 UTM.",
+   "Con un Hovmand tu operador solo guía la carga: el equipo la levanta, la gira y la deja donde va, de forma segura y eficiente.",
+   "Te lo mostramos en una reunión cortita con uno de nuestros ejecutivos."
   ],
-  "boton": "Ver el video del caso",
-  "url": "https://soluciones.neisstech.com/hovmand/",
-  "pd": "P.D. En la reunión te mostramos casos parecidos al tuyo.",
-  "foto2": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-caso-real-2.jpg?v=2",
-  "foto2_alt": "La misma planta: el equipo junto a la máquina"
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/pages/agenda?c=CODIGO",
+  "pd": "P.D. ¿Cuántas veces al día se levanta algo a mano en tu planta? Esa es la cuenta que vale la pena hacer."
  },
  "rmk-correo4-precio-especial": {
   "asunto": "Tienes un precio especial",

@@ -59,12 +59,16 @@ out = [
     "&#9744;&nbsp; ¿Alguien levanta a mano cargas de más de 25 kg?<br>&#9744;&nbsp; ¿Hay cargas que se mueven entre dos personas?<br>&#9744;&nbsp; ¿Se levanta lo mismo muchas veces en el turno?<br>&#9744;&nbsp; ¿Han tenido licencias por dolor de espalda?",
     "Si respondiste que sí a una, vale la pena verlo con uno de nuestros ejecutivos en una reunión cortita."],
    "Agendar la reunión", AGENDA, pd="P.D. Eliges el horario tú, en un minuto, desde el botón."),
- correo("rmk-correo3-caso-real.html", "Así lo resolvió una planta de bebidas en Chile", "Fotos reales de la operación, sin montajes",
-   (CDN + "rmk-caso-real.jpg?v=2", "Planta de bebidas en Chile: el operador lleva el rollo con el equipo"), "Una sola persona. Sin cargar el rollo.",
-   ["Hola Juan,", "Esta es una planta de bebidas en Chile. Ahí, los rollos de film que alimentan la línea los lleva una sola persona con un Hovmand, del pallet a la máquina, sin levantarlos.",
-    "Puede ser tu línea con bobinas, tu bodega con sacos o tu planta con tambores: el agarre se adapta a la carga."],
-   "Ver el video del caso", VIDEO, pd="P.D. En la reunión te mostramos casos parecidos al tuyo.",
-   foto2=(CDN + "rmk-caso-real-2.jpg?v=2", "La misma planta: el equipo junto a la máquina")),
+ # 10-dic (Max): sin casos reales en los correos. El 3 pasa a "Tu operador no es grúa", con el estilo de los dos que reescribió Max:
+ # riesgo para la empresa (multa, detención, cumplimiento), un número duro al inicio, segunda persona, todo tipo de carga, beneficio y no
+ # ficha técnica, gancho que califica al lector y llamado corto.
+ correo("rmk-correo3-caso-real.html", "Tu operador no es grúa", "Si en tu planta alguien carga a mano, esto es para ti.",
+   (CDN + "rmk-a-mano.jpg?v=2", "Operador levantando a mano"), "Tu operador no es grúa.",
+   ["Hola Juan,", "Una lesión musculoesquelética deja la operación detenida un promedio de 33 días.",
+    "Cada vez que alguien de tu equipo levanta a mano bobinas, sacos, tambores o cualquier insumo, tu empresa asume ese riesgo: una licencia, un puesto vacío en plena producción y, si la carga pasa los 25 kg, una multa de hasta 60 UTM.",
+    "Con un Hovmand tu operador solo guía la carga: el equipo la levanta, la gira y la deja donde va, de forma segura y eficiente.",
+    "Te lo mostramos en una reunión cortita con uno de nuestros ejecutivos."],
+   "Conversemos", AGENDA, pd="P.D. ¿Cuántas veces al día se levanta algo a mano en tu planta? Esa es la cuenta que vale la pena hacer."),
  correo("rmk-correo4-precio-especial.html", "Tienes un precio especial", "Solo para quienes consultaron por los manipuladores",
    (CDN + "rmk-equipo-real.jpg?v=1", "El manipulador llevando un rollo en una planta en Chile"), "Tienes un precio especial.",
    ["Hola Juan,", "Como consultaste por los manipuladores, te dejamos un precio especial en tu equipo, por un tiempo acotado.",
