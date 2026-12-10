@@ -6,6 +6,7 @@
 // Cada paso dice qué pasa, quién lo hace, si está activo, cuántos leads hay ahí hoy y cuándo se probó por última vez.
 import { esc, icon } from "./ui.js";
 import { CASOS } from "./flujo-casos.js";
+import { slideDiagrama } from "./flujo-diagrama.js";
 
 const PRODUCTO = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pintura", hologramas: "Hologramas", "demarcacion-virtual": "Hologramas" };
 
@@ -207,6 +208,8 @@ const estadoPrueba = (u) => !u ? "no" : u.ok === false ? "mal" : (Date.now() - n
 const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short" }).replace(".", "");
 
 export function slideFlujo(P, opts = {}) {
+  // 9-dic (Max): la vista principal pasa a ser un diagrama de flujo tradicional (Sí / No, ciclos, conectores entre embudos).
+  if (CASOS[P.servicio] && (opts.vista || "diagrama") === "diagrama") return slideDiagrama(P, { ...opts, alternar: (v) => slideFlujo(P, { ...opts, vista: v }) });
   const { api, llamar = null, conteo = null } = opts;
   // 9-dic (Max: "todos los casos mapeados, más visual"): segunda vista con cada caso y sus ramas (flujo-casos.js), mismo lienzo.
   const vista = opts.vista === "casos" && CASOS[P.servicio] ? "casos" : "resumen";
@@ -251,7 +254,7 @@ export function slideFlujo(P, opts = {}) {
 
   const html = `<div class="sl fl"><div class="fl-v" tabindex="0" aria-label="Lienzo del flujo: arrastra para moverte, pellizca o usa + y − para acercar"><div class="fl-w" style="width:${G.W}px;height:${G.H}px"></div></div>
     <div class="fl-hud"><div class="fl-tit"><b>Flujo del lead${F ? " · " + esc(F) : ""}</b><span class="fl-res"></span></div>
-      ${CASOS[serv] ? `<div class="fl-vis"><button data-vista="resumen" class="${vista === "resumen" ? "on" : ""}">Resumen</button><button data-vista="casos" class="${vista === "casos" ? "on" : ""}">Todos los casos</button></div>` : ""}
+      ${CASOS[serv] ? `<div class="fl-vis"><button data-vista="diagrama">Diagrama</button><button data-vista="resumen" class="${vista === "resumen" ? "on" : ""}">Resumen</button><button data-vista="casos" class="${vista === "casos" ? "on" : ""}">Todos los casos</button></div>` : ""}
       <button class="fl-lb" data-ley aria-expanded="false">Cómo leerlo</button></div>
     <div class="fl-ley" hidden>
       <div><i class="eje"></i>Camino principal</div><div><i class="rama"></i>Camino alternativo</div><div><i class="sale"></i>Se cae del camino</div><div><i class="vuelve"></i>Vuelve atrás</div>

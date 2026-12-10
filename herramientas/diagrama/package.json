@@ -1,0 +1,6 @@
+{
+  "name": "diagrama-layout",
+  "private": true,
+  "type": "module",
+  "dependencies": { "elkjs": "0.9.3" }
+}
