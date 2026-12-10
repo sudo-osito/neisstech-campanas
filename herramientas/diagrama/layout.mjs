@@ -21,7 +21,7 @@ function medir(nd) {
 }
 const etiq = (t) => ({ w: Math.ceil(anchoTxt(t, 12.5) + 18), h: 22 });
 
-const COLW = 420, FILA = 200, IZQ = 420, ARR = 60;   // IZQ: espacio a la izquierda para los nombres de las etapas
+const COLW = 432, FILA = 216, IZQ = 432, ARR = 72;   // múltiplos de la grilla (12): los centros caen justo en una celda y las rectas salen rectas   // IZQ: espacio a la izquierda para los nombres de las etapas
 const cMin = Math.min(...NODOS.map((n) => n.c)), cMax = Math.max(...NODOS.map((n) => n.c)), rMax = Math.max(...NODOS.map((n) => n.r));
 const X = (c) => IZQ + (c - cMin) * COLW, Y = (r) => ARR + r * FILA;
 const nodos = {};
@@ -51,6 +51,8 @@ function lados(a, b, pista = {}) {
   return [s, e];
 }
 const punto = (q, lado) => [[q.x + q.w, q.y + q.h / 2], [q.x + q.w / 2, q.y + q.h], [q.x, q.y + q.h / 2], [q.x + q.w / 2, q.y]][lado];
+// El puerto se corre al centro exacto de la celda de la forma (columna y fila), para que las flechas del camino sean rectas
+const alinear = ([x, y], id) => { const n = ND[id], cx = X(n.c) + COLW / 2, cy = Y(n.r) + FILA / 2; return [Math.abs(x - cx) < 2 ? cx : x, Math.abs(y - cy) < 2 ? cy : y]; };
 function ruta(pa, la, pb, lb, dest) {
   const fa = [pa[0] + DX[la] * 24, pa[1] + DY[la] * 24], fb = [pb[0] + DX[lb] * 24, pb[1] + DY[lb] * 24];
   const s = [Math.round(fa[0] / C), Math.round(fa[1] / C)], t = [Math.round(fb[0] / C), Math.round(fb[1] / C)], dFin = (lb + 2) % 4;
@@ -63,13 +65,26 @@ function ruta(pa, la, pb, lb, dest) {
       if (bloq[c2] && !cerca) continue;
       const hor = nd % 2 === 0, o = oc[c2], mismo = destino[c2]?.has(dest);
       let p = 1 + (nd !== d ? 6 : 0);
-      if (o) { if (mismo) p -= 0.8; else if ((hor && o & 1) || (!hor && o & 2)) p += 80; else p += 14; }   // recorrer otra flecha: casi prohibido; cruzarla: caro
+      const tronco = Math.abs(i2 - s[0]) + Math.abs(j2 - s[1]) < 4;
+      if (o && !tronco) { if (mismo) p -= 0.8; else if ((hor && o & 1) || (!hor && o & 2)) p += 80; else p += 14; }   // recorrer otra flecha: casi prohibido; cruzarla: caro
       const k2 = ((c2) << 2) | nd, g2 = g0 + p; if (g2 < G[k2]) { G[k2] = g2; de[k2] = k; Q.push([g2 + (Math.abs(i2 - t[0]) + Math.abs(j2 - t[1])) * 0.9, i2, j2, nd]); } } }
   return null;
 }
 const limpiar = (pts) => { const o = [pts[0]]; for (let k = 1; k < pts.length; k++) { const p = o[o.length - 1], q = pts[k]; if (Math.abs(p[0] - q[0]) > 0.5 && Math.abs(p[1] - q[1]) > 0.5) o.push([q[0], p[1]]); o.push(q); }
   const r = [o[0]]; for (let k = 1; k < o.length; k++) { const p = r[r.length - 1], q = o[k]; if (Math.abs(p[0] - q[0]) < 0.5 && Math.abs(p[1] - q[1]) < 0.5) continue;
     if (r.length > 1) { const z = r[r.length - 2]; if ((Math.abs(z[0] - p[0]) < 0.5 && Math.abs(p[0] - q[0]) < 0.5) || (Math.abs(z[1] - p[1]) < 0.5 && Math.abs(p[1] - q[1]) < 0.5)) { r[r.length - 1] = q; continue; } } r.push(q); } return r; };
+// Quita los quiebres chicos (un escalón de una o dos celdas entre dos tramos paralelos): alinea un tramo con el otro
+function enderezar(pts) {
+  for (let vuelta = 0; vuelta < 6; vuelta++) { let cambio = false;
+    for (let i = 1; i + 2 < pts.length; i++) { const A = pts[i - 1], B = pts[i], Cc = pts[i + 1], D = pts[i + 2];
+      const corto = Math.abs(B[0] - Cc[0]) + Math.abs(B[1] - Cc[1]); if (corto > 30 || corto === 0) continue;
+      const bcVert = B[0] === Cc[0];   // escalón vertical entre dos tramos horizontales (o al revés)
+      if (i - 1 > 0) { if (bcVert) { A[1] = Cc[1]; B[1] = Cc[1]; } else { A[0] = Cc[0]; B[0] = Cc[0]; } cambio = true; }
+      else if (i + 2 < pts.length - 1) { if (bcVert) { Cc[1] = B[1]; D[1] = B[1]; } else { Cc[0] = B[0]; D[0] = B[0]; } cambio = true; }
+      if (cambio) { pts = limpiar(pts); break; } }
+    if (!cambio) break; }
+  return pts;
+}
 const ocupar = (pts, dest) => { for (let k = 1; k < pts.length; k++) { const [ax, ay] = pts[k - 1], [bx, by] = pts[k], hor = Math.abs(ay - by) < 0.5, n = Math.round(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / C);
   for (let t = 0; t <= n; t++) { const x = ax + ((bx - ax) * t) / (n || 1), y = ay + ((by - ay) * t) / (n || 1), c = Math.round(y / C) * GW + Math.round(x / C); if (c < 0 || c >= GW * GH) continue; oc[c] |= hor ? 1 : 2; (destino[c] ||= new Set()).add(dest); } } };
 
@@ -78,11 +93,11 @@ const orden = FLECHAS.map((f, i) => i).sort((a, b) => { const L = (i) => { const
 const flechas = []; let fallas = 0;
 for (const i of orden) {
   const [a, b, t, pista] = FLECHAS[i], [la, lb] = lados(a, b, pista || {});
-  const pa = punto(nodos[a], la), pb = punto(nodos[b], lb), r = ruta(pa, la, pb, lb, b);
+  const pa = alinear(punto(nodos[a], la), a), pb = alinear(punto(nodos[b], lb), b), r = ruta(pa, la, pb, lb, b);
   let pts;
   if (!r) { fallas++; console.log("sin ruta:", a, "→", b); pts = [pa, [pa[0], pb[1]], pb]; }
   else { const m = r.celdas; pts = [pa, la % 2 === 0 ? [m[0][0], pa[1]] : [pa[0], m[0][1]], ...m.slice(1, -1), lb % 2 === 0 ? [m[m.length - 1][0], pb[1]] : [pb[0], m[m.length - 1][1]], pb]; }
-  pts = limpiar(pts.map(([x, y]) => [Math.round(x), Math.round(y)]));
+  pts = enderezar(limpiar(pts.map(([x, y]) => [Math.round(x), Math.round(y)])));
   ocupar(pts, b);
   let lab = null;
   const salidas = FLECHAS.filter((f) => f[0] === a).length, alFinal = t && !/^(Sí|No)(,|$)/.test(t) && salidas >= 3;

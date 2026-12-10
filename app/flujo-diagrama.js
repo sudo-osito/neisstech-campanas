@@ -99,7 +99,7 @@ export function slideDiagrama(P, opts = {}) {
     <g>${FL.map((f) => `<path class="dg-a ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" d="${trazo(f.pts, f.saltos)}" marker-end="url(#dg-m-${f.ciclo ? "ci" : f.cls || "n"})"/>`).join("")}</g></svg>`;
   const etiquetas = () => FL.filter((f) => f.t && f.lab).map((f) => `<span class="dg-et ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" style="left:${f.lab.x}px;top:${f.lab.y}px;min-width:${f.lab.w}px">${esc(f.t)}</span>`).join("");
   const fondo = () => L.etapas.map((e, i) => `<div class="dg-etapa${i % 2 ? " par" : ""}" style="top:${e.y}px;height:${e.h}px;--c:${e.color}"><div class="dg-etapa-t"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div></div>`).join("")
-    + L.bloques.map((b) => `<div class="dg-bloque" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;--c:${b.color}"><b>${esc(b.t)}</b><span>${esc(b.s)}</span></div>`).join("");
+    + L.bloques.map((b) => `<div class="dg-bloque" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;--c:${b.color}"><div class="dg-bloque-t"><b>${esc(b.t)}</b><span>${esc(b.s)}</span></div></div>`).join("");
 
   const ley = `<div class="dg-ley-g">${["ini", "fin", "acc", "llam", "dec", "esp", "wa", "mail", "ev"].map((k) => { const nd = { k, tono: "x" }, [f, s] = tinta(nd), q = { x: 2, y: 2, w: 52, h: k === "dec" ? 34 : 30 };
       return `<div><svg width="56" height="38">${forma(nd, q, f, s)}</svg>${esc(FORMAS[k])}</div>`; }).join("")}</div>

@@ -1670,3 +1670,5 @@ svg.lg { flex: none; display: block; }
 .sl.fl.dg h4.dg-sub { color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 15px; border-top: 1px solid var(--line); padding-top: 12px; }
 .sl.fl.dg .fl-w.lejos .dg-logos svg { width: 30px; height: 30px; }
 .sl.fl.dg .dg-k.solo { color: #334155; margin-bottom: 2px; }
+.sl.fl.dg .dg-bloque { padding: 0; display: block; }
+.sl.fl.dg .dg-bloque-t { position: absolute; left: 22px; top: -17px; display: flex; gap: 10px; align-items: baseline; background: #fff; border: 2px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 999px; padding: 4px 16px; white-space: nowrap; }
