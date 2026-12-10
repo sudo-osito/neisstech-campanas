@@ -126,5 +126,395 @@ export const CORREOS = {
   "boton": "Ver cómo funciona",
   "url": "https://soluciones.neisstech.com/hovmand/",
   "pd": ""
+ },
+ "nut-s01": {
+  "asunto": "El portón cuesta más que el aviso",
+  "preheader": "Un golpe en altura detiene la operación",
+  "foto": "https://soluciones.neisstech.com/correo/safetygate-1.jpg",
+  "foto_alt": "Safety Gate en un portón",
+  "titular": "El portón cuesta más que el aviso.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Un golpe de grúa horquilla en un portón, un rack o una tubería no solo se repara: también detiene la operación mientras tanto.",
+   "Safety Gate es una barra que cuelga antes del punto crítico. Si el mástil o la carga la toca, suena una alarma y se enciende una baliza: el operador frena antes del golpe."
+  ],
+  "boton": "Ver cómo funciona",
+  "url": "https://soluciones.neisstech.com/safetygate/",
+  "pd": ""
+ },
+ "nut-s02": {
+  "asunto": "Tu mejor operador, con licencia",
+  "preheader": "3 señales de que tu operación necesita un manipulador",
+  "foto": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-equipo-real.jpg?v=1",
+  "foto_alt": "El manipulador llevando un rollo en una planta en Chile",
+  "titular": "Tu mejor operador, con licencia.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Tres cosas que vemos seguido: cargas que se mueven entre dos personas, siempre la misma persona en ese puesto y licencias por espalda.",
+   "Si te pasa alguna, un manipulador hace el esfuerzo por ellos."
+  ],
+  "boton": "Ver cómo funciona",
+  "url": "https://soluciones.neisstech.com/hovmand/",
+  "pd": ""
+ },
+ "nut-s03": {
+  "asunto": "La línea que nadie ve",
+  "preheader": "Cuando la demarcación se borra, el pasillo deja de existir",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Una línea que no se ve no se respeta.",
+  "cuerpo": [
+   "Hola Juan,",
+   "En muchas plantas la demarcación del piso se borra con el tráfico de grúas. Y una línea que no se ve es una línea que nadie respeta.",
+   "Hay alternativas que no se desgastan, como la demarcación proyectada con luz: marca pasillos y zonas de peligro sin pintura."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s04": {
+  "asunto": "Grúas y peatones en el mismo pasillo",
+  "preheader": "El cruce más peligroso de tu planta",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "El cruce más peligroso de tu planta.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Donde se cruzan grúas horquilla y personas es donde ocurren los accidentes que nadie quiere contar.",
+   "Ordenar ese tráfico con pasillos separados, cruces marcados y avisos es más simple de lo que parece."
+  ],
+  "boton": "Revisemos tu planta",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s05": {
+  "asunto": "¿Cuántas veces vas a pintar la misma línea?",
+  "preheader": "Pintar otra vez no es la solución",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Pintar otra vez no es la solución.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Si el piso de tu bodega se repinta cada pocos meses, el problema casi nunca es la pintura: es la preparación y el producto.",
+   "Un piso bien preparado y con el recubrimiento correcto dura más y no detiene la operación cada vez."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s06": {
+  "asunto": "No son solo bobinas",
+  "preheader": "Sacos, tambores, cajas y piezas: el mismo equipo",
+  "foto": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-equipo-real.jpg?v=1",
+  "foto_alt": "El manipulador llevando un rollo en una planta en Chile",
+  "titular": "No son solo bobinas.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Los manipuladores no son solo para bobinas: con el agarre correcto, el mismo equipo mueve sacos, tambores, cajas y piezas.",
+   "La persona guía y el equipo carga."
+  ],
+  "boton": "Ver cómo funciona",
+  "url": "https://soluciones.neisstech.com/hovmand/",
+  "pd": ""
+ },
+ "nut-s07": {
+  "asunto": "Lo que se lleva por delante una grúa",
+  "preheader": "Un golpe en el rack no se ve hasta que es tarde",
+  "foto": "https://soluciones.neisstech.com/correo/safetygate-1.jpg",
+  "foto_alt": "Safety Gate en un portón",
+  "titular": "Un golpe en el rack no se ve hasta que es tarde.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Las grúas golpean racks, tuberías y estructuras más seguido de lo que se reporta, y el daño se acumula.",
+   "Un aviso antes del punto crítico hace que el operador frene antes del golpe."
+  ],
+  "boton": "Ver cómo funciona",
+  "url": "https://soluciones.neisstech.com/safetygate/",
+  "pd": ""
+ },
+ "nut-s08": {
+  "asunto": "Señales que nadie lee",
+  "preheader": "Si nadie la lee, no es señalética",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Si nadie la lee, no es señalética.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Carteles desteñidos, mensajes largos, señales en el lugar equivocado: pasa en casi todas las plantas.",
+   "Una señalética bien pensada se entiende en un segundo y está justo donde se toma la decisión."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s09": {
+  "asunto": "El orden que no dura",
+  "preheader": "Cómo sostener el orden en planta",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "El orden que no dura no es orden.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Muchas plantas hacen una jornada de orden y a las semanas todo vuelve a como estaba.",
+   "Con un método, con 5S, layout y demarcación pensados juntos, el orden se sostiene solo."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s10": {
+  "asunto": "Tu operador no es grúa",
+  "preheader": "Lo que cuesta levantar a mano",
+  "foto": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-equipo-real.jpg?v=1",
+  "foto_alt": "El manipulador llevando un rollo en una planta en Chile",
+  "titular": "Tu operador no es grúa.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Levantar a mano lo que debería levantar un equipo termina en dolor de espalda, licencias y rotación.",
+   "Un manipulador hace el esfuerzo: la persona solo guía."
+  ],
+  "boton": "Ver cómo funciona",
+  "url": "https://soluciones.neisstech.com/hovmand/",
+  "pd": ""
+ },
+ "nut-s11": {
+  "asunto": "Que el peligro se vea antes de llegar",
+  "preheader": "Zonas de peligro que se ven de lejos",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Que el peligro se vea antes de llegar.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Las zonas de peligro funcionan cuando se ven desde lejos, no cuando ya estás encima.",
+   "Con demarcación y avisos bien puestos, la persona cambia lo que hace antes de entrar."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s12": {
+  "asunto": "La grúa más rápida no es la más productiva",
+  "preheader": "Velocidad y orden en bodega",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "La grúa más rápida no es la más productiva.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Correr en bodega ahorra segundos y cuesta caro cuando algo sale mal.",
+   "Rutas claras y reglas simples hacen que el tráfico fluya sin apuro."
+  ],
+  "boton": "Revisemos tu planta",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s13": {
+  "asunto": "Tu precio especial sigue en pie",
+  "preheader": "Por haber consultado por los manipuladores",
+  "foto": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-equipo-real.jpg?v=1",
+  "foto_alt": "El manipulador llevando un rollo en una planta en Chile",
+  "titular": "Tu precio especial sigue en pie.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Como consultaste por los manipuladores, todavía puedes acceder a un precio especial.",
+   "Lo vemos en una reunión cortita y ahí mismo te queda el valor."
+  ],
+  "boton": "Quiero mi precio especial",
+  "url": "https://www.neisstech.com/pages/agenda?c=CODIGO",
+  "pd": ""
+ },
+ "nut-s14": {
+  "asunto": "La alarma que suena antes del golpe",
+  "preheader": "Avisar antes cuesta menos que reparar",
+  "foto": "https://soluciones.neisstech.com/correo/safetygate-1.jpg",
+  "foto_alt": "Safety Gate en un portón",
+  "titular": "Avisar antes cuesta menos que reparar.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Cada golpe en un portón o una estructura tiene un costo que no aparece en ningún presupuesto.",
+   "Un aviso a tiempo cambia la conducta del operador en el punto exacto."
+  ],
+  "boton": "Ver cómo funciona",
+  "url": "https://soluciones.neisstech.com/safetygate/",
+  "pd": ""
+ },
+ "nut-s15": {
+  "asunto": "Una sola persona, sin cargar",
+  "preheader": "Cómo se mueve la carga con un manipulador",
+  "foto": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-equipo-real.jpg?v=1",
+  "foto_alt": "El manipulador llevando un rollo en una planta en Chile",
+  "titular": "Una sola persona, sin cargar.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Donde antes hacían falta dos personas para mover una carga, con un manipulador basta una y sin levantar peso.",
+   "Así el puesto no depende de la fuerza de nadie."
+  ],
+  "boton": "Ver cómo funciona",
+  "url": "https://soluciones.neisstech.com/hovmand/",
+  "pd": ""
+ },
+ "nut-s16": {
+  "asunto": "Un piso que no detiene la operación",
+  "preheader": "Recubrimientos pensados para planta",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Un piso que no detiene la operación.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Cada vez que hay que intervenir el piso, la operación se mueve o se detiene.",
+   "Elegir bien el recubrimiento y el momento de aplicarlo reduce esas detenciones."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s17": {
+  "asunto": "Lo que ve una visita en tu planta",
+  "preheader": "La primera impresión está en el piso y las señales",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Lo que ve una visita en tu planta.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Clientes, auditores y visitas se forman una idea en los primeros minutos, y mucho de eso está en el piso y las señales.",
+   "Una planta ordenada y bien señalizada habla bien de cómo se trabaja."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s18": {
+  "asunto": "Los puntos ciegos de tu bodega",
+  "preheader": "Dónde se cruzan grúas y personas sin verse",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Los puntos ciegos de tu bodega.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Esquinas de rack, salidas de pasillo y portones son los lugares donde nadie ve a nadie.",
+   "Marcarlos y avisar en esos puntos es de lo más efectivo para prevenir."
+  ],
+  "boton": "Revisemos tu planta",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s19": {
+  "asunto": "Cuánto tiempo se pierde buscando",
+  "preheader": "Orden y layout para trabajar más simple",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Cuánto tiempo se pierde buscando.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Buscar herramientas, materiales o espacio libre es tiempo que no se ve en ningún indicador.",
+   "Con un layout pensado y todo en su lugar, ese tiempo vuelve a la operación."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s20": {
+  "asunto": "Pasillos que no se borran",
+  "preheader": "Demarcación que dura",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Pasillos que no se borran.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Repintar pasillos cada cierto tiempo es parte de la rutina en muchas plantas.",
+   "Hay formas de demarcar que duran mucho más o que directamente no se gastan."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s21": {
+  "asunto": "Cuando falta el operador de siempre",
+  "preheader": "El puesto que depende de una sola persona",
+  "foto": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-equipo-real.jpg?v=1",
+  "foto_alt": "El manipulador llevando un rollo en una planta en Chile",
+  "titular": "Cuando falta el operador de siempre.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Si un puesto solo lo puede hacer una persona porque requiere fuerza, cuando esa persona falta la línea se resiente.",
+   "Con un manipulador, cualquiera del equipo puede hacerlo."
+  ],
+  "boton": "Ver cómo funciona",
+  "url": "https://soluciones.neisstech.com/hovmand/",
+  "pd": ""
+ },
+ "nut-s22": {
+  "asunto": "Portones rápidos, golpes caros",
+  "preheader": "Cómo proteger los portones de alta velocidad",
+  "foto": "https://soluciones.neisstech.com/correo/safetygate-1.jpg",
+  "foto_alt": "Safety Gate en un portón",
+  "titular": "Portones rápidos, golpes caros.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Los portones de alta velocidad son de lo más caro de reparar y de lo más golpeado.",
+   "Un aviso antes del portón hace que el operador baje la carga o frene a tiempo."
+  ],
+  "boton": "Ver cómo funciona",
+  "url": "https://soluciones.neisstech.com/safetygate/",
+  "pd": ""
+ },
+ "nut-s23": {
+  "asunto": "El piso dice cómo se trabaja",
+  "preheader": "Demarcación y piso como herramienta de gestión",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "El piso dice cómo se trabaja.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Un piso bien demarcado ordena el tránsito, define zonas y hace visible lo que está fuera de lugar.",
+   "Es una de las herramientas de gestión más simples que existen."
+  ],
+  "boton": "Conversemos",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s24": {
+  "asunto": "Un cruce, una regla",
+  "preheader": "Reglas simples para el tráfico interno",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Un cruce, una regla.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Las reglas de tráfico que funcionan en planta son pocas y claras: quién para, quién pasa y dónde.",
+   "Llevarlas al piso con demarcación y señales hace que se cumplan."
+  ],
+  "boton": "Revisemos tu planta",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
+ },
+ "nut-s25": {
+  "asunto": "Ver tu planta con otros ojos",
+  "preheader": "Una revisión de seguridad y orden",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Ver tu planta con otros ojos.",
+  "cuerpo": [
+   "Hola Juan,",
+   "A veces lo que más riesgo tiene es lo que ya nadie ve porque siempre ha estado ahí.",
+   "Si quieres, un ejecutivo revisa contigo los puntos críticos de tu planta."
+  ],
+  "boton": "Agendar una revisión",
+  "url": "https://www.neisstech.com/pages/agenda?c=CODIGO",
+  "pd": ""
+ },
+ "nut-s26": {
+  "asunto": "Gracias por leernos",
+  "preheader": "Te dejamos tranquilo por ahora",
+  "foto": "",
+  "foto_alt": "",
+  "titular": "Gracias por leernos.",
+  "cuerpo": [
+   "Hola Juan,",
+   "Estos meses te fuimos contando lo que hacemos en seguridad, orden y manejo de carga.",
+   "Si en algún momento necesitas algo de esto, me escribes y te llamo."
+  ],
+  "boton": "Escribirle a María",
+  "url": "https://www.neisstech.com/",
+  "pd": ""
  }
 };

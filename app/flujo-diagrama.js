@@ -15,8 +15,10 @@ const DOC_FLUJO = (serv) => `/doc/config/flujo-diagrama-${serv || "hovmand"}`;
 // 10-dic (Max: "quiero poder configurar los mensajes yo"): los textos de los mensajes se guardan aparte, en config/flujo-mensajes-<servicio>
 // ({ pasos: { idPaso: { msg, wa, variantes: [...], asunto } } }), y pisan los de flujo-casos.js.
 const DOC_MSJ = (serv) => `/doc/config/flujo-mensajes-${serv || "hovmand"}`;
-const conMensajes = (p, o) => !o ? p : { ...p, msg: o.msg ?? p.msg, wa: p.wa && { ...p.wa, texto: o.wa ?? p.wa.texto }, variantes: p.variantes?.map((v, i) => ({ ...v, texto: o.variantes?.[i] ?? v.texto })),
-  correo: p.correo && { ...p.correo, asunto: o.asunto ?? o.correo?.asunto ?? p.correo.asunto, cambios: o.correo }, editado: true };
+const conSerie = (p, o) => !p.serie ? p : { ...p, serie: p.serie.map((x, i) => { const base = CORREOS[claveCorreo(x.correo.url)] || {}, cam = o?.serie?.[i];
+  return { ...x, correo: { ...x.correo, asunto: cam?.asunto ?? base.asunto, cambios: cam } }; }) };
+const conMensajes = (p, o) => !o ? conSerie(p) : conSerie({ ...p, msg: o.msg ?? p.msg, wa: p.wa && { ...p.wa, texto: o.wa ?? p.wa.texto }, variantes: p.variantes?.map((v, i) => ({ ...v, texto: o.variantes?.[i] ?? v.texto })),
+  correo: p.correo && { ...p.correo, asunto: o.asunto ?? o.correo?.asunto ?? p.correo.asunto, cambios: o.correo }, editado: true }, o);
 // Contenido completo de un correo: el base (flujo-correos-datos.js) con lo que Max editó encima
 const datosCorreo = (c) => { const base = CORREOS[claveCorreo(c.url)]; return base ? { ...base, ...(c.cambios || {}), asunto: c.asunto } : null; };
 import { CASOS } from "./flujo-casos.js";
@@ -177,6 +179,7 @@ export function slideDiagrama(P, opts = {}) {
         ${p.variantes ? `<h4>${esc(p.vt || "WhatsApp que sale, según hasta dónde llegó la llamada")}</h4>${p.variantes.map((w) => `<div class="fl-var"><b>${esc(w.cuando)}</b>${w.plantilla ? `<code>${esc(w.plantilla)}</code>` : ""}</div><div class="fl-wa"><p>${esc(w.texto)}</p></div>`).join("")}`
           : p.msg ? `<h4>${nd.k === "llam" ? "Cómo parte" : "Mensaje que sale"}</h4><div class="${nd.k === "wa" ? "fl-wa" : "fl-msg"}">${nd.k === "wa" ? `<p>${esc(p.msg)}</p>` : esc(p.msg)}</div>` : ""}
         ${p.wa ? `<h4>WhatsApp que sale${p.wa.plantilla ? ` · <code>${esc(p.wa.plantilla)}</code>` : ""}</h4><div class="fl-wa">${p.wa.media ? `<div class="fl-wa-m${p.wa.media.tipo === "video" ? " vid" : ""}"><img src="${esc(p.wa.media.src)}" alt=""></div>` : ""}<p>${esc(p.wa.texto)}</p></div>` : ""}
+        ${p.serie ? `<h4>Los ${p.serie.length} correos</h4>${p.serie.map((x, i) => { const dc = datosCorreo(x.correo); return `<details class="dg-serie"><summary><b>${esc(x.cuando)}</b><span>${esc(x.correo.asunto || "")}</span></summary><div class="fl-mail"><iframe data-srcdoc="${esc(dc ? correoHTML(dc) : "")}" title="${esc(x.correo.asunto || "")}"></iframe></div></details>`; }).join("")}` : ""}
         ${p.correo ? (() => { const dc = datosCorreo(p.correo); return `<h4>Correo que sale</h4><div class="fl-mail-a">Asunto: <b>${esc(p.correo.asunto)}</b></div><div class="fl-mail"><iframe ${dc ? `srcdoc="${esc(correoHTML(dc))}"` : `src="${esc(p.correo.url)}"`} loading="lazy" title="${esc(p.correo.asunto)}"></iframe></div>`; })() : ""}`;
     const panel = () => {
       const nd = N[est.sel]; if (!nd) { Pn.hidden = true; return; }
@@ -193,6 +196,7 @@ export function slideDiagrama(P, opts = {}) {
         ${prueba && llamar ? `<h4>¿Lo probamos?</h4><button class="fl-go" data-llamar="${prueba.prueba.caso}">${icon("fono", 18)} Que María me llame</button><div class="fl-res2"></div>` : ""}`;
       Pn.querySelector(".fl-x").onclick = (ev) => { ev.stopPropagation(); seleccionar(null); };
       Pn.querySelector("[data-editar]")?.addEventListener("click", (ev) => { ev.stopPropagation(); editor(nd); });
+      Pn.querySelectorAll("details.dg-serie").forEach((d) => d.addEventListener("toggle", () => { const f = d.querySelector("iframe"); if (d.open && !f.srcdoc) f.srcdoc = f.dataset.srcdoc; }));
       Pn.querySelectorAll("[data-sel]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); seleccionar(b.dataset.sel, true); }));
       Pn.querySelector("[data-llamar]")?.addEventListener("click", async (ev) => { ev.stopPropagation(); const b = ev.currentTarget, out = Pn.querySelector(".fl-res2");
         b.disabled = true; out.className = "fl-res2"; out.textContent = "Pidiendo la llamada…"; const r = await llamar(b.dataset.llamar).catch((er) => ({ error: er.message }));
@@ -212,6 +216,11 @@ export function slideDiagrama(P, opts = {}) {
         if (p.msg) partes.push(campo(`${p.id}|msg`, nd.k === "llam" ? "Cómo parte la llamada" : "Mensaje", p.msg));
         if (p.wa) partes.push(campo(`${p.id}|wa`, "Mensaje de WhatsApp", p.wa.texto));
         (p.variantes || []).forEach((v, i) => partes.push(campo(`${p.id}|v${i}`, "WhatsApp · " + v.cuando, v.texto)));
+        const camposCorreo = (dc, ck, titulo) => `<b>${esc(titulo)}</b>${campo(ck("asunto"), "Asunto", dc.asunto, false)}${campo(ck("preheader"), "Texto de vista previa (lo que se ve junto al asunto)", dc.preheader, false)}
+            <label class="dg-f-l">Foto<select data-k="${ck("foto")}">${FOTOS_CORREO.concat(!dc.foto || FOTOS_CORREO.some(([u]) => u === dc.foto) ? [] : [[dc.foto, "Foto actual"]]).map(([u, t]) => `<option value="${esc(u)}"${u === dc.foto ? " selected" : ""}>${esc(t)}</option>`).join("")}<option value=""${dc.foto ? "" : " selected"}>Sin foto</option></select></label>
+            ${campo(ck("titular"), "Título", dc.titular)}${campo(ck("cuerpo"), "Texto (un párrafo por bloque, separados por una línea en blanco; <b>negrita</b> permitido)", (dc.cuerpo || []).join("\n\n"))}
+            ${campo(ck("boton"), "Texto del botón", dc.boton, false)}${campo(ck("pd"), "P.D. (opcional)", dc.pd)}`;
+        (p.serie || []).forEach((x, i) => { const dc = datosCorreo(x.correo); if (dc) partes.push(`<details class="dg-correo-ed dg-serie-ed"><summary>${esc(x.cuando)} · ${esc(dc.asunto)}</summary>${camposCorreo(dc, (k) => `${p.id}|serie.${i}.${k}`, x.cuando)}</details>`); });
         const dc = p.correo && datosCorreo(p.correo);
         if (dc) { const ck = (k) => `${p.id}|correo.${k}`;
           partes.push(`<div class="dg-correo-ed"><b>Correo</b>${campo(`${p.id}|asunto`, "Asunto", dc.asunto, false)}${campo(ck("preheader"), "Texto de vista previa (lo que se ve junto al asunto)", dc.preheader, false)}
@@ -238,6 +247,8 @@ export function slideDiagrama(P, opts = {}) {
           const ks = Object.keys(val).filter((k) => k.includes("|"));
           if (ks.length) { const r = await opts.api(DOC_MSJ(P.servicio)), doc = r.doc, M2 = doc?.datos || { pasos: {} }; M2.pasos ||= {};
             for (const k of ks) { const [id, c] = k.split("|"), o = (M2.pasos[id] ||= {});
+              if (c.startsWith("serie.")) { const [, i, cc] = c.split("."), so = ((o.serie ||= [])[+i] ||= {}); so[cc] = cc === "cuerpo" ? val[k].split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean) : val[k];
+                if (cc === "foto") so.foto_alt = (FOTOS_CORREO.find(([u]) => u === val[k]) || [])[1] || ""; continue; }
               if (c.startsWith("correo.")) { const cc = c.slice(7), co = (o.correo ||= {}); co[cc] = cc === "cuerpo" ? val[k].split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean) : val[k];
                 if (cc === "foto") co.foto_alt = (FOTOS_CORREO.find(([u]) => u === val[k]) || [])[1] || ""; }
               else if (c[0] === "v" && c !== "variantes") { (o.variantes ||= [])[+c.slice(1)] = val[k]; } else o[c] = val[k]; }

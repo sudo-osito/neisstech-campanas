@@ -1697,3 +1697,7 @@ svg.lg { flex: none; display: block; }
 .sl.fl.dg .dg-f-b .dg-g { background: var(--blue); color: #fff; } .sl.fl.dg .dg-f-r { font-size: 14px; color: var(--muted); }
 .sl.fl.dg .dg-correo-ed { border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 14px 2px; margin: 0 0 14px; background: #FCFCFD; } .sl.fl.dg .dg-correo-ed > b { display: block; margin: 0 0 10px; font-size: 14px; }
 .sl.fl.dg .dg-f-l select { font: 400 15px var(--body); border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 10px; background: #fff; }
+.sl.fl.dg .dg-serie { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 8px; background: #fff; }
+.sl.fl.dg .dg-serie summary { cursor: pointer; padding: 10px 14px; display: flex; gap: 10px; font-size: 14.5px; } .sl.fl.dg .dg-serie summary b { white-space: nowrap; } .sl.fl.dg .dg-serie summary span { color: var(--ink-2); }
+.sl.fl.dg .dg-serie .fl-mail { margin: 0 10px 10px; }
+.sl.fl.dg .dg-serie-ed > summary { cursor: pointer; font: 600 14px var(--body); margin: 0 0 10px; }
