@@ -1,97 +1,118 @@
-// Flujo del lead como diagrama de flujo tradicional (9-dic-2026, Max). Datos: flujo-diagrama-datos.js · posiciones: flujo-diagrama-layout.js
-// (ELK, herramientas/diagrama/layout.mjs) · detalle de cada paso (mensajes, correos, guiones): flujo-casos.js (ref).
-// Se lee de arriba hacia abajo: rombos con Sí / No, flechas naranjas = ciclos que vuelven atrás, conectores para saltar entre embudos.
+// Flujo del lead: UN SOLO GRAN FLUJO (9-dic-2026, Max). Datos: flujo-diagrama-datos.js · posiciones y flechas: flujo-diagrama-layout.js
+// (herramientas/diagrama/layout.mjs) · detalle de cada paso (mensajes, correos, guiones): flujo-casos.js (ref).
+// Arriba las entradas con su logo, al centro el camino, al lado los rodeos que vuelven, abajo Remarketing. Rombos con Sí / No, flechas
+// naranjas punteadas = vuelve atrás, saltitos donde una flecha pasa por encima de otra.
 import { esc, icon } from "./ui.js";
-import { GRUPOS, NODOS, FLECHAS, FORMAS } from "./flujo-diagrama-datos.js";
+import { logo } from "./logos-redes.js";
+import { NODOS, FLECHAS, FORMAS } from "./flujo-diagrama-datos.js";
 import { LAYOUT } from "./flujo-diagrama-layout.js";
 import { CASOS } from "./flujo-casos.js";
 
 const ESTADO = { activo: ["Funcionando hoy", "ok"], propuesta: ["Propuesta: aún no está en el flujo real", "plan"], meta: ["Listo, esperando la aprobación de Meta", "pau"], joaco: ["Listo, esperando a Joaquín", "pau"] };
 const ETQ = { propuesta: "Propuesta", meta: "Espera a Meta", joaco: "Espera a Joaquín" };
-const CAB = { llam: "Llamada", wa: "WhatsApp", mail: "Correo", esp: "Espera", ir: "Va a", viene: "Viene de", ev: "En cualquier momento", emb: "Embudo" };
-// Colores por forma (no por embudo): así una decisión se reconoce igual en todos lados
-const TINTA = { ini: ["#DCFCE7", "#16A34A"], acc: ["#FFFFFF", "#7B8797"], llam: ["#EAF2FF", "#2563EB"], dec: ["#FEF3C7", "#D97706"], esp: ["#F1F5F9", "#64748B"],
-  wa: ["#E3F7EA", "#1E9E4E"], mail: ["#F4EBFF", "#9333EA"], ev: ["#FFF1F2", "#E11D48"] };
+const CAB = { llam: "Llamada", wa: "WhatsApp", mail: "Correo", esp: "Espera", ev: "En cualquier momento" };
+const TINTA = { ini: ["#FFFFFF", "#0F172A"], acc: ["#FFFFFF", "#7B8797"], llam: ["#EAF2FF", "#2563EB"], dec: ["#FEF3C7", "#D97706"], esp: ["#F1F5F9", "#64748B"],
+  wa: ["#E3F7EA", "#1E9E4E"], mail: ["#FDECEA", "#D93025"], ev: ["#FFF1F2", "#E11D48"] };
 const FIN = { ok: ["#DCFCE7", "#15803D"], x: ["#FEE4E2", "#B42318"], n: ["#F1F5F9", "#64748B"] };
-const tinta = (n, col) => n.k === "fin" ? FIN[n.tono || "n"] : n.k === "ir" ? ["#FFFFFF", col(n)] : n.k === "viene" ? ["#FFFFFF", n.color || n._E.color] : n.k === "emb" ? [n.color + "14", n.color] : TINTA[n.k];
+const tinta = (n) => n.k === "fin" ? FIN[n.tono || "n"] : TINTA[n.k];
 
-// Formas en SVG (norma de diagramas de flujo)
+// Logos de marca (Instagram y Facebook vienen de logos-redes.js; WhatsApp, Gmail y Meet, dibujados aquí)
+const MARCA = {
+  whatsapp: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#25D366"/><path fill="#fff" d="M16 6.5A9.5 9.5 0 0 0 7.8 20.8L6.5 25.5l4.8-1.3A9.5 9.5 0 1 0 16 6.5zm0 17.3a7.8 7.8 0 0 1-4-1.1l-.3-.2-2.8.8.8-2.7-.2-.3A7.8 7.8 0 1 1 16 23.8z"/><path fill="#fff" d="M20.3 17.9c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.4 6.4 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.4-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1c0 1.2.9 2.4 1 2.6.1.2 1.8 2.7 4.3 3.8 1.6.7 2.2.7 3 .6.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1l-.3-.2z"/></svg>`,
+  gmail: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#fff" stroke="#E5E7EB"/><path fill="#4285F4" d="M6 11v12h4V14.5z"/><path fill="#34A853" d="M22 14.5V23h4V11z"/><path fill="#EA4335" d="M10 14.5 16 19l6-4.5V9.5L16 14l-6-4.5z"/><path fill="#FBBC04" d="M22 9.5V14.5l4-3.5v-.6c0-1.6-1.9-2.6-3.2-1.6z"/><path fill="#C5221F" d="M6 10.4v.6l4 3.5V9.5l-.8-.7C7.9 7.8 6 8.8 6 10.4z"/></svg>`,
+  meet: (s) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#fff" stroke="#E5E7EB"/><path fill="#00832D" d="M18 16l3-2.5V10l-3 3z"/><rect x="6" y="10" width="12" height="12" rx="2" fill="#2684FC"/><path fill="#00AC47" d="M18 16v6h-2l5-4.5z"/><path fill="#00832D" d="M21 13.5l5-4v13l-5-4z"/><rect x="8.5" y="12.5" width="7" height="7" rx="1" fill="#fff" opacity=".9"/></svg>`,
+};
+const marca = (k, s) => MARCA[k] ? MARCA[k](s) : `<span class="dg-lg" style="width:${s}px;height:${s}px">${logo(k, s)}</span>`;
+// Iconos (trazo, 24×24)
+const IC = {
+  arm: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
+  agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3v3H8z"/>',
+  persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  ciclo: '<path d="M4 4v6h6M20 20v-6h-6"/><path d="M5.5 15a8 8 0 0 0 13.4 2.5M18.5 9A8 8 0 0 0 5.1 6.5"/>',
+  fono: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  rayo: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+};
+const ico = (k, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+const ICK = { llam: "fono", esp: "reloj", ev: "rayo" };
+
 function forma(n, q, f, s) {
   const { x, y, w, h } = q, r = h / 2, st = `fill="${f}" stroke="${s}"`;
   switch (n.k) {
-    case "ini": case "fin": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${st}/>`;
+    case "ini": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(r, 40)}" ${st} stroke-width="3"/>`;
+    case "fin": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${st}/>`;
     case "dec": return `<path d="M${x + w / 2} ${y}L${x + w} ${y + h / 2}L${x + w / 2} ${y + h}L${x} ${y + h / 2}Z" ${st}/>`;
     case "esp": return `<path d="M${x} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x}Z" ${st}/>`;
     case "wa": case "mail": return `<path d="M${x} ${y + 8}Q${x} ${y} ${x + 8} ${y}H${x + w - 8}Q${x + w} ${y} ${x + w} ${y + 8}V${y + h - 12}C${x + w * 0.72} ${y + h - 30} ${x + w * 0.3} ${y + h + 8} ${x} ${y + h - 10}Z" ${st}/>`;
-    case "ir": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" ${st} stroke-width="3"/><path d="M${x + 13} ${y}V${y + h}M${x + w - 13} ${y}V${y + h}" stroke="${s}" stroke-width="2"/>`;
-    case "viene": return `<path d="M${x} ${y + 4}Q${x} ${y} ${x + 4} ${y}H${x + w - 4}Q${x + w} ${y} ${x + w} ${y + 4}V${y + h - 22}L${x + w / 2} ${y + h}L${x} ${y + h - 22}Z" ${st} stroke-width="3"/>`;
     case "ev": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" ${st}/><rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${h - 10}" rx="14" fill="none" stroke="${s}" stroke-dasharray="5 4"/>`;
-    case "emb": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" ${st} stroke-width="3.5"/>`;
-    default: return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" ${st}/>`;
+    default: return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" ${st}/>`;
   }
 }
-
-// La flecha toca el borde real de la forma (rombo, terminal): se desliza a lo largo de su primer o último tramo, sin perder el ángulo recto
-function alBorde(p, nq, k) {
+// La flecha toca el borde real del rombo o de la terminal (se desliza por su primer o último tramo, sin perder el ángulo recto)
+function alBorde(p, q, k) {
   if (!["dec", "ini", "fin"].includes(k)) return p;
-  const cx = nq.x + nq.w / 2, cy = nq.y + nq.h / 2, [x, y] = p, hw = nq.w / 2, hh = nq.h / 2;
-  const abajo = Math.abs(y - (nq.y + nq.h)) < 2, arriba = Math.abs(y - nq.y) < 2, izq = Math.abs(x - nq.x) < 2, der = Math.abs(x - (nq.x + nq.w)) < 2;
-  if (k === "dec") {
-    if (abajo || arriba) { const d = hh * Math.max(0, 1 - Math.abs(x - cx) / hw); return [x, abajo ? cy + d : cy - d]; }
-    if (izq || der) { const d = hw * Math.max(0, 1 - Math.abs(y - cy) / hh); return [der ? cx + d : cx - d, y]; }
-  } else if (izq || der) { const r = hh, dy = Math.min(r, Math.abs(y - cy)), d = hw - r + Math.sqrt(r * r - dy * dy); return [der ? cx + d : cx - d, y]; }
+  const cx = q.x + q.w / 2, cy = q.y + q.h / 2, [x, y] = p, hw = q.w / 2, hh = q.h / 2;
+  const vert = Math.abs(y - (q.y + q.h)) < 2 || Math.abs(y - q.y) < 2, lado = Math.abs(x - q.x) < 2 || Math.abs(x - (q.x + q.w)) < 2;
+  if (k === "dec") { if (vert) { const d = hh * Math.max(0, 1 - Math.abs(x - cx) / hw); return [x, y > cy ? cy + d : cy - d]; }
+    if (lado) { const d = hw * Math.max(0, 1 - Math.abs(y - cy) / hh); return [x > cx ? cx + d : cx - d, y]; } }
+  else if (lado) { const r = Math.min(hh, k === "ini" ? 40 : hh), dy = Math.max(0, Math.abs(y - cy) - (hh - r)), d = hw - r + Math.sqrt(Math.max(0, r * r - dy * dy)); return [x > cx ? cx + d : cx - d, y]; }
   return p;
 }
-// Recorrido ortogonal con esquinas redondeadas
-function trazo(pts, R = 12) {
+// Recorrido ortogonal con esquinas redondeadas y saltitos donde cruza otra flecha
+function trazo(pts, saltos = [], R = 14, S = 9) {
   let d = `M${pts[0][0]} ${pts[0][1]}`;
+  const tramo = (k, hasta) => { const [ax, ay] = pts[k - 1], [bx] = hasta; const sx = saltos.filter(([kk]) => kk === k).map(([, x]) => x).sort((a, b) => bx > ax ? a - b : b - a);
+    for (const x of sx) { const dir = bx > ax ? 1 : -1; d += `L${x - dir * S} ${ay}A${S} ${S} 0 0 ${dir > 0 ? 1 : 0} ${x + dir * S} ${ay}`; } };
   for (let i = 1; i < pts.length - 1; i++) {
     const [ax, ay] = pts[i - 1], [bx, by] = pts[i], [cx, cy] = pts[i + 1];
     const l1 = Math.hypot(bx - ax, by - ay), l2 = Math.hypot(cx - bx, cy - by), r = Math.min(R, l1 / 2, l2 / 2);
+    if (ay === by) tramo(i, pts[i]);
     if (r < 1) { d += `L${bx} ${by}`; continue; }
     d += `L${bx - ((bx - ax) / l1) * r} ${by - ((by - ay) / l1) * r}Q${bx} ${by} ${bx + ((cx - bx) / l2) * r} ${by + ((cy - by) / l2) * r}`;
   }
-  const z = pts[pts.length - 1]; return d + `L${z[0]} ${z[1]}`;
+  const n = pts.length - 1; if (pts[n - 1][1] === pts[n][1]) tramo(n, pts[n]);
+  return d + `L${pts[n][0]} ${pts[n][1]}`;
 }
 
 export function slideDiagrama(P, opts = {}) {
   const { llamar = null, alternar = null } = opts;
   const CA = CASOS[P.servicio] || CASOS.hovmand, REF = Object.fromEntries(CA.pasos.map((p) => [p.id, p]));
-  const L = LAYOUT, GR = Object.fromEntries(GRUPOS.map((g) => [g.id, g]));
-  // Un solo grafo (Max: "debería ser solo UN gran funnel"): cada forma sabe en qué embudo (zona) está, y las flechas cruzan entre zonas.
-  const N = {}, FL = [];
-  for (const nd of NODOS) N[nd.id] = { ...nd, _E: GR[nd.g], q: L.nodos[nd.id], sal: [], ent: [], desde: [] };
-  FLECHAS.forEach(([a, b, t], j) => { const f = { j, a, b, t: t || "", ...L.flechas[j], cruza: N[a].g !== N[b].g }; FL.push(f); N[a].sal.push(f); N[b].ent.push(f); });
-  const destinos = () => [];
-  const colDe = (nd) => destinos(nd)[0]?._E.color || nd._E.color;
-  const estDe = (nd) => nd.est || (nd.k === "dec" ? "activo" : REF[nd.ref]?.est) || "activo";
-  // Ciclo = la flecha termina más arriba de donde salió (vuelve atrás en el flujo)
-  for (const f of FL) { f.pts = f.pts.map((p) => p.slice()); f.pts[0] = alBorde(f.pts[0], N[f.a].q, N[f.a].k); f.pts[f.pts.length - 1] = alBorde(f.pts[f.pts.length - 1], N[f.b].q, N[f.b].k);
-    f.ciclo = N[f.b].q.y + N[f.b].q.h / 2 < N[f.a].q.y; f.cls = /^Sí(,|$)/.test(f.t) ? "si" : /^No(,|$)/.test(f.t) ? "no" : ""; }
-
+  const L = LAYOUT, N = {}, FL = [];
+  for (const nd of NODOS) N[nd.id] = { ...nd, q: L.nodos[nd.id], sal: [], ent: [], refs: [].concat(nd.ref || []).map((r) => REF[r]).filter(Boolean) };
+  FLECHAS.forEach(([a, b, t], j) => { const g = L.flechas[j], f = { j, a, b, t: t || "", lab: g.lab, saltos: g.saltos || [], pts: g.pts.map((p) => p.slice()) };
+    f.pts[0] = alBorde(f.pts[0], N[a].q, N[a].k); f.pts[f.pts.length - 1] = alBorde(f.pts[f.pts.length - 1], N[b].q, N[b].k);
+    f.ciclo = N[b].r < N[a].r || (N[b].r === N[a].r && N[b].c < N[a].c && N[a].k !== "dec" && false);
+    f.cls = /^Sí(,|$)/.test(f.t) ? "si" : /^No(,|$)/.test(f.t) ? "no" : ""; FL.push(f); N[a].sal.push(f); N[b].ent.push(f); });
+  const estDe = (nd) => nd.est || (nd.k === "dec" ? "activo" : nd.refs.some((p) => p.est === "propuesta") ? "propuesta" : nd.refs.find((p) => p.est && p.est !== "activo")?.est) || "activo";
   const est = { sel: null, x: 0, y: 0, k: 0.3, ley: false };
-  const nodoHTML = (nd) => { const q = nd.q, e = estDe(nd), [f, s] = tinta(nd, colDe), lbl = CAB[nd.k];
-    const ancho = nd.k === "dec" ? q.w * 0.6 : nd.k === "ir" ? q.w - 40 : q.w - 28;
-    return `<button class="dg-n k-${nd.k}${e !== "activo" ? " prop" : ""}" data-n="${nd.id}" style="left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;--s:${s}">
-      <span class="dg-in" style="max-width:${ancho}px">${lbl ? `<i class="dg-k">${nd.k === "llam" ? icon("fono", 12) + " " : ""}${esc(lbl)}</i>` : ""}<b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>
+
+  const nodoHTML = (nd) => { const q = nd.q, e = estDe(nd), [, s] = tinta(nd), lbl = CAB[nd.k], icK = nd.ic || ICK[nd.k];
+    const ancho = nd.k === "dec" ? q.w * 0.6 : q.w - 30;
+    const arriba = nd.logos?.length ? `<span class="dg-logos">${nd.logos.map((l) => marca(l, nd.grande ? 32 : 22)).join("")}${lbl && !nd.grande ? `<i class="dg-k">${esc(lbl)}</i>` : ""}</span>`
+      : lbl || icK ? `<i class="dg-k${lbl ? "" : " solo"}">${icK ? ico(icK, lbl ? 14 : 22) : ""}${lbl ? esc(lbl) : ""}</i>` : "";
+    return `<button class="dg-n k-${nd.k}${nd.grande ? " grande" : ""}${e !== "activo" ? " prop" : ""}" data-n="${nd.id}" style="left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;--s:${s}">
+      <span class="dg-in" style="max-width:${ancho}px">${arriba}<b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>
       ${ETQ[e] ? `<em class="dg-e ${e}">${ETQ[e]}</em>` : ""}</button>`; };
   const svg = () => `<svg class="dg-s" width="${L.W}" height="${L.H}"><defs>${["n", "si", "no", "ci"].map((k) => `<marker id="dg-m-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>`).join("")}</defs>
-    <g class="dg-formas">${Object.values(N).map((nd) => { const e = estDe(nd), [f, s] = tinta(nd, colDe); return `<g class="dg-f${e !== "activo" ? " prop" : ""}" data-f="${nd.id}">${forma(nd, nd.q, f, s)}</g>`; }).join("")}</g>
-    <g class="dg-fl">${FL.map((f) => `<path class="dg-a ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" data-a="${f.a}" data-b="${f.b}" d="${trazo(f.pts)}" marker-end="url(#dg-m-${f.ciclo ? "ci" : f.cls || "n"})"/>`).join("")}</g></svg>`;
+    <g>${Object.values(N).map((nd) => { const e = estDe(nd), [f, s] = tinta(nd); return `<g class="dg-f${e !== "activo" ? " prop" : ""}" data-f="${nd.id}">${forma(nd, nd.q, f, s)}</g>`; }).join("")}</g>
+    <g>${FL.map((f) => `<path class="dg-a ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" d="${trazo(f.pts, f.saltos)}" marker-end="url(#dg-m-${f.ciclo ? "ci" : f.cls || "n"})"/>`).join("")}</g></svg>`;
   const etiquetas = () => FL.filter((f) => f.t && f.lab).map((f) => `<span class="dg-et ${f.cls}${f.ciclo ? " ciclo" : ""}" data-j="${f.j}" style="left:${f.lab.x}px;top:${f.lab.y}px;min-width:${f.lab.w}px">${esc(f.t)}</span>`).join("");
-  const cabeceras = () => GRUPOS.map((E) => { const z = L.zonas[E.id]; return `<div class="dg-col" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px;--c:${E.color}" data-col="${E.id}"><div class="dg-col-t"><b>${esc(E.t)}</b><span>${esc(E.s)}</span></div></div>`; }).join("");
+  const fondo = () => L.etapas.map((e, i) => `<div class="dg-etapa${i % 2 ? " par" : ""}" style="top:${e.y}px;height:${e.h}px;--c:${e.color}"><div class="dg-etapa-t"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div></div>`).join("")
+    + L.bloques.map((b) => `<div class="dg-bloque" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;--c:${b.color}"><b>${esc(b.t)}</b><span>${esc(b.s)}</span></div>`).join("");
 
-  const ley = `<div class="dg-ley-g">${["ini", "fin", "acc", "llam", "dec", "esp", "wa", "mail", "ev"].map((k) => { const nd = { k, tono: k === "fin" ? "x" : undefined, color: "#056CF2", _E: { color: "#056CF2" } };
-      const [f, s] = tinta(nd, () => "#056CF2"), q = { x: 2, y: 2, w: 52, h: k === "dec" ? 34 : 30 }; return `<div><svg width="56" height="38">${forma(nd, q, f, s)}</svg>${esc(FORMAS[k])}</div>`; }).join("")}</div>
-    <hr><div class="dg-ley-f"><i class="si"></i>Sí</div><div class="dg-ley-f"><i class="no"></i>No</div><div class="dg-ley-f"><i class="ci"></i>Ciclo: vuelve atrás en el flujo</div>
+  const ley = `<div class="dg-ley-g">${["ini", "fin", "acc", "llam", "dec", "esp", "wa", "mail", "ev"].map((k) => { const nd = { k, tono: "x" }, [f, s] = tinta(nd), q = { x: 2, y: 2, w: 52, h: k === "dec" ? 34 : 30 };
+      return `<div><svg width="56" height="38">${forma(nd, q, f, s)}</svg>${esc(FORMAS[k])}</div>`; }).join("")}</div>
+    <hr><div class="dg-ley-f"><i class="si"></i>Sí</div><div class="dg-ley-f"><i class="no"></i>No</div><div class="dg-ley-f"><i class="ci"></i>Vuelve atrás en el flujo</div>
+    <div class="dg-ley-f"><svg width="34" height="16"><path d="M0 11H10A6 6 0 0 1 22 11H34" fill="none" stroke="#64748B" stroke-width="2.4"/><path d="M16 0V16" stroke="#64748B" stroke-width="2.4"/></svg>Una flecha pasa por encima de otra</div>
     <hr><div class="dg-ley-f"><i class="pr"></i>Borde punteado: propuesta, aún no está en el flujo real</div>
-    <p>Sigue una flecha desde Inicio. En cada rombo elige Sí o No. Toca cualquier forma para ver qué pasa ahí y adónde puede seguir. Es un solo flujo: las flechas cruzan de un embudo a otro.</p>`;
+    <p>Parte arriba en una entrada y sigue las flechas hacia abajo. En cada rombo elige Sí o No. Toca cualquier forma para ver qué pasa ahí, el mensaje real y adónde puede seguir.</p>`;
 
-  const html = `<div class="sl fl dg"><div class="fl-v" tabindex="0" aria-label="Diagrama de flujo: arrastra para moverte, pellizca o usa + y − para acercar"><div class="fl-w" style="width:${L.W}px;height:${L.H}px"></div></div>
+  const html = `<div class="sl fl dg"><div class="fl-v" tabindex="0" aria-label="Diagrama del flujo: arrastra para moverte, pellizca o usa + y − para acercar"><div class="fl-w" style="width:${L.W}px;height:${L.H}px"></div></div>
     <div class="fl-hud"><div class="fl-tit"><b>Flujo del lead · Hovmand</b></div>
       ${alternar ? `<div class="fl-vis"><button data-vista="diagrama" class="on">Diagrama</button><button data-vista="resumen">Resumen</button><button data-vista="casos">Todos los casos</button></div>` : ""}
       <button class="fl-lb" data-ley aria-expanded="false">Cómo leerlo</button></div>
-    <nav class="dg-ir">${GRUPOS.map((E) => `<button data-ir-col="${E.id}" style="--c:${E.color}">${esc(E.t)}</button>`).join("")}</nav>
+    <nav class="dg-ir">${L.etapas.map((e, i) => `<button data-ir-et="${i}" style="--c:${e.color}">${esc(e.t)}</button>`).join("")}</nav>
     <div class="fl-ley dg-ley" hidden>${ley}</div>
     <div class="fl-mini"><div class="fl-mini-w"></div><div class="fl-mini-v"></div></div>
     <div class="fl-z"><button data-z="menos" aria-label="Alejar">−</button><button data-z="mas" aria-label="Acercar">+</button><button data-z="ajustar">Ver todo</button></div>
@@ -100,53 +121,48 @@ export function slideDiagrama(P, opts = {}) {
   const wire = (sl) => {
     const V = sl.querySelector(".fl-v"), W = sl.querySelector(".fl-w"), Pn = sl.querySelector(".fl-p"), MI = sl.querySelector(".fl-mini"), MV = sl.querySelector(".fl-mini-v");
     const MS = 200 / L.W;
-    W.innerHTML = cabeceras() + svg() + etiquetas() + Object.values(N).map(nodoHTML).join("");
+    W.innerHTML = fondo() + svg() + etiquetas() + Object.values(N).map(nodoHTML).join("");
     MI.style.height = L.H * MS + "px";
-    MI.querySelector(".fl-mini-w").innerHTML = GRUPOS.map((E) => { const z = L.zonas[E.id]; return `<i style="left:${z.x * MS}px;width:${z.w * MS}px;top:${z.y * MS}px;height:${z.h * MS}px;right:auto;background:${E.color}"></i>`; }).join("")
-      + Object.values(N).map((nd) => `<b style="left:${nd.q.x * MS}px;top:${nd.q.y * MS}px;width:${nd.q.w * MS}px;height:${nd.q.h * MS}px;--c:${nd._E.color}"></b>`).join("");
+    MI.querySelector(".fl-mini-w").innerHTML = L.etapas.map((e) => `<i style="left:0;right:0;top:${e.y * MS}px;height:${e.h * MS}px;background:${e.color}"></i>`).join("")
+      + Object.values(N).map((nd) => `<b style="left:${nd.q.x * MS}px;top:${nd.q.y * MS}px;width:${nd.q.w * MS}px;height:${nd.q.h * MS}px;--c:${tinta(nd)[1]}"></b>`).join("");
     const escalaDeck = () => sl.getBoundingClientRect().width / sl.offsetWidth || 1;
     const libre = () => V.clientWidth - (Pn.hidden ? 0 : 520);
     const aplicar = (suave) => { W.style.transition = suave ? "transform .5s cubic-bezier(.2,.7,.2,1)" : "none"; W.style.transform = `translate(${est.x}px,${est.y}px) scale(${est.k})`;
       W.classList.toggle("lejos", est.k < 0.42);
+      // El nombre de la etapa acompaña al moverse: queda pegado al borde izquierdo
+      const izq = Math.max(0, -est.x / est.k + 12); W.querySelectorAll(".dg-etapa-t").forEach((t) => (t.style.transform = `translateX(${izq}px)`));
       MV.style.cssText = `left:${-est.x / est.k * MS}px;top:${-est.y / est.k * MS}px;width:${V.clientWidth / est.k * MS}px;height:${V.clientHeight / est.k * MS}px`; };
     const ARR = 136, ABA = 20;
     const encuadrar = (x0, y0, w, h, suave = true, kMax = 1.1) => { const vw = libre() - 40, vh = V.clientHeight - ARR - ABA; est.k = Math.min(kMax, vw / w, vh / h); est.x = 20 + (vw - w * est.k) / 2 - x0 * est.k; est.y = ARR + (vh - h * est.k) / 2 - y0 * est.k; aplicar(suave); };
     const todo = (s) => encuadrar(0, 0, L.W, L.H, s);
-    // Ir a un embudo: se ve entero a lo ancho, desde arriba
-    // Ir a un embudo: si cabe entero a lo ancho se ve completo desde arriba; si no, se parte legible desde su primera forma (el Inicio)
-    const irCol = (id) => { const z = L.zonas[id], vw = libre() - 40, k = Math.min(1, vw / (z.w + 60));
-      if (k >= 0.55) { est.k = k; est.x = 20 + (vw - z.w * k) / 2 - z.x * k; }
-      else { const q = N[NODOS.find((n) => n.g === id).id].q; est.k = 0.75; est.x = 20 + vw / 2 - (q.x + q.w / 2) * est.k; }
-      est.y = ARR + 10 - z.y * est.k; aplicar(true); };
+    const irEtapa = (i) => { const e = L.etapas[i], vw = libre() - 40; est.k = Math.min(0.9, vw / L.W * 1.6, (V.clientHeight - ARR - ABA) / e.h); est.k = Math.max(est.k, 0.5);
+      const c = N.conv.q; est.x = 20 + vw / 2 - (c.x + c.w / 2) * est.k; est.y = ARR - e.y * est.k + 10; aplicar(true); };
     const zoom = (f, cx = V.clientWidth / 2, cy = V.clientHeight / 2) => { const k2 = Math.max(0.08, Math.min(2, est.k * f)); est.x = cx - (cx - est.x) * (k2 / est.k); est.y = cy - (cy - est.y) * (k2 / est.k); est.k = k2; aplicar(false); };
     const enfocar = (nd) => { const q = nd.q; est.k = Math.min(1.05, Math.max(est.k, 0.8)); est.x = libre() / 2 - (q.x + q.w / 2) * est.k; est.y = (V.clientHeight + ARR) / 2 - (q.y + q.h / 2) * est.k; aplicar(true); };
 
-    // Seguir el camino: al tocar una forma se iluminan las flechas que entran y salen, y el resto se apaga
     const resaltar = (id) => { W.classList.toggle("foco", !!id); W.querySelectorAll(".on").forEach((e) => e.classList.remove("on")); if (!id) return;
       const nd = N[id], vec = new Set([id]); for (const f of [...nd.sal, ...nd.ent]) { vec.add(f.a); vec.add(f.b); W.querySelector(`.dg-a[data-j="${f.j}"]`)?.classList.add("on"); W.querySelector(`.dg-et[data-j="${f.j}"]`)?.classList.add("on"); }
       vec.forEach((v) => { W.querySelector(`.dg-n[data-n="${v}"]`)?.classList.add("on"); W.querySelector(`.dg-f[data-f="${v}"]`)?.classList.add("on"); }); };
-    const fila = (f, haciaAdelante) => { const o = N[haciaAdelante ? f.b : f.a]; return `<button class="dg-paso${f.ciclo ? " ciclo" : ""}" data-sel="${o.id}">${f.t ? `<em class="${f.cls}">${esc(f.t)}</em>` : ""}<span><i>${f.cruza ? esc(o._E.t) + " · " : ""}${esc(FORMAS[o.k])}</i>${esc(o.t)}</span>${f.ciclo ? `<small>vuelve atrás</small>` : f.cruza ? `<small class="cz">otro embudo</small>` : ""}</button>`; };
+    const fila = (f, adelante) => { const o = N[adelante ? f.b : f.a]; return `<button class="dg-paso${f.ciclo ? " ciclo" : ""}" data-sel="${o.id}">${f.t ? `<em class="${f.cls}">${esc(f.t)}</em>` : ""}<span><i>${esc(FORMAS[o.k])}</i>${esc(o.t)}</span>${f.ciclo ? `<small>vuelve atrás</small>` : ""}</button>`; };
+    const detalle = (p, nd, varios) => `${varios ? `<h4 class="dg-sub">${esc(p.t)}</h4>` : ""}
+        <ul class="fl-q">${p.d.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+        ${[p.guion, p.guion2].filter(Boolean).map((g, k) => `<h4>${k ? "Y la llamada siguiente" : "Guion de esta llamada"} · ${esc(g.t)}</h4><ol class="fl-guion">${g.pasos.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}</ol>`).join("")}
+        ${p.llega ? `<h4>Con qué llega María</h4><div class="fl-llega">${esc(p.llega)}</div>` : ""}
+        ${p.variantes ? `<h4>WhatsApp que sale, según hasta dónde llegó la llamada</h4>${p.variantes.map((w) => `<div class="fl-var"><b>${esc(w.cuando)}</b>${w.plantilla ? `<code>${esc(w.plantilla)}</code>` : ""}</div><div class="fl-wa"><p>${esc(w.texto)}</p></div>`).join("")}`
+          : p.msg ? `<h4>${nd.k === "llam" ? "Cómo parte" : "Mensaje que sale"}</h4><div class="${nd.k === "wa" ? "fl-wa" : "fl-msg"}">${nd.k === "wa" ? `<p>${esc(p.msg)}</p>` : esc(p.msg)}</div>` : ""}
+        ${p.wa ? `<h4>WhatsApp que sale${p.wa.plantilla ? ` · <code>${esc(p.wa.plantilla)}</code>` : ""}</h4><div class="fl-wa">${p.wa.media ? `<div class="fl-wa-m${p.wa.media.tipo === "video" ? " vid" : ""}"><img src="${esc(p.wa.media.src)}" alt=""></div>` : ""}<p>${esc(p.wa.texto)}</p></div>` : ""}
+        ${p.correo ? `<h4>Correo que sale</h4><div class="fl-mail-a">Asunto: <b>${esc(p.correo.asunto)}</b></div><div class="fl-mail"><iframe src="${esc(p.correo.url)}" loading="lazy" title="${esc(p.correo.asunto)}"></iframe></div><a class="fl-mail-l" href="${esc(p.correo.url)}" target="_blank" rel="noopener">Abrir el correo completo</a>` : ""}`;
     const panel = () => {
       const nd = N[est.sel]; if (!nd) { Pn.hidden = true; return; }
-      const p = nd.ref ? REF[nd.ref] : null, e = estDe(nd), [eT, eC] = ESTADO[e] || ESTADO.activo;
-      Pn.hidden = false; Pn.style.setProperty("--c", nd._E.color);
-      const msg = nd.msg || (p && !nd.ref?.startsWith("porwa") ? p.msg : null);
-      const variante = nd.ref === "porwa" && p?.variantes ? p.variantes.find((v) => v.texto.includes(nd.t.replace(/[?.]$/, "").slice(0, 18))) : null;
+      const e = estDe(nd), [eT, eC] = ESTADO[e] || ESTADO.activo, prueba = nd.refs.find((p) => p.prueba?.caso);
+      Pn.hidden = false; Pn.style.setProperty("--c", tinta(nd)[1]);
       Pn.innerHTML = `<button class="fl-x" aria-label="Cerrar">${icon("cerrar", 16)}</button>
-        <div class="fl-pk">${esc(nd._E.t)} · ${esc(FORMAS[nd.k])}</div><h3>${esc(nd.t)}</h3>${nd.s ? `<p class="dg-ps">${esc(nd.s)}</p>` : ""}
-        ${["dec", "ir", "viene", "emb", "esp"].includes(nd.k) && !p ? "" : `<div class="fl-pe ${eC}">${eT}</div>`}
-        ${destinos(nd).length ? `<h4>${nd.k === "emb" ? "Ver este embudo" : "Sigue en"}</h4>${destinos(nd).map((o) => `<button class="dg-paso ir" data-sel="${o.id}"><span><i>${esc(o._E.t)}</i>${esc(o.t)}</span><b>Ir ahí →</b></button>`).join("")}` : ""}
-        ${nd.desde.length ? `<h4>Llegan aquí desde</h4>${nd.desde.map((id) => `<button class="dg-paso ir" data-sel="${id}"><span><i>${esc(N[id]._E.t)}</i>${esc(N[id].t)}</span><b>← Ver</b></button>`).join("")}` : ""}
+        <div class="fl-pk">${esc(FORMAS[nd.k])}</div><h3>${esc(nd.t)}</h3>${nd.s ? `<p class="dg-ps">${esc(nd.s)}</p>` : ""}
+        ${nd.k === "dec" ? "" : `<div class="fl-pe ${eC}">${eT}</div>`}
         ${nd.sal.length ? `<h4>${nd.k === "dec" ? "Respuestas posibles" : "Después"}</h4>${nd.sal.map((f) => fila(f, true)).join("")}` : ""}
         ${nd.ent.length ? `<h4>Llega desde</h4>${nd.ent.map((f) => fila(f, false)).join("")}` : ""}
-        ${p ? `<h4>Qué pasa aquí</h4><ul class="fl-q">${p.d.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-        ${[p?.guion, p?.guion2].filter(Boolean).map((g, k) => `<h4>${k ? "Y la llamada siguiente" : "Guion de esta llamada"} · ${esc(g.t)}</h4><ol class="fl-guion">${g.pasos.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}</ol>`).join("")}
-        ${p?.llega ? `<h4>Con qué llega María</h4><div class="fl-llega">${esc(p.llega)}</div>` : ""}
-        ${variante ? `<h4>WhatsApp que sale${variante.plantilla ? ` · <code>${esc(variante.plantilla)}</code>` : ""}</h4><div class="fl-wa"><p>${esc(variante.texto)}</p></div>`
-          : msg ? `<h4>${nd.k === "llam" ? "Cómo parte" : "Mensaje que sale"}</h4><div class="${nd.k === "wa" ? "fl-wa" : "fl-msg"}">${nd.k === "wa" ? `<p>${esc(msg)}</p>` : esc(msg)}</div>` : ""}
-        ${p?.wa ? `<h4>WhatsApp que sale${p.wa.plantilla ? ` · <code>${esc(p.wa.plantilla)}</code>` : ""}</h4><div class="fl-wa">${p.wa.media ? `<div class="fl-wa-m${p.wa.media.tipo === "video" ? " vid" : ""}"><img src="${esc(p.wa.media.src)}" alt=""></div>` : ""}<p>${esc(p.wa.texto)}</p></div>` : ""}
-        ${p?.correo ? `<h4>Correo que sale</h4><div class="fl-mail-a">Asunto: <b>${esc(p.correo.asunto)}</b></div><div class="fl-mail"><iframe src="${esc(p.correo.url)}" loading="lazy" title="${esc(p.correo.asunto)}"></iframe></div><a class="fl-mail-l" href="${esc(p.correo.url)}" target="_blank" rel="noopener">Abrir el correo completo</a>` : ""}
-        ${p?.prueba?.caso && llamar ? `<h4>¿Lo probamos?</h4><button class="fl-go" data-llamar="${p.prueba.caso}">${icon("fono", 18)} Que María me llame</button><div class="fl-res2"></div>` : ""}`;
+        ${nd.refs.length ? `<h4>Qué pasa aquí</h4>${nd.refs.map((p) => detalle(p, nd, nd.refs.length > 1)).join("")}` : ""}
+        ${prueba && llamar ? `<h4>¿Lo probamos?</h4><button class="fl-go" data-llamar="${prueba.prueba.caso}">${icon("fono", 18)} Que María me llame</button><div class="fl-res2"></div>` : ""}`;
       Pn.querySelector(".fl-x").onclick = (ev) => { ev.stopPropagation(); seleccionar(null); };
       Pn.querySelectorAll("[data-sel]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); seleccionar(b.dataset.sel, true); }));
       Pn.querySelector("[data-llamar]")?.addEventListener("click", async (ev) => { ev.stopPropagation(); const b = ev.currentTarget, out = Pn.querySelector(".fl-res2");
@@ -165,9 +181,7 @@ export function slideDiagrama(P, opts = {}) {
     V.addEventListener("dblclick", (ev) => { if (ev.target.closest(".dg-n")) return; const s = escalaDeck(), r = V.getBoundingClientRect(); zoom(1.6, (ev.clientX - r.left) / s, (ev.clientY - r.top) / s); });
     ["touchstart", "touchend"].forEach((t) => sl.addEventListener(t, (ev) => ev.stopPropagation(), { passive: true }));
     V.addEventListener("keydown", (ev) => { if (ev.key === "+" || ev.key === "=") { zoom(1.25); ev.stopPropagation(); } if (ev.key === "-") { zoom(0.8); ev.stopPropagation(); } if (ev.key === "0") { todo(true); ev.stopPropagation(); } if (ev.key === "Escape") seleccionar(null); });
-    W.addEventListener("click", (ev) => { const n2 = ev.target.closest(".dg-n"); if (!n2) return; ev.stopPropagation(); const nd = N[n2.dataset.n];
-      // Tocar un conector ya seleccionado salta al otro embudo
-      seleccionar(nd.id, false); });
+    W.addEventListener("click", (ev) => { const n2 = ev.target.closest(".dg-n"); if (!n2) return; ev.stopPropagation(); seleccionar(n2.dataset.n, false); });
     W.addEventListener("pointerover", (ev) => { if (est.sel) return; const n2 = ev.target.closest(".dg-n"); if (n2) resaltar(n2.dataset.n); });
     W.addEventListener("pointerout", (ev) => { if (est.sel) return; const n2 = ev.target.closest(".dg-n"); if (n2 && !n2.contains(ev.relatedTarget)) resaltar(null); });
     let mArr = false; const irMini = (ev) => { const r = MI.getBoundingClientRect(), s = r.width / 200; const wx = (ev.clientX - r.left) / s / MS, wy = (ev.clientY - r.top) / s / MS;
@@ -176,12 +190,12 @@ export function slideDiagrama(P, opts = {}) {
     MI.addEventListener("pointermove", (ev) => mArr && irMini(ev)); MI.addEventListener("pointerup", () => (mArr = false));
     sl.querySelector(".fl-z").addEventListener("click", (ev) => { const b = ev.target.closest("[data-z]"); if (!b) return; ev.stopPropagation();
       if (b.dataset.z === "mas") zoom(1.3); if (b.dataset.z === "menos") zoom(1 / 1.3); if (b.dataset.z === "ajustar") todo(true); });
-    sl.querySelector(".dg-ir").addEventListener("click", (ev) => { const b = ev.target.closest("[data-ir-col]"); if (!b) return; ev.stopPropagation(); seleccionar(null); irCol(b.dataset.irCol); });
+    sl.querySelector(".dg-ir").addEventListener("click", (ev) => { const b = ev.target.closest("[data-ir-et]"); if (!b) return; ev.stopPropagation(); seleccionar(null); irEtapa(+b.dataset.irEt); });
     sl.querySelector("[data-ley]").addEventListener("click", (ev) => { ev.stopPropagation(); est.ley = !est.ley; sl.querySelector(".fl-ley").hidden = !est.ley; ev.currentTarget.setAttribute("aria-expanded", est.ley); });
     sl.querySelector(".fl-vis")?.addEventListener("click", (ev) => { const bt = ev.target.closest("[data-vista]"); if (!bt || bt.dataset.vista === "diagrama") return; ev.stopPropagation();
       const nuevo = alternar(bt.dataset.vista), t = document.createElement("div"); t.innerHTML = nuevo.html; const n = t.firstElementChild; sl.replaceWith(n); nuevo.wire(n); });
     sl.irA = (id) => seleccionar(id, true);   // para pruebas y enlaces
-    irCol("c");
+    todo(false);
     return true;
   };
   return { html, wire };

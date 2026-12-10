@@ -1653,3 +1653,20 @@ svg.lg { flex: none; display: block; }
 .sl.fl.dg .k-dec .dg-in { max-width: none !important; width: 62%; }
 .sl.fl.dg .dg-paso small.cz { color: #2563EB; }
 .sl.fl.dg .dg-col-t { top: 24px; }
+/* Gran flujo único (9-dic, Max): franjas de etapa a todo el ancho, recuadros de los rodeos, logos de marca */
+.sl.fl.dg .dg-etapa { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--c) 3%, #fff); border-top: 2px solid color-mix(in srgb, var(--c) 22%, transparent); pointer-events: none; }
+.sl.fl.dg .dg-etapa.par { background: color-mix(in srgb, var(--c) 6%, #fff); }
+.sl.fl.dg .dg-etapa-t { position: absolute; left: 0; top: 22px; display: grid; gap: 4px; width: 330px; padding-left: 16px; border-left: 6px solid var(--c); }
+.sl.fl.dg .dg-etapa-t b { font: 700 30px/1.1 var(--display); color: var(--c); } .sl.fl.dg .dg-etapa-t span { font-size: 16px; color: #475569; }
+.sl.fl.dg .fl-w.lejos .dg-etapa-t b { font-size: 64px; } .sl.fl.dg .fl-w.lejos .dg-etapa-t span { display: none; }
+.sl.fl.dg .dg-bloque { position: absolute; border: 2.5px dashed color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 6%, transparent); border-radius: 26px; pointer-events: none; padding: 12px 18px; display: flex; gap: 10px; align-items: baseline; }
+.sl.fl.dg .dg-bloque b { font: 700 19px var(--display); color: var(--c); } .sl.fl.dg .dg-bloque span { font-size: 13.5px; color: #64748B; }
+.sl.fl.dg .fl-w.lejos .dg-bloque b { font-size: 40px; } .sl.fl.dg .fl-w.lejos .dg-bloque span { display: none; }
+.sl.fl.dg .dg-logos { display: flex; gap: 6px; align-items: center; justify-content: center; margin-bottom: 2px; }
+.sl.fl.dg .dg-logos .dg-k { margin-left: 2px; } .sl.fl.dg .dg-lg { display: inline-grid; place-items: center; }
+.sl.fl.dg .grande .dg-in b { font: 700 18px/24px var(--display); } .sl.fl.dg .grande .dg-logos { margin-bottom: 4px; }
+.sl.fl.dg .k-ini .dg-in b { font-weight: 700; }
+.sl.fl.dg .dg-k svg { flex: none; }
+.sl.fl.dg h4.dg-sub { color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 15px; border-top: 1px solid var(--line); padding-top: 12px; }
+.sl.fl.dg .fl-w.lejos .dg-logos svg { width: 30px; height: 30px; }
+.sl.fl.dg .dg-k.solo { color: #334155; margin-bottom: 2px; }

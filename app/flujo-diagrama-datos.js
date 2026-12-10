@@ -1,276 +1,152 @@
-// Flujo del lead como UN SOLO diagrama de flujo (9-dic-2026, Max).
-// "Re-estructurarla de manera funnel tradicional, lógica condicional (sí, no y ciclos), con formas visuales reconocibles… que yo pueda
-// seguir un camino claramente." Y después: "todos los funnels deberían estar conectados, debería ser solo UN gran funnel; visualmente se
-// separa en distintos funnels, pero conectados". Por eso: un solo grafo; los embudos son zonas de color (grupos) y las flechas cruzan de
-// una zona a otra directamente (sin conectores de "va a / viene de").
-// Formularios (Max, 9-dic): el formulario no se puede enviar incompleto y es ilegal usar datos de quien no lo envió: si no lo envía, no
-// se le contacta. (El flujo real Abandonos de Nexor hace lo contrario: queda por revisar antes de construir.)
-// Formas (ISO 5807):
-//   ini   Inicio (terminal)          fin   Fin (terminal): tono ok = éxito, x = se cae del camino, n = neutro
-//   acc   Acción (rectángulo)        llam  Llamada de María (rectángulo con teléfono)
-//   dec   Decisión (rombo, Sí / No)   esp   Espera (forma de retardo)
-//   wa    WhatsApp que sale (documento)   mail  Correo que sale (documento)
-//   ev    Algo que el lead puede hacer en cualquier momento
-// ref = id del paso en flujo-casos.js: de ahí sale el detalle (mensajes, correos, guiones). est = activo | propuesta | meta | joaco
-// (si no se dice, vale el del paso ref; si no hay ref, activo). El orden de NODOS importa: ELK lo usa para decidir qué flecha es un ciclo.
-// Este archivo se lee también desde Node (herramientas/diagrama/layout.mjs calcula la posición de todo con ELK): solo datos, sin imports.
+// Flujo del lead: UN SOLO GRAN FLUJO (9-dic-2026, Max).
+// "Debería ser todo un gran flujo, no verse como distintos y que las líneas estén todas cruzadas. Que tenga una gran estructura super
+// visual, con iconos, logos de marcas; que tenga distintas entradas que entren al mismo sistema."
+// Estructura: arriba las entradas (con su logo) → un camino central de arriba hacia abajo → los rodeos (Si no contesta, Reagendar) quedan
+// al lado del paso del que salen y vuelven a él → todo lo que no avanza cae abajo a Remarketing, que también devuelve al camino.
+// Formularios (Max): el formulario no se puede enviar incompleto y es ilegal usar datos de quien no lo envió: si no lo envía, no se le contacta.
+// Las posiciones son a mano (c = columna, 0 es el camino central; r = fila): así nada se cruza. herramientas/diagrama/layout.mjs traza
+// las flechas (ángulos rectos, esquivando formas) y genera app/flujo-diagrama-layout.js.
+// Formas (ISO 5807): ini/fin terminal (tono ok éxito, x se cae, n neutro) · acc acción · llam llamada · dec decisión (Sí / No) · esp espera ·
+// wa WhatsApp que sale · mail correo que sale · ev algo que puede pasar en cualquier momento.
+// logos: marcas que se ven en la forma (instagram, facebook, whatsapp, gmail, meet) · ic: icono (arm, chat, agenda, persona, ciclo).
+// ref = id (o lista de ids) de pasos en flujo-casos.js: de ahí sale el detalle (mensajes, correos, guiones). est = activo | propuesta | meta | joaco.
+// Flechas: [desde, hasta, etiqueta, { s, e }] con s / e = lado de salida / llegada (r, l, b, t) cuando el automático no basta.
 
-export const GRUPOS = [
-  { id: "w", t: "WhatsApp directo · Neisstech", s: "No viene de una campaña", color: "#16A34A" },
-  { id: "c", t: "Campaña · Manipuladores", s: "Del anuncio a la reunión", color: "#056CF2" },
-  { id: "s", t: "Si no contesta", s: "Una semana insistiendo con orden", color: "#D97706" },
-  { id: "r", t: "Reagendar", s: "Cada situación entra en su lugar", color: "#0E7490" },
-  { id: "k", t: "Remarketing · WhatsApp", s: "Mensajes cortos, como conversación", color: "#7C3AED" },
-  { id: "m", t: "Remarketing · Correo", s: "Correos con diseño y una sola acción", color: "#9333EA" },
+// Franjas horizontales (etapas del camino central) y recuadros de los rodeos
+export const ETAPAS = [
+  { t: "Entradas", s: "Cada canal entra al mismo sistema", r0: 0, r1: 1, color: "#475569" },
+  { t: "Primer contacto", s: "María llama al tiro", r0: 2, r1: 5, color: "#056CF2" },
+  { t: "Conversación", s: "Entiende qué necesita", r0: 6, r1: 10, color: "#2563EB" },
+  { t: "Agenda", s: "Un horario real o su link", r0: 11, r1: 14, color: "#1D4ED8" },
+  { t: "Antes de la reunión", s: "Confirmar y recordar", r0: 15, r1: 17, color: "#0E7490" },
+  { t: "Reunión", s: "Aquí entra Claudio", r0: 18, r1: 23, color: "#0F766E" },
+  { t: "Remarketing", s: "WhatsApp, correo y anuncios en paralelo", r0: 24, r1: 30, color: "#7C3AED" },
+];
+export const BLOQUES = [
+  { t: "Si no contesta", s: "Una semana insistiendo con orden", c0: 1, c1: 2, r0: 4, r1: 7, color: "#D97706" },
+  { t: "Reagendar", s: "Busca otra fecha", c0: 1, c1: 2, r0: 18, r1: 23, color: "#0E7490" },
+  { t: "WhatsApp directo", s: "No viene de una campaña", c0: -4, c1: -3, r0: 0, r1: 3, color: "#16A34A" },
 ];
 
-const n = (id, g, k, t, x = {}) => ({ id, g, k, t, ...x });
+const n = (id, c, r, k, t, x = {}) => ({ id, c, r, k, t, ...x });
 
 export const NODOS = [
-  // ═══ WHATSAPP DIRECTO · NEISSTECH ═══ (general: sirve para todas las campañas)
-  n("w_ini", "w", "ini", "Escribe al WhatsApp de Neisstech", { s: "Sin venir de una campaña", ref: "wa_in" }),
-  n("w_ddijo", "w", "dec", "¿Ya dijo qué necesita?"),
-  n("w_preg", "w", "wa", "Hola / cuéntame, qué necesitas?", { ref: "wa_que" }),
-  n("w_dresp", "w", "dec", "¿Responde?"),
-  n("w_esp", "w", "esp", "24 horas"),
-  n("w_dveces", "w", "dec", "¿Lo retomó menos de 3 veces?"),
-  n("w_dque", "w", "dec", "¿Qué necesita?"),
-  n("w_cat", "w", "acc", "Entiende qué, cuánto y para dónde", { s: "Otra solución del catálogo", ref: "wa_catalogo" }),
-  n("w_cons", "w", "acc", "Entiende el proyecto", { s: "Consultoría, Lean, 5S, layout", ref: "wa_consult" }),
-  n("w_dsimple", "w", "dec", "¿Es un producto simple?", { est: "propuesta" }),
-  n("w_min", "w", "acc", "Pide solo lo mínimo", { s: "Qué, cuánto y dónde", ref: "wa_cotiza" }),
-  n("w_ejec", "w", "fin", "Un ejecutivo lo cotiza", { tono: "ok", est: "propuesta" }),
-  n("w_per", "w", "fin", "Lo atiende una persona", { s: "Con el motivo anotado", tono: "n", ref: "wa_cliente" }),
-  n("w_otro", "w", "fin", "Respuesta corta y amable", { s: "Le dice a quién escribir", tono: "n", ref: "wa_otro" }),
-  n("w_reu", "w", "acc", "Propone una reunión cortita", { s: "Con un ejecutivo", ref: "wa_reunion" }),
-  n("w_dacepta", "w", "dec", "¿Acepta?"),
-  n("w_dmas", "w", "dec", "¿Lo quiere ver más adelante?"),
-  n("w_prog", "w", "esp", "Hasta la fecha que dio", { est: "propuesta" }),
+  // ── Entradas ──
+  n("e_ads", 0, 0, "ini", "Ve un anuncio de la campaña", { s: "Instagram o Facebook", logos: ["instagram", "facebook"], ref: "anuncio", grande: true }),
+  n("e_wa", -3, 0, "ini", "Escribe por WhatsApp", { s: "Desde la web, una recomendación o un catálogo", logos: ["whatsapp"], ref: "wa_in", grande: true }),
+  n("d_form", 0, 1, "dec", "¿Envía el formulario?"),
+  n("x_noform", 1, 1, "fin", "No se le contacta", { s: "Sin formulario no se guarda ni se usa ningún dato", tono: "x" }),
+  n("d_waque", -3, 1, "dec", "¿Qué necesita?", { ref: "wa_que" }),
+  n("x_cli", -4, 1, "fin", "Ya es cliente", { s: "Lo atiende una persona del equipo", tono: "n", ref: "wa_cliente", ic: "persona" }),
+  n("x_otro", -4, 2, "fin", "No es cliente", { s: "Respuesta corta y a quién escribir", tono: "n", ref: "wa_otro" }),
+  n("x_cot", -4, 3, "fin", "Cotización simple", { s: "Un ejecutivo lo cotiza", tono: "ok", est: "propuesta" }),
 
-  // ═══ CAMPAÑA · MANIPULADORES ═══
-  n("c_ini", "c", "ini", "Ve el anuncio de manipuladores", { s: "Instagram o Facebook", ref: "anuncio" }),
-  n("c_pag", "c", "acc", "Abre la página de la campaña"),
-  n("c_dform", "c", "dec", "¿Envía el formulario?"),
-  n("c_nodatos", "c", "fin", "No se le contacta", { s: "Sin formulario no se guarda ni se usa ningún dato", tono: "x" }),
-  n("c_lead", "c", "acc", "Se crea el lead con sus datos", { s: "Sin duplicar si ya era contacto", ref: "landing" }),
-  n("c_llama", "c", "llam", "María lo llama", { s: "Al tiro, a cualquier hora", ref: "llamada1" }),
-  n("c_dcont", "c", "dec", "¿Contesta?"),
-  n("c_dquien", "c", "dec", "¿Es quien dejó los datos?"),
-  n("c_otra", "c", "acc", "Le da contexto y pregunta nombre y cargo", { ref: "otra" }),
-  n("c_2c", "c", "acc", "Pide el contacto de quien dejó los datos", { s: "Quedan 2 contactos en el ARM", ref: "otra" }),
-  n("c_esporig", "c", "esp", "10 minutos", { s: "Si no se agendó" }),
-  n("c_conv", "c", "acc", "Conversan: primera vez o ya conocía", { s: "Nunca da precios", ref: "conversa" }),
-  n("c_dreu", "c", "dec", "¿Acepta la reunión?"),
-  n("c_dint", "c", "dec", "¿Le interesa la solución?"),
-  n("c_dcomo", "c", "dec", "¿Cómo quiere seguir?"),
-  n("c_dpq", "c", "dec", "¿Por qué no?"),
-  n("c_prog", "c", "acc", "Guarda el día y la hora", { s: "Aunque sea en meses", ref: "despues" }),
-  n("c_espprog", "c", "esp", "Hasta la hora que pidió"),
-  n("c_dpunto", "c", "dec", "¿Hasta dónde llegó la llamada?"),
-  n("c_wa1", "c", "wa", "Qué es lo que necesitan mover?", { s: "Recién empezaban", est: "propuesta", msg: "Hola Juan, soy María de Neisstech. Te escribo por aquí como quedamos en la llamada. Qué es lo que necesitan mover?" }),
-  n("c_wa2", "c", "wa", "Lo ve mejor un ejecutivo contigo", { s: "Ya contó qué necesita", est: "propuesta", ref: "porwa" }),
-  n("c_wa3", "c", "wa", "Vemos un horario para la reunión?", { s: "Ya hablaron de la reunión", est: "meta", msg: "Hola Juan, soy María de Neisstech. Te escribo por aquí como quedamos en la llamada. Vemos un horario para la reunión?" }),
-  n("c_wa4", "c", "wa", "Te dejo la página con fotos y videos", { s: "Pidió información", est: "propuesta", ref: "porwa" }),
-  n("c_dwa", "c", "dec", "¿Responde?"),
-  n("c_espwa", "c", "esp", "7 días sin responder"),
-  n("c_esp24", "c", "esp", "24 horas", { ref: "noagenda" }),
-  n("c_retoma", "c", "wa", "María retoma desde lo último que hablaron", { ref: "noagenda" }),
-  n("c_davanza", "c", "dec", "¿Avanza?"),
-  n("c_d3", "c", "dec", "¿Lo retomó menos de 3 veces?"),
-  n("c_qcambio", "c", "acc", "Pregunta qué cambió y ofrece verlo más adelante", { ref: "nointeres" }),
-  n("c_dmas", "c", "dec", "¿Lo quiere ver más adelante?"),
-  n("c_hum", "c", "fin", "Lo llama una persona del equipo hoy", { tono: "n", ref: "humano" }),
-  n("c_nocal", "c", "fin", "No califica", { s: "Muy chico o fuera de Chile", tono: "x", ref: "nocal" }),
-  n("c_nocont", "c", "fin", "No lo contacten más", { tono: "x", ref: "nocontactar" }),
-  n("c_ofrece", "c", "acc", "Ofrece un horario real", { s: "Uno a la vez", ref: "agenda" }),
-  n("c_dsirve", "c", "dec", "¿Le sirve?"),
-  n("c_dotro", "c", "dec", "¿Quedan horarios que ofrecer?"),
-  n("c_link", "c", "wa", "Le manda su link para elegir la hora", { s: "neisstech.com, horarios reales", ref: "link_agendar" }),
-  n("c_delige", "c", "dec", "¿Elige una hora en 24 horas?"),
-  n("c_datos", "c", "acc", "Pide solo los datos que faltan", { ref: "agenda" }),
-  n("c_reserva", "c", "acc", "Reserva la reunión e invitación al correo", { ref: "agenda" }),
-  n("c_conf", "c", "wa", "Quedó tu reunión para el jueves 11 a las 10", { ref: "confirmacion" }),
-  n("c_esp1d", "c", "esp", "Hasta el día hábil anterior"),
-  n("c_rec1", "c", "wa", "Te recuerdo nuestra reunión de mañana", { ref: "prereunion" }),
-  n("c_dnp1", "c", "dec", "¿Dice que no puede?"),
-  n("c_esp30", "c", "esp", "Hasta 30 minutos antes"),
-  n("c_rec30", "c", "wa", "En 30 minutos nos vemos", { ref: "m30" }),
-  n("c_dnp30", "c", "dec", "¿Dice que no puede?"),
-  n("c_dresp30", "c", "dec", "¿Respondió el de 30 minutos?"),
-  n("c_rec5", "c", "wa", "5 minutos antes: el link para entrar", { ref: "m5" }),
-  n("c_dcon", "c", "dec", "¿Se conecta a la reunión?"),
-  n("c_ya", "c", "wa", "Ya estamos dentro, te espero", { s: "A los 3 y a los 8 minutos", ref: "noshow" }),
-  n("c_dtarde", "c", "dec", "¿Se conecta tarde?", { ref: "tarde" }),
-  n("c_ok", "c", "fin", "Reunión hecha", { s: "Queda grabada y resumida: sigue Claudio", tono: "ok", ref: "reunion" }),
-  n("c_evpreg", "c", "ev", "Escribe con una duda antes de la reunión", { ref: "pregunta" }),
-  n("c_resp", "c", "acc", "María contesta corto", { s: "Las fotos se las muestra al ejecutivo", ref: "pregunta" }),
-  n("c_sigue", "c", "fin", "Sigue esperando la reunión", { tono: "n" }),
-  n("c_evcan", "c", "ev", "Cancela desde el calendario", { ref: "cancela" }),
+  // ── Primer contacto ──
+  n("lead", 0, 2, "acc", "Se crea el lead en el ARM", { s: "Sin duplicar si ya era contacto", ic: "arm", ref: "landing" }),
+  n("llama", 0, 3, "llam", "María lo llama al tiro", { s: "A cualquier hora, sabe qué anuncio vio", ref: "llamada1" }),
+  n("d_cont", 0, 4, "dec", "¿Contesta?"),
+  n("d_quien", 0, 5, "dec", "¿Es quien dejó los datos?"),
+  n("otra", -1, 5, "acc", "Sigue con quien contestó", { s: "Y pide el contacto correcto: 2 contactos en el ARM", ic: "persona", ref: "otra" }),
+  n("esp10", -1, 4, "esp", "10 minutos", { s: "Llama al contacto original" }),
 
-  // ═══ SI NO CONTESTA ═══
-  n("s_wa", "s", "wa", "Hola Juan, soy María de Neisstech, por los manipuladores", { ref: "snc1" }),
-  n("s_esp1", "s", "esp", "1 hora"),
-  n("s_ll2", "s", "llam", "Segunda llamada", { ref: "snc1" }),
-  n("s_d1", "s", "dec", "¿Contesta o responde?"),
-  n("s_espdia", "s", "esp", "Día hábil siguiente", { s: "Cada día a otra hora, 9 a 17 h" }),
-  n("s_lldia", "s", "llam", "Llamada del día", { ref: "snc2" }),
-  n("s_d2", "s", "dec", "¿Contesta?"),
-  n("s_dnum", "s", "dec", "¿El número falla 3 veces?"),
-  n("s_num", "s", "fin", "Una persona revisa el teléfono", { tono: "n", ref: "telmalo" }),
-  n("s_ddia", "s", "dec", "¿Qué día va?"),
-  n("s_mail", "s", "mail", "Te intenté llamar por los manipuladores", { s: "Con el video", ref: "snc_d3" }),
-  n("s_wa5", "s", "wa", "¿Te llamo en la mañana o en la tarde?", { ref: "snc_d5" }),
-  n("s_dresp", "s", "dec", "¿Respondió algún mensaje?"),
-  n("s_dhora", "s", "dec", "¿Dijo cuándo llamarlo?"),
-  n("s_d7", "s", "dec", "¿Van 7 días?"),
+  // Si no contesta (rodeo a la derecha)
+  n("snc_wa", 1, 4, "wa", "WhatsApp corto al tiro", { logos: ["whatsapp"], ref: "snc1" }),
+  n("snc_esp", 1, 5, "esp", "1 hora, después cada día hábil", { s: "A otra hora cada día, 9 a 17 h" }),
+  n("snc_ll", 1, 6, "llam", "La vuelve a llamar", { s: "Día 3 también un correo · día 5 un WhatsApp", logos: ["gmail", "whatsapp"], ref: ["snc2", "snc_d3", "snc_d5"] }),
+  n("d_snc", 1, 7, "dec", "¿Contesta o responde?"),
+  n("d_7", 2, 7, "dec", "¿Van 7 días?"),
 
-  // ═══ REAGENDAR ═══
-  n("r_esp15", "r", "esp", "15 minutos", { ref: "g_noshow" }),
-  n("r_ll", "r", "llam", "María lo llama", { s: "Sabe qué pasó y lo último que hablaron", ref: "g_l15" }),
-  n("r_dc", "r", "dec", "¿Contesta?"),
-  n("r_dint", "r", "dec", "¿Qué intento fue?"),
-  n("r_esp60", "r", "esp", "1 hora", { ref: "g_l60" }),
-  n("r_espman", "r", "esp", "Día siguiente, 9 a 17 h", { ref: "g_ld" }),
-  n("r_dfecha", "r", "dec", "¿Deja una nueva fecha?"),
-  n("r_dsigue", "r", "dec", "¿Sigue interesado?"),
-  n("r_link", "r", "wa", "Te dejo el link para elegir otra hora", { ref: "g_link" }),
-  n("r_esp24", "r", "esp", "24 horas"),
-  n("r_delige", "r", "dec", "¿Eligió una hora?"),
-  n("r_ll24", "r", "llam", "María lo llama una vez más", { ref: "g_llama" }),
-  n("r_dc24", "r", "dec", "¿Agenda?"),
-  n("r_espsem", "r", "esp", "La semana siguiente"),
-  n("r_llsem", "r", "llam", "Último intento por teléfono", { s: "Nunca dice que es el último", ref: "g_sem" }),
-  n("r_dcsem", "r", "dec", "¿Agenda?"),
-  n("r_wasem", "r", "wa", "WhatsApp corto si no contestó", { ref: "g_sem" }),
-  n("r_dwasem", "r", "dec", "¿Responde?"),
+  // ── Conversación ──
+  n("conv", 0, 6, "acc", "Conversan", { s: "Primera vez o ya conocía · nunca da precios", ic: "chat", ref: "conversa" }),
+  n("d_reu", 0, 7, "dec", "¿Acepta la reunión?"),
+  n("d_inter", -1, 7, "dec", "¿Le interesa?"),
+  n("d_como", -1, 8, "dec", "¿Cómo quiere seguir?"),
+  n("prog", -2, 8, "esp", "Hasta el día y hora que pidió", { s: "Aunque sea en meses", ref: "despues" }),
+  n("segwa", -1, 9, "wa", "Le escribe retomando donde quedó", { s: "4 versiones según lo que hablaron", logos: ["whatsapp"], ref: ["porwa", "noagenda"] }),
+  n("d_segwa", -1, 10, "dec", "¿Responde en 7 días?"),
+  n("d_pq", -2, 7, "dec", "¿Por qué no?"),
+  n("x_hum", -3, 6, "fin", "Pide una persona", { s: "Lo llama alguien del equipo hoy", tono: "n", ic: "persona", ref: "humano" }),
+  n("x_no", -3, 7, "fin", "No califica o no quiere contacto", { s: "Se cierra con el motivo", tono: "x", ref: ["nocal", "nocontactar"] }),
 
-  // ═══ REMARKETING · WHATSAPP ═══
-  n("k_in", "k", "acc", "Pasa a Remarketing", { s: "WhatsApp y correo en paralelo, en días distintos", est: "propuesta" }),
-  n("k_solo", "k", "acc", "Solo nutrición", { s: "Sin llamadas ni mensajes de venta", ref: "rm_in3" }),
-  n("k_aj", "k", "acc", "Arma los mensajes con lo que ya sabe", { s: "Su carga, su cargo, lo que conversó", ref: "rm_in2" }),
-  n("k_ads", "k", "acc", "Anuncios solo para esta lista", { s: "En paralelo, Instagram y Facebook", ref: "rm_meta" }),
-  n("k_dads", "k", "dec", "¿Vuelve a enviar el formulario?"),
-  n("k_adsfin", "k", "fin", "Termina la campaña de anuncios", { tono: "n", est: "propuesta" }),
-  n("k_e2", "k", "esp", "Día 2"),
-  n("k_m1", "k", "wa", "Video del equipo", { s: "Una persona lleva la carga sin levantarla", ref: "rm1" }),
-  n("k_d1", "k", "dec", "¿Responde?"),
-  n("k_e9", "k", "esp", "Día 9"),
-  n("k_m2", "k", "wa", "Caso real", { s: "Foto de una planta de bebidas en Chile", ref: "rm3" }),
-  n("k_d2", "k", "dec", "¿Responde?"),
-  n("k_e16", "k", "esp", "Día 16"),
-  n("k_m3", "k", "wa", "Precio especial", { s: "Por haber consultado, sin decir cuánto", ref: "rm5a" }),
-  n("k_d3", "k", "dec", "¿Responde?"),
-  n("k_e21", "k", "esp", "Día 21"),
-  n("k_m4", "k", "wa", "Vence el precio especial", { ref: "rm5" }),
-  n("k_d4", "k", "dec", "¿Responde?"),
-  n("k_resp", "k", "acc", "María retoma desde lo que dijo", { ref: "rm1_r" }),
-  n("k_dque", "k", "dec", "¿Qué responde?"),
-  n("k_nut", "k", "wa", "Nutrición Neisstech", { s: "Una solución distinta cada mes", ref: "rm6" }),
-  n("k_dn", "k", "dec", "¿Responde?"),
-  n("k_d6", "k", "dec", "¿Van 6 meses?"),
-  n("k_emes", "k", "esp", "1 mes"),
-  n("k_fin", "k", "fin", "Cerrado", { s: "Lo retoma Sofía más adelante", tono: "x", ref: "sinresp" }),
-  n("k_ev", "k", "ev", "Pide no recibir más mensajes", { ref: "rm_no" }),
-  n("k_baja", "k", "fin", "Nadie le escribe más", { tono: "x", ref: "rm_no" }),
+  // ── Agenda ──
+  n("ofrece", 0, 11, "acc", "Ofrece un horario real", { s: "Uno a la vez", ic: "agenda", ref: "agenda" }),
+  n("d_sirve", 0, 12, "dec", "¿Le sirve?"),
+  n("link", 1, 12, "wa", "Le manda su link para elegir la hora", { s: "En neisstech.com, horarios reales", logos: ["whatsapp"], ref: "link_agendar" }),
+  n("d_elige", 1, 13, "dec", "¿Elige una hora?"),
+  n("reserva", 0, 13, "acc", "Reserva la reunión", { s: "Invitación con el link al correo", logos: ["meet"], ref: "agenda" }),
 
-  // ═══ REMARKETING · CORREO ═══
-  n("m_e1", "m", "mail", "Tu planta no es gimnasio", { s: "Día 1 · el dolor", ref: "rmc1" }),
-  n("m_r1", "m", "dec", "¿Reacciona?"),
-  n("m_e2", "m", "mail", "25 kg. Ni un gramo más.", { s: "Día 5 · educar", ref: "rmc2" }),
-  n("m_r2", "m", "dec", "¿Reacciona?"),
-  n("m_e3", "m", "mail", "Así lo resolvió una planta de bebidas", { s: "Día 10 · caso real", ref: "rmc3" }),
-  n("m_r3", "m", "dec", "¿Reacciona?"),
-  n("m_e4", "m", "mail", "Tienes un precio especial", { s: "Día 15 · la oferta", ref: "rmc4" }),
-  n("m_r4", "m", "dec", "¿Reacciona?"),
-  n("m_e5", "m", "mail", "Mañana vence tu precio especial", { s: "Día 20 · urgencia", ref: "rmc5" }),
-  n("m_r5", "m", "dec", "¿Reacciona?"),
-  n("m_como", "m", "dec", "¿Cómo reacciona?"),
-  n("m_nut", "m", "mail", "Nutrición Neisstech", { s: "Un correo al mes, otras soluciones", ref: "rmc6" }),
-  n("m_rn", "m", "dec", "¿Reacciona?"),
-  n("m_d6", "m", "dec", "¿Van 6 meses?"),
-  n("m_emes", "m", "esp", "1 mes"),
-  n("m_fin", "m", "fin", "Cerrado", { s: "Lo retoma Sofía más adelante", tono: "x", ref: "rmc_fin" }),
-  n("m_baja", "m", "fin", "Se da de baja", { s: "No recibe más correos", tono: "x", ref: "rmc_no" }),
+  // ── Antes de la reunión ──
+  n("conf", 0, 15, "wa", "Confirmación por WhatsApp", { s: "Quedó tu reunión para el jueves 11 a las 10", logos: ["whatsapp"], ref: "confirmacion" }),
+  n("rec", 0, 16, "wa", "Recordatorios", { s: "1 día antes y 30 minutos antes; a los 5 minutos el link si no respondió", logos: ["whatsapp"], ref: ["prereunion", "m30", "m5"] }),
+  n("d_np", 0, 17, "dec", "¿Dice que no puede?"),
+  n("ev_can", 2, 16, "ev", "Cancela desde el calendario", { ref: "cancela" }),
+
+  // ── Reunión ──
+  n("d_con", 0, 18, "dec", "¿Se conecta a la reunión?", { ref: "noshow" }),
+  n("ok", 0, 19, "fin", "Reunión hecha", { s: "Queda grabada y resumida: sigue Claudio", tono: "ok", logos: ["meet"], ref: "reunion", grande: true }),
+
+  // Reagendar (rodeo a la derecha)
+  n("rg_ll", 1, 18, "llam", "María lo llama", { s: "15 min después · sabe qué pasó", ref: ["g_l15", "g_l60", "g_ld"] }),
+  n("d_rgc", 1, 19, "dec", "¿Contesta y deja fecha?"),
+  n("d_int", 2, 19, "dec", "¿Quedan intentos?"),
+  n("rg_esp", 2, 18, "esp", "1 hora · día siguiente", { s: "Siguiente intento" }),
+  n("rg_link", 1, 20, "wa", "Link para elegir otra hora", { logos: ["whatsapp"], ref: "g_link" }),
+  n("d_rgel", 1, 21, "dec", "¿Elige en 24 horas?"),
+  n("rg_sem", 1, 22, "llam", "La llama de nuevo", { s: "Al día siguiente y la semana siguiente", ref: ["g_llama", "g_sem"] }),
+  n("d_sem", 1, 23, "dec", "¿Agenda?"),
+
+  // ── Remarketing ──
+  n("rmk", 0, 24, "acc", "Pasa a Remarketing", { s: "Los mensajes usan lo que ya sabe de él", ic: "ciclo", ref: ["rm_in", "rm_in2"], est: "propuesta" }),
+  n("rmk_wa", -1, 25, "wa", "4 WhatsApp en 3 semanas", { s: "Video · caso real · precio especial · vence", logos: ["whatsapp"], ref: ["rm1", "rm3", "rm5a", "rm5"] }),
+  n("rmk_mail", 1, 25, "mail", "5 correos en 3 semanas", { s: "Dolor · educar · caso real · precio especial · vence", logos: ["gmail"], ref: ["rmc1", "rmc2", "rmc3", "rmc4", "rmc5"] }),
+  n("rmk_ads", 2, 25, "acc", "Anuncios solo para esta lista", { s: "Caso real y precio especial", logos: ["instagram", "facebook"], ref: "rm_meta" }),
+  n("d_rmk", 0, 26, "dec", "¿Responde, agenda o vuelve a la página?"),
+  n("nut", 0, 27, "wa", "Nutrición Neisstech", { s: "Una solución distinta cada mes, por WhatsApp y correo", logos: ["whatsapp", "gmail"], ref: ["rm6", "rmc6"] }),
+  n("d_nut", 0, 28, "dec", "¿Responde?"),
+  n("d_6", 0, 29, "dec", "¿Van 6 meses?"),
+  n("esp_mes", 1, 29, "esp", "1 mes"),
+  n("x_fin", 0, 30, "fin", "Cerrado", { s: "Lo retoma Sofía más adelante", tono: "x", ref: "sinresp" }),
+  n("ev_baja", 2, 27, "ev", "Pide no recibir más", { ref: ["rm_no", "rmc_no"] }),
+  n("x_baja", 2, 28, "fin", "Nadie le escribe más", { tono: "x" }),
 ];
 
-// [desde, hasta, etiqueta]. Las que cruzan de un embudo a otro son flechas normales: el diagrama es uno solo.
 export const FLECHAS = [
-  // Campaña
-  ["c_ini", "c_pag"], ["c_pag", "c_dform"], ["c_dform", "c_lead", "Sí"], ["c_dform", "c_nodatos", "No"], ["c_lead", "c_llama"],
-  ["c_llama", "c_dcont"], ["c_dcont", "c_dquien", "Sí"], ["c_dcont", "s_wa", "No"],
-  ["c_dquien", "c_conv", "Sí"], ["c_dquien", "c_otra", "No"], ["c_otra", "c_2c"], ["c_2c", "c_conv", "sigue con quien contestó"],
-  ["c_2c", "c_esporig", "el contacto original"], ["c_esporig", "c_llama", "lo llama"],
-  ["c_conv", "c_dreu"], ["c_dreu", "c_ofrece", "Sí"], ["c_dreu", "c_dint", "No"],
-  ["c_dint", "c_dcomo", "Sí, pero no ahora"], ["c_dint", "c_dpq", "No"],
-  ["c_dcomo", "c_prog", "Que lo llamen otro día"], ["c_dcomo", "c_dpunto", "Por WhatsApp"], ["c_dcomo", "c_esp24", "No decide"], ["c_dcomo", "c_hum", "Con una persona"],
-  ["c_prog", "c_espprog"], ["c_espprog", "c_llama", "llamada que pidió"],
-  ["c_dpunto", "c_wa1", "Recién empezaban"], ["c_dpunto", "c_wa2", "Contó qué necesita"], ["c_dpunto", "c_wa3", "Hablaron de la reunión"], ["c_dpunto", "c_wa4", "Pidió información"],
-  ["c_wa1", "c_dwa"], ["c_wa2", "c_dwa"], ["c_wa3", "c_dwa"], ["c_wa4", "c_dwa"],
-  ["c_dwa", "c_conv", "Sí"], ["c_dwa", "c_espwa", "No"], ["c_espwa", "k_in"],
-  ["c_esp24", "c_retoma"], ["c_retoma", "c_davanza"], ["c_davanza", "c_conv", "Sí"], ["c_davanza", "c_d3", "No"],
-  ["c_d3", "c_esp24", "Sí"], ["c_d3", "k_in", "No"],
-  ["c_dpq", "c_qcambio", "No es el momento"], ["c_dpq", "c_nocal", "No califica"], ["c_dpq", "c_nocont", "Que no lo contacten"],
-  ["c_qcambio", "c_dmas"], ["c_dmas", "c_prog", "Sí"], ["c_dmas", "k_solo", "No"],
-  ["c_ofrece", "c_dsirve"], ["c_dsirve", "c_datos", "Sí"], ["c_dsirve", "c_dotro", "No"], ["c_dsirve", "c_link", "Prefiere elegir él"],
-  ["c_dotro", "c_ofrece", "Sí, el siguiente"], ["c_dotro", "c_link", "No"],
-  ["c_link", "c_delige"], ["c_delige", "c_reserva", "Sí"], ["c_delige", "r_ll24", "No"],
-  ["c_datos", "c_reserva"], ["c_reserva", "c_conf"],
-  ["c_conf", "c_esp1d"], ["c_esp1d", "c_rec1"], ["c_rec1", "c_dnp1"], ["c_dnp1", "r_link", "Sí"], ["c_dnp1", "c_esp30", "No"],
-  ["c_esp30", "c_rec30"], ["c_rec30", "c_dnp30"], ["c_dnp30", "r_link", "Sí"], ["c_dnp30", "c_dresp30", "No"],
-  ["c_dresp30", "c_dcon", "Sí"], ["c_dresp30", "c_rec5", "No"], ["c_rec5", "c_dcon"],
-  ["c_dcon", "c_ok", "Sí"], ["c_dcon", "c_ya", "No"], ["c_ya", "c_dtarde"], ["c_dtarde", "c_ok", "Sí"], ["c_dtarde", "r_esp15", "No"],
-  ["c_evpreg", "c_resp"], ["c_resp", "c_sigue"], ["c_evcan", "r_esp15", "canceló"],
-
-  // WhatsApp directo
-  ["w_ini", "w_ddijo"], ["w_ddijo", "w_dque", "Sí"], ["w_ddijo", "w_preg", "No"], ["w_preg", "w_dresp"],
-  ["w_dresp", "w_dque", "Sí"], ["w_dresp", "w_esp", "No"], ["w_esp", "w_dveces"], ["w_dveces", "w_preg", "Sí, lo retoma"], ["w_dveces", "k_solo", "No"],
-  ["w_dque", "c_conv", "Solución con campaña"], ["w_dque", "w_cat", "Otra solución"], ["w_dque", "w_cons", "Consultoría"],
-  ["w_dque", "w_dsimple", "Pide cotización"], ["w_dque", "w_per", "Ya es cliente"], ["w_dque", "w_otro", "No es cliente"],
-  ["w_dsimple", "w_ejec", "Sí"], ["w_dsimple", "w_min", "No"], ["w_min", "w_reu"], ["w_cat", "w_reu"], ["w_cons", "w_reu"],
-  ["w_reu", "w_dacepta"], ["w_dacepta", "c_ofrece", "Sí"], ["w_dacepta", "w_dmas", "No"],
-  ["w_dmas", "w_prog", "Sí"], ["w_dmas", "k_solo", "No"], ["w_prog", "w_reu", "lo retoma"],
-
+  // Entradas
+  ["e_ads", "d_form"], ["d_form", "lead", "Sí"], ["d_form", "x_noform", "No"],
+  ["e_wa", "d_waque"], ["d_waque", "x_cli", "Ya es cliente"], ["d_waque", "x_otro", "No es cliente"], ["d_waque", "x_cot", "Cotización simple"],
+  ["d_waque", "conv", "Una solución de Neisstech", { s: "b", e: "l" }],
+  // Primer contacto
+  ["lead", "llama"], ["llama", "d_cont"], ["d_cont", "d_quien", "Sí"], ["d_cont", "snc_wa", "No"],
+  ["d_quien", "conv", "Sí"], ["d_quien", "otra", "No"], ["otra", "conv", "sigue con él", { s: "b", e: "l" }], ["otra", "esp10", "el contacto original"], ["esp10", "llama", "", { s: "t", e: "l" }],
   // Si no contesta
-  ["s_wa", "s_esp1"], ["s_esp1", "s_ll2"], ["s_ll2", "s_d1"], ["s_d1", "c_conv", "Sí"], ["s_d1", "s_espdia", "No"],
-  ["s_espdia", "s_lldia"], ["s_lldia", "s_d2"], ["s_d2", "c_conv", "Sí"], ["s_d2", "s_dnum", "No"],
-  ["s_dnum", "s_num", "Sí"], ["s_dnum", "s_ddia", "No"],
-  ["s_ddia", "s_mail", "Día 3"], ["s_ddia", "s_wa5", "Día 5"], ["s_ddia", "s_dresp", "Otro día"], ["s_mail", "s_dresp"], ["s_wa5", "s_dresp"],
-  ["s_dresp", "s_dhora", "Sí"], ["s_dresp", "s_d7", "No"], ["s_dhora", "c_prog", "Sí"], ["s_dhora", "c_conv", "No, sigue por chat"],
-  ["s_d7", "s_espdia", "No, otro día"], ["s_d7", "k_in", "Sí"],
-
+  ["snc_wa", "snc_esp"], ["snc_esp", "snc_ll"], ["snc_ll", "d_snc"], ["d_snc", "conv", "Sí", { s: "l", e: "r" }], ["d_snc", "d_7", "No"],
+  ["d_7", "snc_esp", "No, otro día", { s: "t", e: "r" }], ["d_7", "rmk", "Sí", { s: "r", e: "r" }],
+  // Conversación
+  ["conv", "d_reu"], ["d_reu", "ofrece", "Sí"], ["d_reu", "d_inter", "No"],
+  ["d_inter", "d_como", "Sí, pero no ahora"], ["d_inter", "d_pq", "No"],
+  ["d_como", "prog", "Que lo llamen otro día"], ["prog", "llama", "lo llama", { s: "t", e: "l" }],
+  ["d_como", "segwa", "Por WhatsApp o no decide"], ["segwa", "d_segwa"], ["d_segwa", "conv", "Sí", { s: "r", e: "l" }], ["d_segwa", "rmk", "No", { s: "b", e: "l" }],
+  ["d_pq", "x_hum", "Pide una persona", { s: "t", e: "r" }], ["d_pq", "x_no", "No califica"], ["d_pq", "nut", "No es el momento", { s: "b", e: "l" }],
+  // Agenda
+  ["ofrece", "d_sirve"], ["d_sirve", "reserva", "Sí"], ["d_sirve", "link", "No"], ["link", "d_elige"], ["d_elige", "reserva", "Sí", { s: "l", e: "r" }], ["d_elige", "rg_sem", "No", { s: "r", e: "r" }],
+  // Antes de la reunión
+  ["reserva", "conf"], ["conf", "rec"], ["rec", "d_np"], ["d_np", "d_con", "No"], ["d_np", "rg_link", "Sí", { s: "r", e: "l" }],
+  ["ev_can", "rg_ll", "", { s: "b", e: "t" }],
+  // Reunión
+  ["d_con", "ok", "Sí"], ["d_con", "rg_ll", "No"],
   // Reagendar
-  ["r_esp15", "r_ll"], ["r_ll", "r_dc"], ["r_dc", "r_dfecha", "Sí"], ["r_dc", "r_dint", "No"],
-  ["r_dint", "r_esp60", "El de 15 minutos"], ["r_dint", "r_espman", "El de 1 hora"], ["r_dint", "r_link", "El del día siguiente"],
-  ["r_esp60", "r_ll", "vuelve a llamar"], ["r_espman", "r_ll", "vuelve a llamar"],
-  ["r_dfecha", "c_conf", "Sí"], ["r_dfecha", "r_dsigue", "No"], ["r_dsigue", "c_prog", "Sí, más adelante"], ["r_dsigue", "k_solo", "No"],
-  ["r_link", "r_esp24"], ["r_esp24", "r_delige"], ["r_delige", "c_conf", "Sí"], ["r_delige", "r_ll24", "No"],
-  ["r_ll24", "r_dc24"], ["r_dc24", "c_conf", "Sí"], ["r_dc24", "r_espsem", "No"],
-  ["r_espsem", "r_llsem"], ["r_llsem", "r_dcsem"], ["r_dcsem", "c_conf", "Sí"], ["r_dcsem", "r_wasem", "No contesta"],
-  ["r_wasem", "r_dwasem"], ["r_dwasem", "r_dfecha", "Sí"], ["r_dwasem", "k_in", "No"],
-
-  // Remarketing · WhatsApp
-  ["k_in", "k_aj", "WhatsApp"], ["k_in", "m_e1", "si tiene correo"], ["k_solo", "k_nut", "WhatsApp"], ["k_solo", "m_nut", "si tiene correo"],
-  ["k_aj", "k_e2"], ["k_aj", "k_ads", "en paralelo"], ["k_ads", "k_dads"], ["k_dads", "c_llama", "Sí"], ["k_dads", "k_adsfin", "No"],
-  ["k_e2", "k_m1"], ["k_m1", "k_d1"], ["k_d1", "k_resp", "Sí"], ["k_d1", "k_e9", "No"],
-  ["k_e9", "k_m2"], ["k_m2", "k_d2"], ["k_d2", "k_resp", "Sí"], ["k_d2", "k_e16", "No"],
-  ["k_e16", "k_m3"], ["k_m3", "k_d3"], ["k_d3", "c_ofrece", "Sí"], ["k_d3", "k_e21", "No"],
-  ["k_e21", "k_m4"], ["k_m4", "k_d4"], ["k_d4", "c_ofrece", "Sí"], ["k_d4", "k_nut", "No"],
-  ["k_resp", "k_dque"], ["k_dque", "c_conv", "Le interesa"], ["k_dque", "c_prog", "Más adelante"], ["k_dque", "k_nut", "No le interesa"],
-  ["k_nut", "k_dn"], ["k_dn", "c_conv", "Sí"], ["k_dn", "k_d6", "No"], ["k_d6", "k_emes", "No"], ["k_d6", "k_fin", "Sí"], ["k_emes", "k_nut", "el mes siguiente"],
-  ["k_ev", "k_baja"],
-
-  // Remarketing · Correo
-  ["m_e1", "m_r1"], ["m_r1", "m_como", "Sí"], ["m_r1", "m_e2", "No"],
-  ["m_e2", "m_r2"], ["m_r2", "m_como", "Sí"], ["m_r2", "m_e3", "No"],
-  ["m_e3", "m_r3"], ["m_r3", "m_como", "Sí"], ["m_r3", "m_e4", "No"],
-  ["m_e4", "m_r4"], ["m_r4", "m_como", "Sí"], ["m_r4", "m_e5", "No"],
-  ["m_e5", "m_r5"], ["m_r5", "m_como", "Sí"], ["m_r5", "m_nut", "No"],
-  ["m_como", "c_conf", "Agenda con el botón"], ["m_como", "c_conv", "Responde"], ["m_como", "c_llama", "Ve el video 2 veces"], ["m_como", "m_baja", "Se da de baja"],
-  ["m_nut", "m_rn"], ["m_rn", "m_como", "Sí"], ["m_rn", "m_d6", "No"], ["m_d6", "m_emes", "No"], ["m_d6", "m_fin", "Sí"], ["m_emes", "m_nut", "el mes siguiente"],
+  ["rg_ll", "d_rgc"], ["d_rgc", "reserva", "Sí", { s: "l", e: "r" }], ["d_rgc", "d_int", "No"], ["d_int", "rg_esp", "Sí"], ["rg_esp", "rg_ll", "vuelve a llamar"],
+  ["d_int", "rg_link", "No", { s: "b", e: "r" }], ["rg_link", "d_rgel"], ["d_rgel", "reserva", "Sí", { s: "l", e: "r" }], ["d_rgel", "rg_sem", "No"],
+  ["rg_sem", "d_sem"], ["d_sem", "reserva", "Sí", { s: "l", e: "r" }], ["d_sem", "rmk", "No", { s: "b", e: "r" }],
+  // Remarketing
+  ["rmk", "rmk_wa", "WhatsApp"], ["rmk", "rmk_mail", "si tiene correo"], ["rmk", "rmk_ads", "en paralelo", { s: "r", e: "t" }],
+  ["rmk_wa", "d_rmk", "", { s: "b", e: "l" }], ["rmk_mail", "d_rmk", "", { s: "b", e: "r" }], ["rmk_ads", "d_rmk", "", { s: "b", e: "r" }],
+  ["d_rmk", "conv", "Sí", { s: "l", e: "l" }], ["d_rmk", "nut", "No"],
+  ["nut", "d_nut"], ["d_nut", "conv", "Sí", { s: "l", e: "l" }], ["d_nut", "d_6", "No"], ["d_6", "esp_mes", "No"], ["esp_mes", "nut", "el mes siguiente", { s: "t", e: "r" }], ["d_6", "x_fin", "Sí"],
+  ["ev_baja", "x_baja"],
 ];
 
-// Lo que significa cada forma (la leyenda y el panel lo usan)
 export const FORMAS = {
-  ini: "Inicio", fin: "Fin", acc: "Acción", llam: "Llamada de María", dec: "Decisión", esp: "Espera", wa: "WhatsApp que sale", mail: "Correo que sale",
+  ini: "Entrada", fin: "Fin", acc: "Acción", llam: "Llamada de María", dec: "Decisión", esp: "Espera", wa: "WhatsApp que sale", mail: "Correo que sale",
   ev: "Puede pasar en cualquier momento",
 };
