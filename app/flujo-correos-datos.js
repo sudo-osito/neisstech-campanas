@@ -49,21 +49,22 @@ export const CORREOS = {
   "pd": "P.D. Eliges el horario tú, en un minuto, desde el botón."
  },
  "rmk-correo3-caso-real": {
-  "asunto": "Tu operador no es grúa",
-  "preheader": "Si en tu planta alguien carga a mano, esto es para ti.",
+  "asunto": "¿Cuánto te cuesta tener la línea parada 33 días?",
+  "preheader": "Eso es lo que puede costarte una sola carga mal levantada.",
   "foto": "https://www.neisstech.com/cdn/shop/t/34/assets/rmk-a-mano.jpg?v=2",
   "foto_alt": "Operador levantando a mano",
-  "titular": "Tu operador no es grúa.",
+  "titular": "Una carga mal levantada te puede parar la línea un mes.",
   "cuerpo": [
    "Hola Juan,",
-   "Una lesión musculoesquelética deja la operación detenida un promedio de 33 días.",
-   "Cada vez que alguien de tu equipo levanta a mano bobinas, sacos, tambores o cualquier insumo, tu empresa asume ese riesgo: una licencia, un puesto vacío en plena producción y, si la carga pasa los 25 kg, una multa de hasta 60 UTM.",
-   "Con un Hovmand tu operador solo guía la carga: el equipo la levanta, la gira y la deja donde va, de forma segura y eficiente.",
-   "Te lo mostramos en una reunión cortita con uno de nuestros ejecutivos."
+   "Si mañana alguien de tu equipo se lesiona levantando una carga, no solo pierdes a una persona: pierdes producción.",
+   "Una lesión musculoesquelética deja la operación detenida un promedio de <b>33 días</b>. Súmale la licencia, el reemplazo que no conoce el puesto y, si la carga pasaba los 25 kg, una multa de hasta <b>60 UTM</b>.",
+   "Lo peor es que ese riesgo ya está hoy en tu planta, cada vez que alguien mueve a mano bobinas, sacos, tambores o cualquier insumo. Y se puede evitar.",
+   "Con un Hovmand tu operador mueve la carga sin levantarla, de manera segura y eficiente.",
+   "Conversemos antes de que pase."
   ],
   "boton": "Conversemos",
   "url": "https://www.neisstech.com/pages/agenda?c=CODIGO",
-  "pd": "P.D. ¿Cuántas veces al día se levanta algo a mano en tu planta? Esa es la cuenta que vale la pena hacer."
+  "pd": "P.D. Cada día que se sigue cargando a mano es un día más de riesgo para tu operación."
  },
  "rmk-correo4-precio-especial": {
   "asunto": "Tienes un precio especial",
