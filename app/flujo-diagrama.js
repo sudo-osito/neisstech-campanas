@@ -113,7 +113,7 @@ export function slideDiagrama(P, opts = {}) {
 
   // Cartas que se ven como lo que son (10-dic, Max): llamada, chat de WhatsApp, correo, pregunta, espera, final
   // Lo que de verdad sale (para la vista previa de la carta): el texto del WhatsApp o el asunto del correo
-  const previa = (nd) => { for (const p of nd.refs) { const t = p.wa?.texto || p.variantes?.[0]?.texto || (nd.k === "wa" ? p.msg : "") ; if (t) return t; } return ""; };
+  const previa = (nd) => { if (nd.msg) return nd.msg; for (const p of nd.refs) { const t = p.wa?.texto || p.variantes?.[0]?.texto || (nd.k === "wa" ? p.msg : "") ; if (t) return t; } return ""; };
   const asuntoReal = (nd) => { for (const p of nd.refs) { const a = p.correo?.asunto || (p.serie && p.serie[0]?.correo?.asunto); if (a) return a; } return ""; };
   const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   const VISTA = {
