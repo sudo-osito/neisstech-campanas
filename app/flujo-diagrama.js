@@ -153,8 +153,6 @@ export function slideDiagrama(P, opts = {}) {
     const libre = () => V.clientWidth - (Pn.hidden ? 0 : 520);
     const aplicar = (suave) => { W.style.transition = suave ? "transform .5s cubic-bezier(.2,.7,.2,1)" : "none"; W.style.transform = `translate(${est.x}px,${est.y}px) scale(${est.k})`;
       W.classList.toggle("lejos", est.k < 0.42);
-      // El nombre de la etapa acompaña al moverse: queda pegado al borde izquierdo
-      const izq = Math.max(0, -est.x / est.k + 12); W.querySelectorAll(".dg-etapa-t").forEach((t) => (t.style.transform = `translateX(${izq}px)`));
       if (opts.recordar) try { sessionStorage.setItem(opts.recordar, JSON.stringify({ x: est.x, y: est.y, k: est.k })); } catch {}
       MV.style.cssText = `left:${-est.x / est.k * MS}px;top:${-est.y / est.k * MS}px;width:${V.clientWidth / est.k * MS}px;height:${V.clientHeight / est.k * MS}px`; };
     const ARR = 90, ABA = 20;

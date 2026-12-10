@@ -22,12 +22,17 @@ const etiq = (t) => ({ w: Math.ceil(anchoTxt(t, 12.5) + 18), h: 22 });
 export function calcularLayout({ NODOS, FLECHAS, ETAPAS, BLOQUES }) {
   const COLW = 432, FILA = 216, IZQ = 432, TOPE_ADS = 576, ARR = 72 + TOPE_ADS;   // arriba queda la franja de los anuncios de la campaña   // múltiplos de la grilla (12): los centros caen justo en una celda y las rectas salen rectas   // IZQ: espacio a la izquierda para los nombres de las etapas
   const cMin = Math.min(...NODOS.map((n) => n.c)), cMax = Math.max(...NODOS.map((n) => n.c)), rMax = Math.max(...NODOS.map((n) => n.r));
-  const X = (c) => IZQ + (c - cMin) * COLW, Y = (r) => ARR + r * FILA;
+  // Cada fila mide lo que necesita su carta más alta (múltiplo de 12, para que los centros caigan en la grilla): las cartas con mucha
+    // descripción no se montan sobre la fila de abajo
+    const ALTO = Array.from({ length: rMax + 2 }, () => FILA), MED = {};
+    for (const n of NODOS) { const m = (MED[n.id] = medir(n)); ALTO[n.r] = Math.max(ALTO[n.r], Math.ceil((m.h + 96) / 24) * 24); }
+    const INI = [ARR]; for (let r = 0; r <= rMax + 1; r++) INI.push(INI[r] + ALTO[r]);
+    const X = (c) => IZQ + (c - cMin) * COLW, Y = (r) => INI[Math.max(0, Math.min(r, rMax + 1))], FY = (r) => ALTO[r] ?? FILA;
   const nodos = {};
-  for (const n of NODOS) { const m = medir(n); nodos[n.id] = { x: Math.round(X(n.c) + (COLW - m.w) / 2), y: Math.round(Y(n.r) + (FILA - m.h) / 2), w: m.w, h: m.h }; }
+  for (const n of NODOS) { const m = MED[n.id]; nodos[n.id] = { x: Math.round(X(n.c) + (COLW - m.w) / 2), y: Math.round(Y(n.r) + (FY(n.r) - m.h) / 2), w: m.w, h: m.h }; }
   const W = X(cMax + 1) + 120, H = Y(rMax + 1) + 80;
-  const etapas = ETAPAS.map((e) => ({ ...e, y: Y(e.r0), h: (e.r1 - e.r0 + 1) * FILA }));
-  const bloques = BLOQUES.map((b) => ({ ...b, x: X(b.c0) + 12, y: Y(b.r0) + 8, w: (b.c1 - b.c0 + 1) * COLW - 24, h: (b.r1 - b.r0 + 1) * FILA - 16 }));
+  const etapas = ETAPAS.map((e) => ({ ...e, y: Y(e.r0), h: Y(e.r1 + 1) - Y(e.r0) }));
+  const bloques = BLOQUES.map((b) => ({ ...b, x: X(b.c0) + 12, y: Y(b.r0) + 8, w: (b.c1 - b.c0 + 1) * COLW - 24, h: Y(b.r1 + 1) - Y(b.r0) - 16 }));
 
   // ── Grilla del enrutador ──
   const C = 12, GW = Math.ceil(W / C), GH = Math.ceil(H / C);
@@ -51,7 +56,7 @@ export function calcularLayout({ NODOS, FLECHAS, ETAPAS, BLOQUES }) {
   }
   const punto = (q, lado) => [[q.x + q.w, q.y + q.h / 2], [q.x + q.w / 2, q.y + q.h], [q.x, q.y + q.h / 2], [q.x + q.w / 2, q.y]][lado];
   // El puerto se corre al centro exacto de la celda de la forma (columna y fila), para que las flechas del camino sean rectas
-  const alinear = ([x, y], id) => { const n = ND[id], cx = X(n.c) + COLW / 2, cy = Y(n.r) + FILA / 2; return [Math.abs(x - cx) < 2 ? cx : x, Math.abs(y - cy) < 2 ? cy : y]; };
+  const alinear = ([x, y], id) => { const n = ND[id], cx = X(n.c) + COLW / 2, cy = Y(n.r) + FY(n.r) / 2; return [Math.abs(x - cx) < 2 ? cx : x, Math.abs(y - cy) < 2 ? cy : y]; };
   function ruta(pa, la, pb, lb, dest) {
     const fa = [pa[0] + DX[la] * 24, pa[1] + DY[la] * 24], fb = [pb[0] + DX[lb] * 24, pb[1] + DY[lb] * 24];
     const s = [Math.round(fa[0] / C), Math.round(fa[1] / C)], t = [Math.round(fb[0] / C), Math.round(fb[1] / C)], dFin = (lb + 2) % 4;
