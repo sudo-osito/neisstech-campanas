@@ -11,7 +11,9 @@ function medir(nd) {
   // decisión con signo de pregunta. Las cartas ricas son más anchas y llevan su cabecera: aquí se reserva ese alto.
   if (k === "dec") { const ls = lineas(nd.t, 170, TT), tw = Math.max(...ls.map((l) => anchoTxt(l, TT))), th = ls.length * LT + 34;
     const w = Math.max(210, Math.ceil(tw / 0.54)), h = Math.max(130, Math.ceil(th / (1 - tw / w) + 28)); return { w, h }; }
-  const RICA = { llam: [300, 74], wa: [300, 58], mail: [300, 70] }[k];
+  // vista: llamada_wa (mitad llamada, mitad chat), calendario (agenda), reserva (invitación confirmada); wa y mail llevan una vista previa
+  const RICA = nd.vista === "llamada_wa" ? [340, 118] : nd.vista === "calendario" ? [300, 112] : nd.vista === "reserva" ? [300, 92]
+    : { llam: [300, 74], wa: [300, 110], mail: [300, 96] }[k];
   if (RICA) { const W = RICA[0], tl = lineas(nd.t, W - 64, TT).length, sl = nd.s ? lineas(nd.s, W - 64, TS).length : 0;
     return { w: W, h: Math.ceil(RICA[1] + 34 + tl * LT + (sl ? 4 + sl * LS : 0)) }; }
   const W = nd.grande ? 300 : { ini: 260, fin: 250, esp: 240, ev: 250 }[k] || 270;

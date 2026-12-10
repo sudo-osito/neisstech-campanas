@@ -54,12 +54,12 @@ const ICK = { llam: "fono", esp: "reloj", ev: "rayo" };
 
 function forma(n, q, f, s) {
   const { x, y, w, h } = q, r = h / 2, st = `fill="${f}" stroke="${s}"`;
-  switch (n.k) {
+  switch (n.vista ? "rica" : n.k) {
     case "ini": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(r, 40)}" ${st} stroke-width="3"/>`;
     case "fin": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${st}/>`;
     case "dec": return `<path d="M${x + w / 2} ${y}L${x + w} ${y + h / 2}L${x + w / 2} ${y + h}L${x} ${y + h / 2}Z" ${st}/>`;
     case "esp": return `<path d="M${x} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x}Z" ${st}/>`;
-    case "wa": case "mail": case "llam": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#fff" stroke="${s}" stroke-width="2.4"/>`;
+    case "wa": case "mail": case "llam": case "rica": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#fff" stroke="${s}" stroke-width="2.4"/>`;
     case "ev": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" ${st}/><rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${h - 10}" rx="14" fill="none" stroke="${s}" stroke-dasharray="5 4"/>`;
     default: return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" ${st}/>`;
   }
@@ -112,17 +112,34 @@ export function slideDiagrama(P, opts = {}) {
   const est = { sel: null, x: 0, y: 0, k: 0.3, ley: false, ...(opts.vistaInicial || {}) };
 
   // Cartas que se ven como lo que son (10-dic, Max): llamada, chat de WhatsApp, correo, pregunta, espera, final
+  // Lo que de verdad sale (para la vista previa de la carta): el texto del WhatsApp o el asunto del correo
+  const previa = (nd) => { for (const p of nd.refs) { const t = p.wa?.texto || p.variantes?.[0]?.texto || (nd.k === "wa" ? p.msg : "") ; if (t) return t; } return ""; };
+  const asuntoReal = (nd) => { for (const p of nd.refs) { const a = p.correo?.asunto || (p.serie && p.serie[0]?.correo?.asunto); if (a) return a; } return ""; };
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const VISTA = {
+    llamada_wa: () => `<span class="dg-split"><span class="dg-sp-l"><span class="dg-av mini">M<i></i></span><b>En llamada</b><small>02:14</small><span class="dg-ondas"><i></i><i></i><i></i><i></i><i></i></span></span>
+      <span class="dg-sp-r"><span class="dg-sp-h">${marca("whatsapp", 14)}<b>WhatsApp</b></span><i class="in"></i><i class="out"></i><i class="in c"></i></span></span>`,
+    calendario: () => { const hoy = new Date(), dias = ["L", "M", "M", "J", "V"];
+      return `<span class="dg-cal"><span class="dg-cal-h">${ico("agenda", 13)}<b>${MESES[hoy.getMonth()]}</b><small>horarios libres</small></span>
+        <span class="dg-cal-d">${dias.map((d, i) => `<i class="${i === 2 ? "on" : ""}"><small>${d}</small>${10 + i}</i>`).join("")}</span>
+        <span class="dg-cal-t"><i>9:00</i><i class="on">10:00</i><i>11:30</i><i>15:00</i></span></span>`; },
+    reserva: () => `<span class="dg-res">${marca("meet", 26)}<span><b>Reunión con un ejecutivo</b><small>Invitación enviada a su correo</small></span><i>✓</i></span>`,
+  };
   const RICO = {
     llam: (nd) => `<span class="dg-call"><span class="dg-av">M<i></i><i></i></span><span class="dg-cw"><b>María · Neisstech</b><small>${ico("fono", 11)} Llamando…</small></span><span class="dg-cb"><i class="no">${ico("fono", 13)}</i><i class="si">${ico("fono", 13)}</i></span></span>`,
-    wa: () => `<span class="dg-wah">${marca("whatsapp", 18)}<b>María · Neisstech</b><small>en línea</small></span>`,
-    mail: () => `<span class="dg-mh">${marca("gmail", 18)}<b>Correo de María</b><small>Para: el cliente</small></span>`,
+    wa: () => `<span class="dg-wah">${marca("whatsapp", 18)}<b>WhatsApp</b><small>María · Neisstech</small></span>`,
+    mail: () => `<span class="dg-mh">${marca("gmail", 18)}<b>Correo</b><small>De María · Neisstech</small></span>`,
   };
   const SIMB = { dec: `<span class="dg-sim q">?</span>`, esp: `<span class="dg-sim t">⌛</span>`, ev: `<span class="dg-sim ev">${ico("rayo", 18)}</span>`,
     fin: (nd) => `<span class="dg-sim f ${nd.tono || "n"}">${nd.tono === "ok" ? "✓" : nd.tono === "x" ? "✕" : "⚑"}</span>` };
   const nodoHTML = (nd) => { const q = nd.q, e = estDe(nd), [, s] = tinta(nd), icK = nd.ic || (nd.k === "ev" || nd.k === "esp" || nd.k === "dec" || nd.k === "fin" ? null : ICK[nd.k]);
-    if (RICO[nd.k]) { const burbuja = nd.k === "wa" ? `<span class="dg-bub"><b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}<em>✓✓</em></span>`
-        : nd.k === "mail" ? `<span class="dg-mb"><small>Asunto</small><b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>`
-        : `<span class="dg-ct"><b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>`;
+    const texto = `<span class="dg-ct"><b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>`;
+    if (nd.vista && VISTA[nd.vista]) return `<button class="dg-n rica v-${nd.vista}${e !== "activo" ? " prop" : ""}" data-n="${nd.id}" style="left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;--s:${s}">
+        ${VISTA[nd.vista](nd)}${texto}${ETQ[e] ? `<em class="dg-e ${e}">${ETQ[e]}</em>` : ""}</button>`;
+    if (RICO[nd.k]) { const pv = previa(nd), as = asuntoReal(nd);
+      const burbuja = nd.k === "wa" ? `${texto}<span class="dg-chat">${pv ? `<span class="dg-bub"><span>${esc(pv)}</span><em>✓✓</em></span>` : `<span class="dg-bub vacia"><i></i><i></i><em>✓✓</em></span>`}</span>`
+        : nd.k === "mail" ? `${texto}<span class="dg-inbox">${marca("gmail", 14)}<b>María</b><span>${esc(as || "Asunto del correo")}</span></span>`
+        : texto;
       const extra = nd.logos?.filter((l) => !(nd.k === "wa" && l === "whatsapp") && !(nd.k === "mail" && l === "gmail")).map((l) => marca(l, 16)).join("") || "";
       return `<button class="dg-n rica k-${nd.k}${e !== "activo" ? " prop" : ""}" data-n="${nd.id}" style="left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;--s:${s}">
         ${RICO[nd.k](nd)}${burbuja}${extra ? `<span class="dg-xl">${extra}</span>` : ""}${ETQ[e] ? `<em class="dg-e ${e}">${ETQ[e]}</em>` : ""}</button>`; }
