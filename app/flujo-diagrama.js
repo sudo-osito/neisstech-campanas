@@ -177,6 +177,7 @@ export function slideDiagrama(P, opts = {}) {
         ${nd.sal.length ? `<h4>${nd.k === "dec" ? "Respuestas posibles" : "Después"}</h4>${nd.sal.map((f) => fila(f, true)).join("")}` : ""}
         ${nd.ent.length ? `<h4>Llega desde</h4>${nd.ent.map((f) => fila(f, false)).join("")}` : ""}
         ${nd.refs.length ? `<h4>Qué pasa aquí</h4>${nd.refs.map((p) => detalle(p, nd, nd.refs.length > 1)).join("")}` : ""}
+        ${nd.notas?.length ? `<h4>María también tiene en cuenta</h4><ul class="fl-q">${nd.notas.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
         ${prueba && llamar ? `<h4>¿Lo probamos?</h4><button class="fl-go" data-llamar="${prueba.prueba.caso}">${icon("fono", 18)} Que María me llame</button><div class="fl-res2"></div>` : ""}`;
       Pn.querySelector(".fl-x").onclick = (ev) => { ev.stopPropagation(); seleccionar(null); };
       Pn.querySelectorAll("[data-sel]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); seleccionar(b.dataset.sel, true); }));
