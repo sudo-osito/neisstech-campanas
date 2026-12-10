@@ -59,7 +59,7 @@ function forma(n, q, f, s) {
     case "fin": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${st}/>`;
     case "dec": return `<path d="M${x + w / 2} ${y}L${x + w} ${y + h / 2}L${x + w / 2} ${y + h}L${x} ${y + h / 2}Z" ${st}/>`;
     case "esp": return `<path d="M${x} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x}Z" ${st}/>`;
-    case "wa": case "mail": return `<path d="M${x} ${y + 8}Q${x} ${y} ${x + 8} ${y}H${x + w - 8}Q${x + w} ${y} ${x + w} ${y + 8}V${y + h - 12}C${x + w * 0.72} ${y + h - 30} ${x + w * 0.3} ${y + h + 8} ${x} ${y + h - 10}Z" ${st}/>`;
+    case "wa": case "mail": case "llam": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="#fff" stroke="${s}" stroke-width="2.4"/>`;
     case "ev": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" ${st}/><rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${h - 10}" rx="14" fill="none" stroke="${s}" stroke-dasharray="5 4"/>`;
     default: return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" ${st}/>`;
   }
@@ -111,12 +111,28 @@ export function slideDiagrama(P, opts = {}) {
   const estDe = (nd) => nd.est || (nd.k === "dec" ? "activo" : nd.refs.some((p) => p.est === "propuesta") ? "propuesta" : nd.refs.find((p) => p.est && p.est !== "activo")?.est) || "activo";
   const est = { sel: null, x: 0, y: 0, k: 0.3, ley: false, ...(opts.vistaInicial || {}) };
 
-  const nodoHTML = (nd) => { const q = nd.q, e = estDe(nd), [, s] = tinta(nd), lbl = CAB[nd.k], icK = nd.ic || ICK[nd.k];
+  // Cartas que se ven como lo que son (10-dic, Max): llamada, chat de WhatsApp, correo, pregunta, espera, final
+  const RICO = {
+    llam: (nd) => `<span class="dg-call"><span class="dg-av">M<i></i><i></i></span><span class="dg-cw"><b>María · Neisstech</b><small>${ico("fono", 11)} Llamando…</small></span><span class="dg-cb"><i class="no">${ico("fono", 13)}</i><i class="si">${ico("fono", 13)}</i></span></span>`,
+    wa: () => `<span class="dg-wah">${marca("whatsapp", 18)}<b>María · Neisstech</b><small>en línea</small></span>`,
+    mail: () => `<span class="dg-mh">${marca("gmail", 18)}<b>Correo de María</b><small>Para: el cliente</small></span>`,
+  };
+  const SIMB = { dec: `<span class="dg-sim q">?</span>`, esp: `<span class="dg-sim t">⌛</span>`, ev: `<span class="dg-sim ev">${ico("rayo", 18)}</span>`,
+    fin: (nd) => `<span class="dg-sim f ${nd.tono || "n"}">${nd.tono === "ok" ? "✓" : nd.tono === "x" ? "✕" : "⚑"}</span>` };
+  const nodoHTML = (nd) => { const q = nd.q, e = estDe(nd), [, s] = tinta(nd), icK = nd.ic || (nd.k === "ev" || nd.k === "esp" || nd.k === "dec" || nd.k === "fin" ? null : ICK[nd.k]);
+    if (RICO[nd.k]) { const burbuja = nd.k === "wa" ? `<span class="dg-bub"><b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}<em>✓✓</em></span>`
+        : nd.k === "mail" ? `<span class="dg-mb"><small>Asunto</small><b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>`
+        : `<span class="dg-ct"><b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>`;
+      const extra = nd.logos?.filter((l) => !(nd.k === "wa" && l === "whatsapp") && !(nd.k === "mail" && l === "gmail")).map((l) => marca(l, 16)).join("") || "";
+      return `<button class="dg-n rica k-${nd.k}${e !== "activo" ? " prop" : ""}" data-n="${nd.id}" style="left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;--s:${s}">
+        ${RICO[nd.k](nd)}${burbuja}${extra ? `<span class="dg-xl">${extra}</span>` : ""}${ETQ[e] ? `<em class="dg-e ${e}">${ETQ[e]}</em>` : ""}</button>`; }
+    const sim = SIMB[nd.k] ? (typeof SIMB[nd.k] === "function" ? SIMB[nd.k](nd) : SIMB[nd.k]) : "";
+    const lbl = nd.k === "esp" ? "" : CAB[nd.k];
     const ancho = nd.k === "dec" ? q.w * 0.6 : q.w - 30;
     const arriba = nd.logos?.length ? `<span class="dg-logos">${nd.logos.map((l) => marca(l, nd.grande ? 32 : 22)).join("")}${lbl && !nd.grande ? `<i class="dg-k">${esc(lbl)}</i>` : ""}</span>`
       : lbl || icK ? `<i class="dg-k${lbl ? "" : " solo"}">${icK ? ico(icK, lbl ? 14 : 22) : ""}${lbl ? esc(lbl) : ""}</i>` : "";
     return `<button class="dg-n k-${nd.k}${nd.grande ? " grande" : ""}${e !== "activo" ? " prop" : ""}" data-n="${nd.id}" style="left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;--s:${s}">
-      <span class="dg-in" style="max-width:${ancho}px">${arriba}<b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>
+      <span class="dg-in" style="max-width:${ancho}px">${sim}${arriba}<b>${esc(nd.t)}</b>${nd.s ? `<span>${esc(nd.s)}</span>` : ""}</span>
       ${ETQ[e] ? `<em class="dg-e ${e}">${ETQ[e]}</em>` : ""}</button>`; };
   const svg = () => `<svg class="dg-s" width="${L.W}" height="${L.H}"><defs>${["n", "si", "no", "ci"].map((k) => `<marker id="dg-m-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>`).join("")}</defs>
     <g>${Object.values(N).map((nd) => { const e = estDe(nd), [f, s] = tinta(nd); return `<g class="dg-f${e !== "activo" ? " prop" : ""}" data-f="${nd.id}">${forma(nd, nd.q, f, s)}</g>`; }).join("")}</g>

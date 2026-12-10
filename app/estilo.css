@@ -1701,3 +1701,39 @@ svg.lg { flex: none; display: block; }
 .sl.fl.dg .dg-serie summary { cursor: pointer; padding: 10px 14px; display: flex; gap: 10px; font-size: 14.5px; } .sl.fl.dg .dg-serie summary b { white-space: nowrap; } .sl.fl.dg .dg-serie summary span { color: var(--ink-2); }
 .sl.fl.dg .dg-serie .fl-mail { margin: 0 10px 10px; }
 .sl.fl.dg .dg-serie-ed > summary { cursor: pointer; font: 600 14px var(--body); margin: 0 0 10px; }
+/* Cartas representativas (10-dic): la llamada se ve como llamada, el WhatsApp como chat, el correo como bandeja */
+.sl.fl.dg .dg-n.rica { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; overflow: hidden; border-radius: 18px; padding: 0; }
+.sl.fl.dg .dg-n.rica > * { pointer-events: none; }
+/* Llamada */
+.sl.fl.dg .dg-call { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: linear-gradient(135deg, #0F2A5F, #1D4ED8); color: #fff; }
+.sl.fl.dg .dg-av { position: relative; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #60A5FA, #A78BFA); display: grid; place-items: center; font: 700 17px var(--display); color: #fff; flex: none; }
+.sl.fl.dg .dg-av i { position: absolute; inset: -5px; border-radius: 50%; border: 2px solid rgba(147,197,253,.6); animation: dg-ring 2s ease-out infinite; }
+.sl.fl.dg .dg-av i + i { animation-delay: 1s; }
+@keyframes dg-ring { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
+.sl.fl.dg .dg-cw { display: grid; flex: 1; gap: 1px; } .sl.fl.dg .dg-cw b { font: 600 13.5px var(--body); } .sl.fl.dg .dg-cw small { font-size: 11.5px; color: #BFDBFE; display: flex; gap: 4px; align-items: center; }
+.sl.fl.dg .dg-cb { display: flex; gap: 6px; } .sl.fl.dg .dg-cb i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-style: normal; }
+.sl.fl.dg .dg-cb i.no { background: #EF4444; } .sl.fl.dg .dg-cb i.no svg { transform: rotate(135deg); } .sl.fl.dg .dg-cb i.si { background: #22C55E; }
+.sl.fl.dg .dg-ct { display: grid; gap: 4px; padding: 12px 16px 14px; } .sl.fl.dg .dg-ct b { font: 600 15px/20px var(--body); color: #0F172A; } .sl.fl.dg .dg-ct span { font-size: 12.5px; line-height: 17px; color: #475569; }
+/* WhatsApp */
+.sl.fl.dg .k-wa.rica { background: #EFEAE2; }
+.sl.fl.dg .dg-wah { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #075E54; color: #fff; } .sl.fl.dg .dg-wah b { font: 600 13px var(--body); flex: 1; } .sl.fl.dg .dg-wah small { font-size: 11px; color: #B2DFDB; }
+.sl.fl.dg .dg-bub { position: relative; margin: 10px 12px 12px 22px; background: #D9FDD3; border-radius: 12px 2px 12px 12px; padding: 9px 12px 18px; display: grid; gap: 3px; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+.sl.fl.dg .dg-bub b { font: 600 14.5px/19px var(--body); color: #111B21; } .sl.fl.dg .dg-bub span { font-size: 12.5px; line-height: 17px; color: #3B4A54; }
+.sl.fl.dg .dg-bub em { position: absolute; right: 8px; bottom: 3px; font: 700 10.5px var(--body); font-style: normal; color: #53BDEB; }
+/* Correo */
+.sl.fl.dg .dg-mh { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #F1F3F4; border-bottom: 1px solid #E0E3E7; } .sl.fl.dg .dg-mh b { font: 600 13px var(--body); flex: 1; color: #202124; } .sl.fl.dg .dg-mh small { font-size: 11px; color: #5F6368; }
+.sl.fl.dg .dg-mb { display: grid; gap: 3px; padding: 10px 16px 14px; } .sl.fl.dg .dg-mb small { font: 700 10px var(--body); letter-spacing: .06em; text-transform: uppercase; color: #9AA0A6; }
+.sl.fl.dg .dg-mb b { font: 700 15px/20px var(--body); color: #202124; } .sl.fl.dg .dg-mb span { font-size: 12.5px; line-height: 17px; color: #5F6368; }
+.sl.fl.dg .dg-xl { position: absolute; right: 10px; bottom: 8px; display: flex; gap: 4px; }
+/* Símbolos: pregunta, espera, evento, final */
+.sl.fl.dg .dg-sim { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font: 800 18px var(--display); font-style: normal; margin: 0 auto 2px; }
+.sl.fl.dg .dg-sim.q { background: #D97706; color: #fff; box-shadow: 0 0 0 4px #FDE68A; }
+.sl.fl.dg .dg-sim.t { background: #E2E8F0; font-size: 16px; } .sl.fl.dg .dg-sim.ev { background: #FFE4E6; color: #E11D48; }
+.sl.fl.dg .dg-sim.f.ok { background: #16A34A; color: #fff; } .sl.fl.dg .dg-sim.f.x { background: #DC2626; color: #fff; } .sl.fl.dg .dg-sim.f.n { background: #64748B; color: #fff; font-size: 14px; }
+.sl.fl.dg .fl-w.lejos .dg-call, .sl.fl.dg .fl-w.lejos .dg-wah, .sl.fl.dg .fl-w.lejos .dg-mh { padding-top: 6px; padding-bottom: 6px; }
+.sl.fl.dg .fl-w.lejos .dg-bub b, .sl.fl.dg .fl-w.lejos .dg-ct b, .sl.fl.dg .fl-w.lejos .dg-mb b { font-size: 19px; line-height: 23px; }
+.sl.fl.dg .fl-w.lejos .dg-bub span, .sl.fl.dg .fl-w.lejos .dg-ct span, .sl.fl.dg .fl-w.lejos .dg-mb span { display: none; }
+@media (prefers-reduced-motion: reduce) { .sl.fl.dg .dg-av i { animation: none; opacity: 0; } }
+.sl.fl.dg .dg-n.rica { overflow: visible; } .sl.fl.dg .dg-call, .sl.fl.dg .dg-wah, .sl.fl.dg .dg-mh { border-radius: 16px 16px 0 0; }
+.sl.fl.dg .dg-n.rica .dg-e { top: -11px; z-index: 2; }
+.sl.fl.dg .dg-sim.q { width: 36px; height: 36px; font-size: 22px; }
