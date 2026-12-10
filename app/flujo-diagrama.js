@@ -4,7 +4,7 @@
 // naranjas punteadas = vuelve atrás, saltitos donde una flecha pasa por encima de otra.
 import { esc, icon } from "./ui.js";
 import { logo } from "./logos-redes.js";
-import { NODOS, FLECHAS, FORMAS } from "./flujo-diagrama-datos.js";
+import { NODOS, FLECHAS, FORMAS, BLOQUES } from "./flujo-diagrama-datos.js";
 import { LAYOUT } from "./flujo-diagrama-layout.js";
 import { CASOS } from "./flujo-casos.js";
 
@@ -82,8 +82,15 @@ export function slideDiagrama(P, opts = {}) {
   for (const nd of NODOS) N[nd.id] = { ...nd, q: L.nodos[nd.id], sal: [], ent: [], refs: [].concat(nd.ref || []).map((r) => REF[r]).filter(Boolean) };
   FLECHAS.forEach(([a, b, t], j) => { const g = L.flechas[j], f = { j, a, b, t: t || "", lab: g.lab, saltos: g.saltos || [], pts: g.pts.map((p) => p.slice()) };
     f.pts[0] = alBorde(f.pts[0], N[a].q, N[a].k); f.pts[f.pts.length - 1] = alBorde(f.pts[f.pts.length - 1], N[b].q, N[b].k);
-    f.ciclo = N[b].r < N[a].r || (N[b].r === N[a].r && N[b].c < N[a].c && N[a].k !== "dec" && false);
     f.cls = /^Sí(,|$)/.test(f.t) ? "si" : /^No(,|$)/.test(f.t) ? "no" : ""; FL.push(f); N[a].sal.push(f); N[b].ent.push(f); });
+  // Naranja = vuelve: cierra un ciclo (recorriendo desde las entradas, llega a un paso que todavía está en el camino recorrido),
+  // sube en el diagrama, o sale de un rodeo (Si no contesta, Reagendar) para volver al camino a la misma altura o más arriba.
+  const enBloque = (nd) => BLOQUES.find((k) => nd.c >= k.c0 && nd.c <= k.c1 && nd.r >= k.r0 && nd.r <= k.r1);
+  const pila = new Set(), visto = new Set(), atras = new Set();
+  const dfs = (id) => { visto.add(id); pila.add(id); for (const f of N[id].sal) { if (pila.has(f.b)) atras.add(f.j); else if (!visto.has(f.b)) dfs(f.b); } pila.delete(id); };
+  NODOS.filter((n) => n.k === "ini").concat(NODOS).forEach((n) => !visto.has(n.id) && dfs(n.id));
+  for (const f of FL) { const A = N[f.a], B = N[f.b], ka = enBloque(A);
+    f.ciclo = atras.has(f.j) || B.r < A.r || (ka && ka !== enBloque(B) && B.r <= A.r); }
   const estDe = (nd) => nd.est || (nd.k === "dec" ? "activo" : nd.refs.some((p) => p.est === "propuesta") ? "propuesta" : nd.refs.find((p) => p.est && p.est !== "activo")?.est) || "activo";
   const est = { sel: null, x: 0, y: 0, k: 0.3, ley: false };
 
