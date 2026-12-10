@@ -123,6 +123,10 @@ export function slideDiagrama(P, opts = {}) {
       return `<span class="dg-cal"><span class="dg-cal-h">${ico("agenda", 13)}<b>${MESES[hoy.getMonth()]}</b><small>horarios libres</small></span>
         <span class="dg-cal-d">${dias.map((d, i) => `<i class="${i === 2 ? "on" : ""}"><small>${d}</small>${10 + i}</i>`).join("")}</span>
         <span class="dg-cal-t"><i>9:00</i><i class="on">10:00</i><i>11:30</i><i>15:00</i></span></span>`; },
+    // La meta del flujo (Max: "este último paso debería verse hermoso"): una videollamada en curso
+    meta: () => `<span class="dg-meta"><span class="dg-meta-top"><span class="dg-live"><i></i>En reunión</span>${marca("meet", 22)}<span class="dg-meta-ok">★ Objetivo cumplido</span></span>
+      <span class="dg-tiles"><span class="dg-tile"><span class="dg-tav n">N</span><small>Ejecutivo · Neisstech</small></span><span class="dg-tile"><span class="dg-tav c">${ico("persona", 22)}</span><small>Cliente</small></span></span>
+      <span class="dg-ctrl"><i>${ico("fono", 12)}</i><i class="r">${ico("fono", 12)}</i><i>●</i></span></span>`,
     reserva: () => `<span class="dg-res">${marca("meet", 26)}<span><b>Reunión con un ejecutivo</b><small>Invitación enviada a su correo</small></span><i>✓</i></span>`,
   };
   const RICO = {
