@@ -413,8 +413,10 @@ export default {
   },
   // 10:40 UTC: recolección completa. Cada 30 min: solo la bandeja (los privados se responden dentro de 24 h).
   async scheduled(ev, env, ctx) {
-    ctx.waitUntil(ev.cron === "40 10 * * *" ? ORG.recoger(env, "cron") : ORG.recoger(env, "cron", { liviano: true }));
+    if (ev.cron !== "*/5 * * * *") ctx.waitUntil(ev.cron === "40 10 * * *" ? ORG.recoger(env, "cron") : ORG.recoger(env, "cron", { liviano: true }));
     // 9-dic: WhatsApp de antes de la reunión (manipuladores) con el link para reagendar con un toque.
     if (ev.cron === "*/30 * * * *") ctx.waitUntil(AGENDA.avisosAntes(env, "https://neisstech-campanas-api.maxpino.workers.dev").catch(() => {}));
+    // 10-dic: recordatorios de 30 y 5 minutos antes de la reunión (Hovmand)
+    if (ev.cron === "*/5 * * * *") { ctx.waitUntil(AGENDA.recordatoriosCortos(env).catch(() => {})); return; }
   },
 };

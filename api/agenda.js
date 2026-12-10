@@ -5,7 +5,7 @@
 // Cron (cada 15 min): manda el WhatsApp de antes de la reunión a los leads de manipuladores con reunión agendada.
 const NX = "https://api.getnexor.ai/api/public";
 const HOV = ["40865267-5059-4880-9f0c-1c81f4982692", "9fead8f2-4d55-482c-841c-fb5547e304dd", "f1f364e1-553d-4eb1-8f4f-be7015e0a6a2"];
-const PLANTILLA_ANTES_ID = "c8e7086d-2620-4f63-a7ce-fea10d878905"; // maria_manipuladores_antes_reunion_v1
+const PLANTILLA_ANTES_ID = "68842a4d-a8de-46e8-9f73-477ba1584588"; // maria_manipuladores_recordatorio_dia_antes_v1 (10-dic, gran flujo: solo recuerda, sin link ni preguntas)
 const enc = new TextEncoder();
 const b64u = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const deB64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
@@ -232,7 +232,7 @@ export async function avisosAntes(env, base) {
     const nombre = String(L.first_name || "").trim().split(/\s+/)[0];
     const wf = L.active_workflow_run?.workflow?.id || "";
     const envio = await nx(env, "/messages", "POST", { lead_id: lid, ...(wf ? { workflow_id: wf } : {}), channel: "whatsapp", template_id: PLANTILLA_ANTES_ID,
-      components: [{ type: "body", parameters: [{ type: "text", parameter_name: "nombre", text: nombre && !/^(cliente|desconocido)$/i.test(nombre) ? nombre : "qué tal" }, { type: "text", parameter_name: "cuando", text: cuandoAviso(m.starts_at) }, { type: "text", parameter_name: "link", text: link }] }] });
+      components: [{ type: "body", parameters: [{ type: "text", parameter_name: "nombre", text: nombre && !/^(cliente|desconocido)$/i.test(nombre) ? nombre : "qué tal" }, { type: "text", parameter_name: "cuando", text: cuandoAviso(m.starts_at) }] }] });
     hechos[ka] = envio.ok ? "enviado " + new Date().toISOString() : "error " + envio.status;
     out.enviados.push([m.id, envio.status, envio.ok ? "" : JSON.stringify(envio.d).slice(0, 160)]);
     if (envio.ok) await nx(env, `/leads/${lid}`, "PATCH", { metadata: { ...md, link_reagendar: link, maria_aviso_antes: new Date().toISOString() } });
@@ -265,11 +265,47 @@ async function cancelaciones(env, hechos, lead) {
     if ((otras.d.meetings || []).some((x) => x.status === "scheduled" && Date.parse(x.starts_at) > Date.now())) { hechos[kc] = "tiene_otra"; continue; }
     const sit = `SITUACIÓN DE ESTA LLAMADA: CANCELÓ LA REUNIÓN del ${cuando(m.starts_at)}. Llámalo para saber qué pasó (sin reproches) y dejar otra fecha. Sigue la sección CANCELÓ LA REUNIÓN del guion.`;
     await nx(env, `/leads/${lid}`, "PATCH", { metadata: { ...md, contexto_campana: sit + "\n\n" + sinSituacion(md.contexto_campana), maria_cancelo: new Date().toISOString() + " " + m.starts_at,
-      maria_seq: "", maria_hov_dia: 0, maria_wa_a: "", maria_wa_inicial: "", maria_llamada_ultima: "", maria_llamada_intentos: 0, maria_llamada_contestada: "", maria_llamadas_total: 0, maria_llamada_programada_meta: chileTxt(Date.now() + 10 * 6e4) } });
+      maria_seq: "", maria_hov_dia: 0, maria_wa_a: "", maria_wa_inicial: "", maria_llamada_ultima: "", maria_llamada_intentos: 0, maria_llamada_contestada: "", maria_llamadas_total: 0, maria_llamada_programada_meta: chileTxt(Date.now() + 1 * 6e4) } });   // 10-dic (gran flujo): si canceló, María lo llama al tiro; si no contesta, entra al "Se le vuelve a llamar"
     const s = await mcp(env, "set_lead_status", { lead_id: lid, workflow_id: wf, status_key: "llamada_programada", reason: "Canceló la reunión: María lo llama para reagendar" });
     hechos[kc] = s.ok ? "llamada " + new Date().toISOString() : "error_estado " + JSON.stringify(s.error).slice(0, 80);
     out.push([m.id, hechos[kc]]);
   }
   hechos.c_base = hechos.c_base || new Date().toISOString();
+  return out;
+}
+
+// ── Recordatorios cortos (10-dic, gran flujo Hovmand, Max: "1 día antes, 30 minutos antes y 5 minutos antes; si ya respondió el de 30 no hace
+// falta recordarle a los 5") ── corre cada 5 minutos. Solo reuniones de María Hovmand; solo recuerdan, sin preguntas ni instrucciones.
+const PLANTILLA_30 = "5f08aceb-6d61-4ad6-be04-3f49caf83155"; // maria_manipuladores_recordatorio_30min_v1 {{nombre}}
+const PLANTILLA_5 = "78bfd95f-55da-4eb2-96c7-3c21c588dbb8";  // maria_manipuladores_recordatorio_5min_v1 {{nombre}} {{link}}
+export async function recordatoriosCortos(env) {
+  if (!env.NEXOR_API_KEY) return { skipped: "sin_clave" };
+  const reg = await env.DB.prepare("SELECT datos FROM docs WHERE tipo = 'config' AND id = 'agenda-recordatorios'").first();
+  const hechos = reg ? JSON.parse(reg.datos) : {}, out = { enviados: [] };
+  const r = await nx(env, `/meetings?status=scheduled&limit=100`);
+  const ms = (r.d.meetings || r.d.items || []).filter((m) => HOV.includes(m.workflow_id) && m.starts_at && Date.parse(m.starts_at) - Date.now() > 0 && Date.parse(m.starts_at) - Date.now() < 36 * 6e4);
+  for (const m of ms) {
+    const falta = (Date.parse(m.starts_at) - Date.now()) / 6e4, lid = m.lead_id || m.lead?.id; if (!lid) continue;
+    const k30 = "30:" + m.id + "@" + m.starts_at, k5 = "5:" + m.id + "@" + m.starts_at;
+    const tipo = falta > 24 && !hechos[k30] ? 30 : falta <= 8 && !hechos[k5] ? 5 : 0; if (!tipo) continue;
+    const L = (await nx(env, `/leads/${lid}`)).d.lead || {};
+    if (L.do_not_contact || L.is_unsubscribed) { hechos[k30] = hechos[k5] = "no_contactar"; continue; }
+    const nombre = String(L.first_name || "").trim().split(/\s+/)[0], nom = nombre && !/^(cliente|desconocido)$/i.test(nombre) ? nombre : "qué tal";
+    if (tipo === 5 && hechos[k30] && String(hechos[k30]).startsWith("enviado")) {
+      // Si respondió algo después del de 30 minutos, ya está al tanto: no se le escribe de nuevo
+      const h = await nx(env, `/leads/${lid}/history?channel=whatsapp&type=message&limit=5`);
+      const t30 = Date.parse(String(hechos[k30]).slice(8));
+      if ((h.d.history || []).some((x) => x.direction === "inbound" && Date.parse(x.timestamp) > t30)) { hechos[k5] = "respondio_el_de_30"; continue; }
+    }
+    let link = "";
+    if (tipo === 5) { const md = await nx(env, `/meetings/${m.id}`); link = (md.d.meeting || md.d).meeting_url || ""; if (!link) { hechos[k5] = "sin_link"; continue; } }
+    const wf = L.active_workflow_run?.workflow?.id || m.workflow_id;
+    const params = [{ type: "text", parameter_name: "nombre", text: nom }].concat(tipo === 5 ? [{ type: "text", parameter_name: "link", text: link }] : []);
+    const envio = await nx(env, "/messages", "POST", { lead_id: lid, workflow_id: wf, channel: "whatsapp", template_id: tipo === 30 ? PLANTILLA_30 : PLANTILLA_5, components: [{ type: "body", parameters: params }] });
+    hechos[tipo === 30 ? k30 : k5] = envio.ok ? "enviado " + new Date().toISOString() : "error " + envio.status;
+    out.enviados.push([m.id, tipo, envio.status]);
+  }
+  for (const k of Object.keys(hechos)) { const t = Date.parse(k.split("@")[1]); if (t && Date.now() - t > 3 * 864e5) delete hechos[k]; }
+  await env.DB.prepare("INSERT OR REPLACE INTO docs (tipo, id, estado, titulo, datos, version, por, creado, actualizado) VALUES ('config', 'agenda-recordatorios', 'ok', 'Recordatorios 30 y 5 min', ?, 1, 'cron', ?, ?)").bind(JSON.stringify(hechos), new Date().toISOString(), new Date().toISOString()).run();
   return out;
 }
