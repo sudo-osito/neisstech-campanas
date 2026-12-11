@@ -55,6 +55,15 @@ export async function linkAgendar(env, base, leadId, nombre, w = HOV[0]) {
 
 // 9-dic (Max: "no podemos tener este link, debe ser bajo el dominio oficial de neisstech"): el lead recibe un link corto de neisstech.com
 // (www.neisstech.com/pages/agenda?c=CODIGO, una página del tema de Shopify). El código de 8 letras apunta al token firmado, guardado en D1.
+// 11-dic (Max: link para agendar en la campaña de pintura, para responder comentarios de Instagram): link ABIERTO, sin lead previo.
+// La persona deja nombre, teléfono y correo, elige hora y se crea el lead (sin flujo, para que María no lo contacte encima) y la reunión real.
+export const PINTURA_WF = "55bb896e-9334-4969-aa34-98227f182e13"; // María Pintura - Prospección (de ahí salen los horarios y el ejecutivo)
+export async function linkAbierto(env, campana = "pintura", w = PINTURA_WF) {
+  return linkCorto(env, { a: campana, w, x: Date.now() + 5 * 365 * 864e5 });
+}
+const SERVICIO_ABIERTO = { pintura: "Demarcación industrial con pintura" };
+const limpiaTel = (t) => { const d = String(t || "").replace(/\D/g, ""); if (/^569\d{8}$/.test(d)) return "+" + d; if (/^9\d{8}$/.test(d)) return "+56" + d; if (/^\d{9,15}$/.test(d) && String(t).trim().startsWith("+")) return "+" + d; return ""; };
+
 export const PAGINA_AGENDA = "https://www.neisstech.com/pages/nosotros?view=agenda&c="; // provisorio: pasa a /pages/agenda?c= apenas exista la página "Agenda" en Shopify
 const ABC = "abcdefghjkmnpqrstuvwxyz23456789";
 export async function codigoCorto(env, token) {
@@ -82,6 +91,31 @@ export async function ruta(env, req, seg) {
   if (req.method === "GET" && !seg[2]) return pagina(seg[1]);
   // 9-dic (Max: "en el peor de los casos se debería poder agendar desde el chat con un link a un calendario"): un token sin reunión (tk.m vacío)
   // es para AGENDAR una reunión nueva. Si el lead ya tiene una reunión futura, la página se lo dice y le ofrece cambiarla.
+  if (tk.a) {
+    if (req.method === "GET" && seg[2] === "horarios") return jsonR({ modo: "abierto", nombre: "", pide_correo: true, dias: await grilla(env, tk.w) });
+    if (req.method === "POST" && !seg[2]) {
+      let b = {}; try { b = await req.json(); } catch {}
+      if (!/^\d{4}-\d{2}-\d{2}T/.test(String(b.starts_at || ""))) return jsonR({ error: "Elige un horario" }, 400);
+      const nombre = String(b.nombre || "").trim().replace(/\s+/g, " "), correo = String(b.correo || "").trim().toLowerCase(), tel = limpiaTel(b.tel);
+      if (nombre.length < 2 || nombre.length > 80) return jsonR({ error: "Escribe tu nombre" }, 400);
+      if (!tel) return jsonR({ error: "Escribe tu celular, por ejemplo +56 9 1234 5678" }, 400);
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(correo)) return jsonR({ error: "Escribe tu correo para mandarte la invitación" }, 400);
+      const dia = ymd(b.starts_at), sl = await nx(env, `/workflows/${tk.w}/slots?from=${dia}&to=${ymd(Date.parse(b.starts_at) + 864e5)}`);
+      const slot = (sl.d.days || []).flatMap((d) => d.slots || []).find((x) => Date.parse(x.starts_at) === Date.parse(b.starts_at));
+      if (!slot) return jsonR({ error: "Ese horario se acaba de ocupar, elige otro." }, 409);
+      const [pn, ...ap] = nombre.split(" ");
+      const cr = await nx(env, "/leads", "POST", { first_name: pn, last_name: ap.join(" "), email: correo, phone: tel, source: "instagram", metadata: { servicio: SERVICIO_ABIERTO[tk.a] || tk.a, origen: "Comentario de Instagram · link de agenda", agendo_link_abierto: new Date().toISOString() + " " + slot.starts_at } });
+      const lid = cr.d?.lead?.id || cr.d?.id || cr.d?.leads?.[0]?.id;
+      if (!cr.ok || !lid) return jsonR({ error: "No pudimos guardar tus datos. Escríbenos por WhatsApp y te agendamos." }, 502);
+      const rs = await nx(env, `/leads/${lid}/meetings`);
+      const ya = (rs.d.meetings || []).find((x) => x.status === "scheduled" && Date.parse(x.starts_at) > Date.now());
+      if (ya) return jsonR({ error: "Ya tienes una reunión agendada para el " + cuando(ya.starts_at) + ". Si necesitas cambiarla, respóndenos por WhatsApp." }, 409);
+      const r = await mcp(env, "book_meeting", { workflow_id: tk.w, lead_id: lid, host_id: slot.host_id, starts_at: slot.starts_at, invite_lead: true, confirm: true, idempotency_key: `abierto:${tk.a}:${tel}:${slot.starts_at}` });
+      let j = null; try { j = JSON.parse(r.texto || "null"); } catch {}
+      if (r.error || !j || j.success === false || j.error || j.status === "needs_confirmation") return jsonR({ error: "Ese horario ya no está disponible, elige otro.", detalle: String(r.texto || JSON.stringify(r.error || "")).slice(0, 200) }, 409);
+      return jsonR({ ok: true, txt: cuando(slot.starts_at) });
+    }
+  }
   if (req.method === "GET" && seg[2] === "horarios" && !tk.m) {
     const rs = await nx(env, `/leads/${tk.l}/meetings`);
     const ya = (rs.d.meetings || []).find((x) => x.status === "scheduled" && Date.parse(x.starts_at) > Date.now());
