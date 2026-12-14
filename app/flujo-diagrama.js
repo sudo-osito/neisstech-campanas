@@ -163,7 +163,7 @@ export function slideDiagrama(P, opts = {}) {
     + L.bloques.map((b) => `<div class="dg-bloque" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;--c:${b.color}"><div class="dg-bloque-t"><b>${esc(b.t)}</b><span>${esc(b.s)}</span></div></div>`).join("");
 
   // Los anuncios de la campaña arriba de todo (Max: "mostrar los 6 anuncios al principio"): cada uno baja a la entrada
-  const AW = 176, AH = 252, AG = 22, A = L.anuncios, eq = L.nodos.e_ads;
+  const AW = 176, AH = 252, AG = 22, A = L.anuncios, eq = L.nodos.e_ads || { y: 0 };
   const nA = Math.min(ADS.length, 8), anchoA = nA * AW + (nA - 1) * AG, xA = (i) => A.cx - anchoA / 2 + i * (AW + AG), yA = A.y + 116, busY = eq.y - 46;
   const anuncios = () => !nA ? "" : `<div class="dg-ads-t" style="left:${A.cx - 400}px;top:${A.y}px;width:800px"><span class="dg-logos">${marca("instagram", 30)}${marca("facebook", 30)}</span><b>${ADS.length === 1 ? "El anuncio" : `Los ${ADS.length} anuncios`} de esta campaña</b><span>Cada persona entra por uno de estos</span></div>`
     + ADS.slice(0, nA).map((a, i) => `<button class="dg-ad" data-ad="${i}" style="left:${xA(i)}px;top:${yA}px;width:${AW}px"><span class="dg-ad-m" style="height:${AH}px"><img src="${esc(a.img)}" alt="" loading="lazy">${a.tipo === "Video" || a.video ? `<i class="dg-ad-v">${icon("play", 10)} Video</i>` : ""}${a.leads != null ? `<em class="dg-ad-l"><b>${a.leads}</b> ${a.leads === 1 ? "lead" : "leads"}</em>` : ""}</span><span class="dg-ad-n">${esc(a.nombre || "Anuncio " + (i + 1))}</span></button>`).join("");
@@ -177,7 +177,7 @@ export function slideDiagrama(P, opts = {}) {
     <p>Parte arriba en una entrada y sigue las flechas hacia abajo. En cada rombo elige Sí o No. Toca cualquier forma para ver qué pasa ahí, el mensaje real y adónde puede seguir.</p>`;
 
   const html = `<div class="sl fl dg"><div class="fl-v" tabindex="0" aria-label="Diagrama del flujo: arrastra para moverte, pellizca o usa + y − para acercar"><div class="fl-w" style="width:${L.W}px;height:${L.H}px"></div></div>
-    <div class="fl-hud"><div class="fl-tit"><b>Flujo del lead · Hovmand</b></div>
+    <div class="fl-hud"><div class="fl-tit"><b>Flujo del lead · ${esc(P.titulo || "Hovmand")}</b></div>
       <button class="fl-lb" data-ley aria-expanded="false">Cómo leerlo</button></div>
     <div class="fl-ley dg-ley" hidden>${ley}</div>
     <div class="fl-mini"><div class="fl-mini-w"></div><div class="fl-mini-v"></div></div>

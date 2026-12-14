@@ -1,0 +1,56 @@
+{
+ "ETAPAS": [
+  {"t": "Quiénes entran", "s": "Lo que hoy está botado en el ARM", "r0": 0, "r1": 1, "color": "#475569"},
+  {"t": "Antes de llamar", "s": "María repasa su historia", "r0": 2, "r1": 2, "color": "#056CF2"},
+  {"t": "Primer intento", "s": "Llamada a una hora distinta para cada uno", "r0": 3, "r1": 4, "color": "#2563EB"},
+  {"t": "Conversación", "s": "Retoma lo que pidió y conoce su operación", "r0": 5, "r1": 6, "color": "#1D4ED8"},
+  {"t": "Agenda", "s": "Un horario real, en la misma llamada", "r0": 7, "r1": 9, "color": "#0E7490"},
+  {"t": "Reunión", "s": "Sigue el camino normal", "r0": 10, "r1": 11, "color": "#0F766E"}
+ ],
+ "BLOQUES": [
+  {"t": "Si no contesta", "s": "3 días, a distinta hora cada vez. Si contesta en cualquier intento, pasa a conversar", "c0": 1, "c1": 2, "r0": 4, "r1": 9, "color": "#D97706"},
+  {"t": "Si no quiere la reunión", "s": "Primero entiende por qué", "c0": -2, "c1": -1, "r0": 6, "r1": 8, "color": "#7C3AED"}
+ ],
+ "NODOS": [
+  {"id": "e_gr", "c": -1, "r": 0, "k": "ini", "t": "Pidió una reunión y quedó sin agendar", "s": "34 personas en Gestión reunión, la mayoría sin contacto hace un mes", "ic": "arm", "grande": true},
+  {"id": "e_sr", "c": 0, "r": 0, "k": "ini", "t": "Nunca nos contestó", "s": "31 personas en No contesta, hace un mes en promedio", "ic": "arm", "grande": true},
+  {"id": "e_coc", "c": 1, "r": 0, "k": "ini", "t": "Quedó a medias con María", "s": "Habló una vez y la conversación quedó en nada", "ic": "arm", "grande": true},
+  {"id": "d_filtro", "c": 0, "r": 1, "k": "dec", "t": "¿Ya tuvo su reunión, tiene un negocio abierto o pidió que no lo contactaran?"},
+  {"id": "x_no", "c": -2, "r": 1, "k": "fin", "t": "No se toca", "s": "Sigue con su ejecutivo (10 personas)", "tono": "n", "ic": "persona"},
+  {"id": "lee", "c": 0, "r": 2, "k": "acc", "t": "María repasa lo que pasó con esa persona", "s": "Qué pidió, qué línea le interesó, qué conversaron y por qué quedó sin reunión", "ic": "chat", "est": "propuesta"},
+  {"id": "llama", "c": 0, "r": 3, "k": "llam", "t": "Recibe una llamada de María", "s": "Repartidas en la semana, a distintas horas, nunca todas juntas", "msg": "Hola Juan, te habla María. Hace unas semanas nos pediste información de la demarcación con pintura y quedó pendiente la reunión. ¿Tienes un minuto?", "est": "propuesta"},
+  {"id": "d_cont", "c": 0, "r": 4, "k": "dec", "t": "¿Contesta?"},
+  {"id": "wa_noc", "c": 1, "r": 4, "k": "wa", "t": "Se le escribe por WhatsApp al tiro", "s": "Para retomar por ahí si le acomoda más", "logos": ["whatsapp"], "msg": "Hola Juan, te llamé recién por la información que nos pediste. ¿Te acomoda que te llame más tarde o prefieres seguir por aquí?", "est": "propuesta"},
+  {"id": "d_wares", "c": 2, "r": 4, "k": "dec", "t": "¿Responde?"},
+  {"id": "ll_1h", "c": 2, "r": 5, "k": "llam", "t": "Se le vuelve a llamar en una hora", "s": "Misma franja del día", "est": "propuesta"},
+  {"id": "ll_d2", "c": 2, "r": 6, "k": "llam", "t": "Al día siguiente, en la otra franja", "s": "Si la primera fue en la mañana, ahora en la tarde. Después un WhatsApp distinto al primero", "est": "propuesta"},
+  {"id": "ll_d3", "c": 2, "r": 7, "k": "llam", "t": "Último intento al tercer día", "s": "Otra hora más. Después un WhatsApp proponiendo dos horarios y un correo con la información que pidió", "est": "propuesta"},
+  {"id": "d_ult", "c": 2, "r": 8, "k": "dec", "t": "¿Contesta o responde?"},
+  {"id": "x_rmk", "c": 2, "r": 9, "k": "fin", "t": "Pasa a Remarketing", "s": "Mensajes y correos espaciados, sin llamadas", "tono": "n", "ic": "ciclo"},
+  {"id": "conv", "c": 0, "r": 5, "k": "acc", "t": "Conversa con María", "s": "Retoma lo que pidió y, con su guía de preguntas, entiende cómo opera hoy y qué necesita", "ic": "chat", "vista": "llamada_wa", "est": "propuesta",
+   "notas": ["Pintura: cuántos metros, qué tipo de piso, si la planta puede parar para pintar y para cuándo lo necesita", "Safety Gate: cuántos accesos o racks, qué altura, cuántas grúas horquilla y si ya han tenido golpes o accidentes", "Demarcación virtual: qué zonas quiere marcar, si el layout cambia seguido y cómo conviven grúas y personas", "Si ya habló con alguien del equipo, lo retoma sin volver a preguntar lo mismo"]},
+  {"id": "d_int", "c": 0, "r": 6, "k": "dec", "t": "¿Acepta la reunión?"},
+  {"id": "d_pq", "c": -1, "r": 6, "k": "dec", "t": "¿Por qué no?"},
+  {"id": "x_mom", "c": -1, "r": 7, "k": "llam", "t": "María lo llama el día que pidió", "s": "Si no es el momento: acuerdan día y hora y ese día lo vuelve a llamar", "est": "propuesta"},
+  {"id": "x_rmk2", "c": -2, "r": 7, "k": "fin", "t": "Pasa a Remarketing", "s": "Si no le interesa", "tono": "n", "ic": "ciclo"},
+  {"id": "ofrece", "c": 0, "r": 7, "k": "acc", "t": "María le ofrece un horario", "s": "Un día y una hora reales; la llamada no se corta sin reunión", "ic": "agenda", "vista": "calendario"},
+  {"id": "d_sirve", "c": 0, "r": 8, "k": "dec", "t": "¿Le sirve el horario?"},
+  {"id": "otro_h", "c": -1, "r": 8, "k": "acc", "t": "Le ofrece otro horario", "s": "En la misma llamada, hasta acordar", "ic": "agenda", "vista": "calendario"},
+  {"id": "reserva", "c": 0, "r": 9, "k": "acc", "t": "Queda agendada la reunión", "s": "Le llega la invitación a su correo y pasa a Reunión en el ARM", "logos": ["meet"], "vista": "reserva"},
+  {"id": "conf", "c": 0, "r": 10, "k": "wa", "t": "Se envía la confirmación y los recordatorios", "s": "Igual que cualquier reunión: un día antes y 30 minutos antes", "logos": ["whatsapp"], "est": "activo"},
+  {"id": "ok", "c": 0, "r": 11, "k": "fin", "t": "Tiene la reunión con un ejecutivo", "s": "Siguiente paso: la propuesta", "tono": "ok", "logos": ["meet"], "grande": true, "vista": "meta"}
+ ],
+ "FLECHAS": [
+  ["e_gr", "d_filtro"], ["e_sr", "d_filtro"], ["e_coc", "d_filtro"],
+  ["d_filtro", "x_no", "Sí"], ["d_filtro", "lee", "No"],
+  ["lee", "llama"], ["llama", "d_cont"],
+  ["d_cont", "conv", "Sí"], ["d_cont", "wa_noc", "No"],
+  ["wa_noc", "d_wares"], ["d_wares", "conv", "Sí"], ["d_wares", "ll_1h", "No"],
+  ["ll_1h", "ll_d2", "No contesta"], ["ll_d2", "ll_d3", "No contesta"], ["ll_d3", "d_ult"],
+  ["d_ult", "conv", "Sí"], ["d_ult", "x_rmk", "No"],
+  ["conv", "d_int"], ["d_int", "ofrece", "Sí"], ["d_int", "d_pq", "No"],
+  ["d_pq", "x_mom", "No es el momento"], ["d_pq", "x_rmk2", "No le interesa"], ["x_mom", "llama"],
+  ["ofrece", "d_sirve"], ["d_sirve", "reserva", "Sí"], ["d_sirve", "otro_h", "No"], ["otro_h", "d_sirve"],
+  ["reserva", "conf"], ["conf", "ok"]
+ ]
+}
