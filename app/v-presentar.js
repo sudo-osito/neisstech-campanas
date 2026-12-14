@@ -257,30 +257,44 @@ function slideMaria(P, piezas, api) {
 // Texto escrito como copy: cada frase en su línea, respetando los saltos que escribió la persona.
 const frases = (t) => String(t || "").split(/\n\s*\n/).map((bl) => bl.split(/\n/).flatMap((l) => l.split(/(?<=[.!?…])\s+(?=[¿¡"“A-ZÁÉÍÓÚÑ0-9])/)).map((x) => x.trim()).filter(Boolean)).filter((bl) => bl.length);
 const copyHTML = (t) => frases(t).map((bl) => `<div class="cp-bl">${bl.map((f) => `<p>${esc(f)}</p>`).join("")}</div>`).join("");
+// 14-dic (Max): cada formato con su estructura. Video = estructura narrativa en tres partes (gancho, desarrollo y CTA,
+// escrita como copy) y solo el gancho escogido, sin los otros ponderados. Estático = sus textos en la estructura de la pieza
+// (eyebrow, título, bajada y botón), editables; nunca un guion. A la derecha, los textos de Meta con su largo contra el
+// máximo visible y la publicación armada como se ve en el Feed.
+const MAX_META = { textos_principales: 125, titulos: 40, descripciones: 30 };
+const largo = (v, max) => { const n = [...String(v || "")].length; return `<i class="tx-n ${n > max ? "pasa" : ""}" title="Caracteres visibles antes de ver más: ${max}">${n}/${max}</i>`; };
+const corta = (t, max) => { const a = [...String(t || "").replace(/\s+/g, " ").trim()]; return a.length > max ? `${esc(a.slice(0, max).join("").trimEnd())}… <span>más</span>` : esc(a.join("")); };
 function slideTextos(p, i, total, P) {
-  const t = p.meta || {}, cuerpos = t.textos_principales?.length ? t.textos_principales : p.caption ? [p.caption] : [], tit = t.titulos || [], des = t.descripciones || [], hk = topHooks(p);
-  const esVideo = p.formato === "video", r = `pz:${p.id}`;
+  const t = p.meta || {}, cuerpos = t.textos_principales?.length ? t.textos_principales : p.caption ? [p.caption] : [], tit = t.titulos || [], des = t.descripciones || [];
+  const esVideo = p.formato === "video" || (p.formato === "carrusel" && (p.medios || []).some((m) => m.tipo?.startsWith("video"))), r = `pz:${p.id}`;
+  const N = p.narrativa || {}, gancho = N.gancho || topHooks(p)[0]?.texto || "";
   const EN = [["Eyebrow", "en_eyebrow", "e"], ["Título", "en_titulo", "t"], ["Bajada", "en_bajada", "b"], ["Botón", "en_cta", "c"]];
   const enPieza = EN.filter(([, k]) => EDITA || String(p[k] || "").trim());
-  if (!EDITA && !cuerpos.length && !p.guion && !enPieza.length && !hk.length) return null;
-  const izq = esVideo && (p.guion || EDITA) ? `<div class="tx-k">Guion</div>${ed(`${r}.guion`, p.guion, `<div class="cp">${copyHTML(p.guion)}</div>`, { multi: true, cls: "cp-ed", ph: "Escena por escena" })}`
-    : enPieza.length ? `<div class="tx-k">Lo que dice la pieza</div><div class="enp">${enPieza.map(([n2, k, c]) => `<div class="enp-${c}"><span>${n2}</span>${ed(`${r}.${k}`, p[k], `<p>${esc(p[k])}</p>`, { tag: "p", multi: k === "en_bajada", ph: n2 })}</div>`).join("")}</div>`
-    : `<div class="tx-k">Guion</div><p class="tx-falta">Falta escribir lo que dice la pieza.</p>`;
-  // 9-dic (Max: "más legible, más estructurada"): a la izquierda lo que dice la pieza (gancho y guion, numerado por frase);
-  // a la derecha lo que acompaña al anuncio en Meta (texto principal, titulares y descripciones en listas numeradas, no en pastillas).
-  const lista = (k, arr) => `<ol class="tx4-ol">${(EDITA && !arr.length ? [""] : arr).map((c, j) => `<li>${ed(`${r}.meta.${k}.${j}`, c, `<span>${esc(c)}</span>`, { tag: "span", ph: k === "titulos" ? "Titular" : "Descripción" })}</li>`).join("")}</ol>`;
+  if (!EDITA && !cuerpos.length && !gancho && !(esVideo && (N.desarrollo || p.guion)) && !enPieza.length) return null;
+  const parte = (k, rotulo, sub, v, ph) => (EDITA || String(v || "").trim()) ? `<div class="nr nr-${k}"><div class="tx4-k">${rotulo}<small>${sub}</small></div>${ed(`${r}.narrativa.${k}`, v, `<div class="cp">${copyHTML(v)}</div>`, { multi: true, cls: "cp-ed", ph })}</div>` : "";
+  const izq = esVideo
+    ? `<div class="tx4-h">Estructura narrativa</div><div class="nr-g">
+        ${parte("gancho", "Gancho", "los primeros segundos", gancho, "Lo que detiene el scroll")}
+        ${parte("desarrollo", "Desarrollo", "problema, consecuencia y solución", N.desarrollo || (N.gancho ? "" : p.guion), "Problema, consecuencia y solución")}
+        ${parte("cta", "CTA", "lo que tiene que hacer", N.cta, "La acción")}</div>`
+    : `<div class="tx4-h">Textos de la pieza</div>${enPieza.length ? `<div class="enp">${enPieza.map(([n2, k, c]) => `<div class="enp-${c}"><span>${n2}</span>${ed(`${r}.${k}`, p[k], `<p>${esc(p[k])}</p>`, { tag: "p", multi: k === "en_bajada", ph: n2 })}</div>`).join("")}</div>` : `<p class="tx-falta">Faltan los textos de la pieza.</p>`}`;
+  const lista = (k, arr) => `<ol class="tx4-ol">${(EDITA && !arr.length ? [""] : arr).map((c, j) => `<li>${ed(`${r}.meta.${k}.${j}`, c, `<span>${esc(c)}</span>`, { tag: "span", ph: k === "titulos" ? "Titular" : "Descripción" })}${largo(c, MAX_META[k])}</li>`).join("")}</ol>`;
   const cu = EDITA && !cuerpos.length ? [""] : cuerpos;
-  // 14-dic (Max): el guion se muestra siempre que exista, sea video, carrusel o estático con voz (V1 de Hovmand es carrusel con voz).
-  const izq2 = p.guion || (esVideo && EDITA) ? `<div class="tx4-k">Guion</div>${ed(`${r}.guion`, p.guion, `<div class="cp tx4-gu">${copyHTML(p.guion)}</div>`, { multi: true, cls: "cp-ed", ph: "Escena por escena" })}` : izq.replace(/class="tx-k"/g, 'class="tx4-k"');
-  return `<div class="sl tx4">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}
+  // La publicación como se ve en el Feed: el texto principal se corta en 125 caracteres, el creativo en 4:5 y abajo el titular, la descripción y el botón.
+  const md = mediosDe(p), m45 = md.find((x) => x.ratio === "4:5") || md[0];
+  const post = (c, k) => `<div class="tx-post" data-car="tp${i}-${k}" ${k ? "hidden" : ""}>
+      <div class="tp-h"><img src="isotipo.svg" alt=""><div><b>Neisstech</b><small>Publicidad</small></div></div>
+      <p class="tp-t">${corta(c, MAX_META.textos_principales)}</p>
+      <div class="tp-m">${m45 ? `<img src="${esc(m45.tipo === "video" ? m45.poster : m45.mini || m45.src)}" alt="">` : ""}</div>
+      <div class="tp-pie"><div><small>neisstech.com</small><b>${esc(tit[Math.min(k, tit.length - 1)] || "")}</b><span>${esc(des[Math.min(k, des.length - 1)] || "")}</span></div><em>Más información</em></div></div>`;
+  return `<div class="sl tx4 tx5">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}
     <div class="tx4-top"><h2>${esc(p.nombre || "")}</h2>${p.cargo || p.area ? `<div class="tx-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}</div>
     <div class="tx4-g">
-      <section class="tx4-c"><div class="tx4-h">${esVideo ? "Lo que dice el video" : "Lo que dice la pieza"}</div>
-        ${hk.length ? `<div class="tx4-k">Gancho${hk.length > 1 ? "s" : ""}<small>los primeros segundos</small></div><ol class="tx4-ol tx4-hk">${hk.map((h) => `<li>${ed(`${r}.hooks.${p.hooks.indexOf(h)}.texto`, h.texto, `<span>${esc(h.texto)}</span>`, { tag: "span", ph: "Hook" })}${puntaje(h) != null ? `<em>${puntaje(h)}</em>` : ""}</li>`).join("")}</ol>` : ""}
-        ${izq2}</section>
-      <section class="tx4-c meta"><div class="tx4-h">Lo que acompaña al anuncio en Meta</div>
-        ${cu.length ? `<div class="tx4-k">Texto principal${cu.length > 1 ? `<span class="tx-vs">${cu.map((_, k) => `<button data-go="tp${i}-${k}" class="${k ? "" : "on"}" aria-label="Versión ${k + 1}">${k + 1}</button>`).join("")}</span>` : ""}</div><div class="tx-cu tx4-tp">${cu.map((c, k) => `<div data-car="tp${i}-${k}" ${k ? "hidden" : ""}>${ed(`${r}.meta.textos_principales.${k}`, c, `<div class="cp">${copyHTML(c)}</div>`, { multi: true, cls: "cp-ed", ph: "Texto principal" })}</div>`).join("")}</div>` : ""}
+      <section class="tx4-c">${izq}</section>
+      <section class="tx4-c meta"><div class="tx4-h">Textos del anuncio en Meta</div>
+        ${cu.length ? `<div class="tx4-k">Texto principal${cu.length > 1 ? `<span class="tx-vs">${cu.map((_, k) => `<button data-go="tp${i}-${k}" class="${k ? "" : "on"}" aria-label="Versión ${k + 1}">${k + 1}</button>`).join("")}</span>` : ""}</div><div class="tx-cu tx4-tp">${cu.map((c, k) => `<div data-car="tp${i}-${k}" ${k ? "hidden" : ""}>${ed(`${r}.meta.textos_principales.${k}`, c, `<div class="cp">${copyHTML(c)}</div>`, { multi: true, cls: "cp-ed", ph: "Texto principal" })}<div class="tx-pie">${largo(c, MAX_META.textos_principales)}<span>${[...String(c || "")].length > MAX_META.textos_principales ? "lo que pasa de 125 queda detrás de ver más: el gancho y el dolor tienen que ir antes" : "se ve completo, sin ver más"}</span></div></div>`).join("")}</div>` : ""}
         <div class="tx4-2">${tit.length || EDITA ? `<div><div class="tx4-k">Titulares</div>${lista("titulos", tit)}</div>` : ""}${des.length || EDITA ? `<div><div class="tx4-k">Descripciones</div>${lista("descripciones", des)}</div>` : ""}</div></section>
+      <aside class="tx-postw">${cu.map(post).join("")}</aside>
     </div></div>`;
 }
 

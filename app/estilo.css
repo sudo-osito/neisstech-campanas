@@ -1787,3 +1787,32 @@ svg.lg { flex: none; display: block; }
 .sl.fl.dg .dg-ctrl i.r { background: #EF4444; } .sl.fl.dg .dg-ctrl i.r svg { transform: rotate(135deg); }
 .sl.fl.dg .v-meta .dg-ct { padding: 14px 18px 16px; text-align: center; } .sl.fl.dg .v-meta .dg-ct b { font: 700 19px/24px var(--display); color: #14532D; } .sl.fl.dg .v-meta .dg-ct span { font-size: 13.5px; color: #15803D; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .sl.fl.dg .dg-live i { animation: none; } }
+
+/* 14-dic (Max): textos por formato. Video = estructura narrativa (gancho, desarrollo, CTA); estático = textos de la pieza.
+   Tercera columna: la publicación como se ve en el Feed, y el largo de cada texto contra lo que Meta muestra. */
+.sl.tx5 .tx4-g { grid-template-columns: 1.05fr 1fr 340px; gap: 24px; }
+.sl.tx5 .nr-g { display: grid; gap: 14px; overflow: auto; min-height: 0; }
+.sl.tx5 .nr { border-left: 3px solid var(--line-2); padding: 2px 0 2px 18px; }
+.sl.tx5 .nr-gancho { border-color: var(--blue); }
+.sl.tx5 .nr-gancho .cp-bl p, .sl.tx5 .nr-gancho .ed { font: 600 22px/1.3 var(--display); color: var(--ink); margin: 0; }
+.sl.tx5 .nr-desarrollo .cp-bl p { margin: 0 0 6px; font: 400 18px/1.48 var(--body); color: var(--ink); text-wrap: pretty; }
+.sl.tx5 .nr-desarrollo .cp-bl + .cp-bl { margin-top: 10px; }
+.sl.tx5 .nr-cta { border-color: #16a34a; }
+.sl.tx5 .nr-cta .cp-bl p, .sl.tx5 .nr-cta .ed { font: 600 19px/1.35 var(--body); color: var(--ink); margin: 0; }
+.sl.tx5 .tx-n { font: 700 12.5px var(--body); font-style: normal; color: var(--muted); background: var(--line-2); border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
+.sl.tx5 .tx-n.pasa { color: #fff; background: #dc2626; }
+.sl.tx5 .tx-pie .tx-n.pasa { background: #f59e0b; }   /* el texto principal puede ser más largo: lo que pasa de 125 queda detrás de ver más */
+.sl.tx5 .tx-pie { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.sl.tx5 .tx4-ol li { grid-template-columns: 22px 1fr auto; }
+.sl.tx5 .tx-postw { min-height: 0; display: flex; align-items: flex-start; justify-content: center; }
+.sl.tx5 .tx-post { width: 100%; background: #fff; border-radius: 18px; box-shadow: var(--sh); overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+.sl.tx5 .tp-h { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.sl.tx5 .tp-h img { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line-2); padding: 5px; box-sizing: border-box; }
+.sl.tx5 .tp-h b { display: block; font: 600 14px/1.2 inherit; } .sl.tx5 .tp-h small { font-size: 12px; color: var(--muted); }
+.sl.tx5 .tp-t { margin: 0; padding: 0 14px 10px; font: 400 13.5px/1.38 -apple-system, system-ui, sans-serif; color: #1c1e21; }
+.sl.tx5 .tp-t span { color: var(--muted); }
+.sl.tx5 .tp-m { width: 100%; aspect-ratio: 4/5; background: #e5e7eb; } .sl.tx5 .tp-m img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sl.tx5 .tp-pie { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f0f2f5; }
+.sl.tx5 .tp-pie > div { flex: 1; min-width: 0; } .sl.tx5 .tp-pie small { display: block; font-size: 11px; text-transform: uppercase; color: var(--muted); }
+.sl.tx5 .tp-pie b { display: block; font: 600 14px/1.25 -apple-system, system-ui, sans-serif; } .sl.tx5 .tp-pie span { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl.tx5 .tp-pie em { font: 600 13px -apple-system, system-ui, sans-serif; font-style: normal; background: #e4e6eb; border-radius: 6px; padding: 8px 10px; white-space: nowrap; }
