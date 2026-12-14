@@ -27,7 +27,7 @@ const etiq = (t) => ({ w: Math.ceil(anchoTxt(t, 12.5) + 18), h: 22 });
 
 
 export function calcularLayout({ NODOS, FLECHAS, ETAPAS, BLOQUES }) {
-  const COLW = 432, FILA = 216, IZQ = 432, TOPE_ADS = 576, ARR = 72 + TOPE_ADS;   // arriba queda la franja de los anuncios de la campaña   // múltiplos de la grilla (12): los centros caen justo en una celda y las rectas salen rectas   // IZQ: espacio a la izquierda para los nombres de las etapas
+  const COLW = 432, FILA = 216, IZQ = 432, TOPE_ADS = NODOS.some((n) => n.id === "e_ads") ? 576 : 96, ARR = 72 + TOPE_ADS;   // arriba queda la franja de los anuncios de la campaña   // múltiplos de la grilla (12): los centros caen justo en una celda y las rectas salen rectas   // IZQ: espacio a la izquierda para los nombres de las etapas
   const cMin = Math.min(...NODOS.map((n) => n.c)), cMax = Math.max(...NODOS.map((n) => n.c)), rMax = Math.max(...NODOS.map((n) => n.r));
   // Cada fila mide lo que necesita su carta más alta (múltiplo de 12, para que los centros caigan en la grilla): las cartas con mucha
     // descripción no se montan sobre la fila de abajo
@@ -129,7 +129,7 @@ export function calcularLayout({ NODOS, FLECHAS, ETAPAS, BLOQUES }) {
         for (let m = 1; m < g.pts.length; m++) { const [cx, cy] = g.pts[m - 1], [dx, dy] = g.pts[m]; if (Math.abs(cx - dx) > 0.5) continue;
           if (cx > Math.min(ax, bx) + 8 && cx < Math.max(ax, bx) - 8 && ay > Math.min(cy, dy) + 8 && ay < Math.max(cy, dy) - 8) f.saltos.push([k, cx]); } } } }
 
-  const eAds = NODOS.find((n) => n.id === "e_ads");
+  const eAds = NODOS.find((n) => n.id === "e_ads") || NODOS.find((n) => n.k === "ini") || NODOS[0]; // 14-dic: flujos sin anuncios (reactivacion)
   const anuncios = { cx: X(eAds.c) + COLW / 2, y: 72, h: TOPE_ADS - 60 };
   etapas[0].y -= TOPE_ADS; etapas[0].h += TOPE_ADS;   // la franja Entradas incluye los anuncios
 

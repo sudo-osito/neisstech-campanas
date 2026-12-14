@@ -30,8 +30,10 @@ const { slideFlujo } = await import("./app/flujo-mapa.js");
 const m = await import("./app/motor.js");
 const API = "https://neisstech-campanas-api.maxpino.workers.dev", tok = localStorage.getItem("nt-mk-token");
 const camp = new URLSearchParams(location.search).get("c") || "120251617469080342";
-let anuncios = [], servicio = "hovmand", titulo = "Hovmand";
-if (tok) try {
+// ?s=<flujo> abre otro flujo (14-dic: reactivacion = María retoma el pipeline del ARM)
+const sel = new URLSearchParams(location.search).get("s");
+let anuncios = [], servicio = sel || "hovmand", titulo = sel === "reactivacion" ? "María retoma el pipeline" : sel || "Hovmand";
+if (tok && !sel) try {
   const r = await fetch(API + "/datos", { headers: { Authorization: "Bearer " + tok } });
   if (r.ok) { const M = m.prepara(await r.json()), c = M.camp.get(camp);
     if (c) { servicio = c.servicio || servicio; titulo = c.nombre || titulo;
@@ -40,7 +42,7 @@ if (tok) try {
 } catch {}
 // Con sesión el flujo queda en vivo: lo que se cambie por MCP aparece en segundos, sin recargar
 const api = tok ? async (ruta, { method = "GET", body } = {}) => { const r = await fetch(API + ruta, { method, headers: { Authorization: "Bearer " + tok, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" }); return { ...(await r.json().catch(() => ({}))), _status: r.status }; } : null;
-const d = document.getElementById("d"), s = slideFlujo({ servicio, titulo }, { anuncios, api, recordar: "flujo-vista-" + camp });
+const d = document.getElementById("d"), s = slideFlujo({ servicio, titulo }, { anuncios, api, recordar: "flujo-vista-" + (sel || camp) });
 d.innerHTML = s.html; s.wire(d.firstElementChild);
 setInterval(async () => { try { const n = await ver(); if (n.v !== V.v) { document.getElementById("aviso").classList.add("on"); setTimeout(() => location.reload(), 900); } } catch {} }, 20000);
 </script>
