@@ -262,7 +262,7 @@ function slideTextos(p, i, total, P) {
   const esVideo = p.formato === "video", r = `pz:${p.id}`;
   const EN = [["Eyebrow", "en_eyebrow", "e"], ["Título", "en_titulo", "t"], ["Bajada", "en_bajada", "b"], ["Botón", "en_cta", "c"]];
   const enPieza = EN.filter(([, k]) => EDITA || String(p[k] || "").trim());
-  if (!EDITA && !cuerpos.length && !(esVideo && p.guion) && !enPieza.length && !hk.length) return null;
+  if (!EDITA && !cuerpos.length && !p.guion && !enPieza.length && !hk.length) return null;
   const izq = esVideo && (p.guion || EDITA) ? `<div class="tx-k">Guion</div>${ed(`${r}.guion`, p.guion, `<div class="cp">${copyHTML(p.guion)}</div>`, { multi: true, cls: "cp-ed", ph: "Escena por escena" })}`
     : enPieza.length ? `<div class="tx-k">Lo que dice la pieza</div><div class="enp">${enPieza.map(([n2, k, c]) => `<div class="enp-${c}"><span>${n2}</span>${ed(`${r}.${k}`, p[k], `<p>${esc(p[k])}</p>`, { tag: "p", multi: k === "en_bajada", ph: n2 })}</div>`).join("")}</div>`
     : `<div class="tx-k">Guion</div><p class="tx-falta">Falta escribir lo que dice la pieza.</p>`;
@@ -270,7 +270,8 @@ function slideTextos(p, i, total, P) {
   // a la derecha lo que acompaña al anuncio en Meta (texto principal, titulares y descripciones en listas numeradas, no en pastillas).
   const lista = (k, arr) => `<ol class="tx4-ol">${(EDITA && !arr.length ? [""] : arr).map((c, j) => `<li>${ed(`${r}.meta.${k}.${j}`, c, `<span>${esc(c)}</span>`, { tag: "span", ph: k === "titulos" ? "Titular" : "Descripción" })}</li>`).join("")}</ol>`;
   const cu = EDITA && !cuerpos.length ? [""] : cuerpos;
-  const izq2 = esVideo && (p.guion || EDITA) ? `<div class="tx4-k">Guion</div>${ed(`${r}.guion`, p.guion, `<div class="cp tx4-gu">${copyHTML(p.guion)}</div>`, { multi: true, cls: "cp-ed", ph: "Escena por escena" })}` : izq;
+  // 14-dic (Max): el guion se muestra siempre que exista, sea video, carrusel o estático con voz (V1 de Hovmand es carrusel con voz).
+  const izq2 = p.guion || (esVideo && EDITA) ? `<div class="tx4-k">Guion</div>${ed(`${r}.guion`, p.guion, `<div class="cp tx4-gu">${copyHTML(p.guion)}</div>`, { multi: true, cls: "cp-ed", ph: "Escena por escena" })}` : izq.replace(/class="tx-k"/g, 'class="tx4-k"');
   return `<div class="sl tx4">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}
     <div class="tx4-top"><h2>${esc(p.nombre || "")}</h2>${p.cargo || p.area ? `<div class="tx-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}</div>
     <div class="tx4-g">
