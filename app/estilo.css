@@ -1801,7 +1801,6 @@ svg.lg { flex: none; display: block; }
 .sl.tx5 .nr-cta .cp-bl p, .sl.tx5 .nr-cta .ed { font: 600 19px/1.35 var(--body); color: var(--ink); margin: 0; }
 .sl.tx5 .tx-n { font: 700 12.5px var(--body); font-style: normal; color: var(--muted); background: var(--line-2); border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
 .sl.tx5 .tx-n.pasa { color: #fff; background: #dc2626; }
-.sl.tx5 .tx-pie .tx-n.pasa { background: #f59e0b; }   /* el texto principal puede ser más largo: lo que pasa de 125 queda detrás de ver más */
 .sl.tx5 .tx-pie { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--muted); }
 .sl.tx5 .tx4-ol li { grid-template-columns: 22px 1fr auto; }
 .sl.tx5 .tx-postw { min-height: 0; display: flex; align-items: flex-start; justify-content: center; }
