@@ -7,7 +7,7 @@
 import { esc, icon } from "./ui.js";
 import { CASOS } from "./flujo-casos.js";
 import { slideDiagrama } from "./flujo-diagrama.js";
-const SOLO_DIAGRAMA = new Set(["reactivacion"]);
+const SOLO_DIAGRAMA = new Set(["reactivacion", "gestion-reunion"]);
 
 const PRODUCTO = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pintura", hologramas: "Hologramas", "demarcacion-virtual": "Hologramas" };
 

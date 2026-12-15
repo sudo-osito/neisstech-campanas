@@ -1,0 +1,62 @@
+{
+ "ETAPAS": [
+  {"t": "Quiénes entran", "s": "Todo lo que cae en Gestión reunión online en el ARM", "r0": 0, "r1": 1, "color": "#475569"},
+  {"t": "Antes de hablarle", "s": "María repasa qué pasó y elige el camino", "r0": 2, "r1": 3, "color": "#056CF2"},
+  {"t": "Primer contacto", "s": "Por llamada o por WhatsApp, según el caso", "r0": 4, "r1": 5, "color": "#2563EB"},
+  {"t": "Conversación", "s": "Parte desde lo que pasó con la reunión", "r0": 6, "r1": 7, "color": "#1D4ED8"},
+  {"t": "Agenda", "s": "Una hora real, en la misma conversación", "r0": 8, "r1": 10, "color": "#0E7490"},
+  {"t": "Reunión", "s": "Vuelve a Reuniones programadas", "r0": 11, "r1": 12, "color": "#0F766E"}
+ ],
+ "BLOQUES": [
+  {"t": "Si no contesta la llamada", "s": "WhatsApp al tiro y más llamadas a otras horas", "c0": -2, "c1": -2, "r0": 5, "r1": 8, "color": "#D97706"},
+  {"t": "Si no responde el WhatsApp", "s": "Otro intento distinto y un correo", "c0": 2, "c1": 2, "r0": 5, "r1": 8, "color": "#D97706"},
+  {"t": "Si no quiere la reunión", "s": "Primero entiende qué prefiere", "c0": -1, "c1": -1, "r0": 7, "r1": 10, "color": "#7C3AED"}
+ ],
+ "NODOS": [
+  {"id": "e_canc", "c": -2, "r": 0, "k": "ini", "t": "Canceló o no pudo ir", "s": "Pidió anularla, la rechazó en el calendario o dijo que no podía", "ic": "arm", "grande": true},
+  {"id": "e_noshow", "c": -1, "r": 0, "k": "ini", "t": "No se conectó", "s": "La reunión era y no llegó, sin avisar", "ic": "arm", "grande": true},
+  {"id": "e_falla", "c": 0, "r": 0, "k": "ini", "t": "Nosotros no llegamos", "s": "Esperó en la sala y nadie lo admitió, o nadie se conectó", "ic": "arm", "grande": true},
+  {"id": "e_ia", "c": 1, "r": 0, "k": "ini", "t": "Se molestó con la IA", "s": "Reclamó que le habló un robot o pidió hablar con una persona", "ic": "arm", "grande": true},
+  {"id": "e_aire", "c": 2, "r": 0, "k": "ini", "t": "Quedó en el aire", "s": "Pidió moverla, María le ofreció otra hora y no contestó", "ic": "arm", "grande": true},
+  {"id": "d_filtro", "c": 0, "r": 1, "k": "dec", "t": "¿Ya tuvo su reunión, tiene un negocio abierto o pidió que no lo contactaran?"},
+  {"id": "x_no", "c": -2, "r": 1, "k": "fin", "t": "No se toca", "s": "Sigue con su ejecutivo", "tono": "n", "ic": "persona"},
+  {"id": "lee", "c": 0, "r": 2, "k": "acc", "t": "María repasa qué pasó", "s": "Qué pidió, qué pasó con la reunión, qué dijo la última vez y por dónde respondía", "ic": "chat", "est": "propuesta"},
+  {"id": "d_canal", "c": 0, "r": 3, "k": "dec", "t": "¿Por dónde le habla?"},
+  {"id": "llama", "c": -1, "r": 4, "k": "llam", "t": "Lo llama", "s": "Si canceló, no llegó o quedó en el aire, y nunca pidió que fuera por escrito", "msg": "Hola Juan, te habla María, secretaria de marketing de Neisstech. Te llamaba porque la reunión de la demarcación con pintura no se pudo hacer. ¿Tienes un minuto?", "est": "propuesta"},
+  {"id": "wa", "c": 1, "r": 4, "k": "wa", "t": "Le escribe por WhatsApp", "s": "Si la falla fue nuestra, si se molestó con la IA o si prefiere escrito. Plantilla según lo que pasó", "logos": ["whatsapp"], "msg": "Hola Juan, te escribe María, secretaria de marketing de Neisstech\nDisculpa por lo de la reunión, no tiene excusa\nTe la muevo para cuando te acomode?", "est": "propuesta"},
+  {"id": "d_cont", "c": -1, "r": 5, "k": "dec", "t": "¿Contesta?"},
+  {"id": "d_wares", "c": 1, "r": 5, "k": "dec", "t": "¿Responde?"},
+  {"id": "ll_wa", "c": -2, "r": 5, "k": "wa", "t": "WhatsApp al tiro", "s": "Por si le acomoda más escribir", "logos": ["whatsapp"], "msg": "Hola Juan, te llamé recién por la reunión que no se pudo hacer. ¿Te llamo más tarde o seguimos por aquí?", "est": "propuesta"},
+  {"id": "ll_int", "c": -2, "r": 6, "k": "llam", "t": "Otra llamada en una hora, al día siguiente en la otra franja y al tercer día", "s": "Cada una a una hora distinta", "est": "propuesta"},
+  {"id": "ll_sem", "c": -2, "r": 7, "k": "llam", "t": "La semana siguiente, 3 llamadas más", "s": "Lunes, miércoles y viernes, a otra hora", "est": "propuesta"},
+  {"id": "x_rmk_l", "c": -2, "r": 8, "k": "fin", "t": "Pasa a Remarketing", "s": "Mensajes y correos espaciados, sin llamadas", "tono": "n", "ic": "ciclo"},
+  {"id": "wa_int", "c": 2, "r": 6, "k": "wa", "t": "Día 2: otro intento distinto", "s": "Una llamada si no se molestó con la IA; si se molestó, otro WhatsApp corto", "logos": ["whatsapp"], "est": "propuesta"},
+  {"id": "wa_ult", "c": 2, "r": 7, "k": "wa", "t": "Día 4: último WhatsApp y un correo", "s": "El correo lleva lo que pidió y un enlace para elegir hora", "logos": ["whatsapp"], "est": "propuesta"},
+  {"id": "x_rmk_w", "c": 2, "r": 8, "k": "fin", "t": "Pasa a Remarketing", "s": "Mensajes y correos espaciados", "tono": "n", "ic": "ciclo"},
+  {"id": "conv", "c": 0, "r": 6, "k": "acc", "t": "Conversa con María según lo que pasó", "s": "Una pregunta a la vez, sin reproches ni guion", "ic": "chat", "vista": "llamada_wa", "est": "propuesta", "notas": [
+    "Canceló o no pudo: sin reproche. Ya, tranqui, ¿la movemos para otro día?",
+    "No se conectó: sin culparlo. ¿Pasó algo? y una hora nueva",
+    "Nosotros no llegamos: primero la disculpa, sin excusas; después una hora nueva o que lo llame un ejecutivo hoy",
+    "Se molestó con la IA: no lo niega ni sigue como bot; ofrece que un ejecutivo lo llame hoy",
+    "Quedó en el aire: retoma la hora que le había ofrecido"]},
+  {"id": "d_int", "c": 0, "r": 7, "k": "dec", "t": "¿Quiere la reunión?"},
+  {"id": "x_hum", "c": -1, "r": 8, "k": "fin", "t": "Un ejecutivo lo llama hoy", "s": "Si prefiere hablar con una persona: pasa a Necesita humano con la hora", "tono": "n", "ic": "persona"},
+  {"id": "x_mom", "c": -1, "r": 9, "k": "llam", "t": "María lo llama el día que pidió", "s": "Si no es el momento: acuerdan día y hora", "est": "propuesta"},
+  {"id": "x_rmk2", "c": -1, "r": 10, "k": "fin", "t": "Pasa a Remarketing", "s": "Si ya no le interesa", "tono": "n", "ic": "ciclo"},
+  {"id": "ofrece", "c": 0, "r": 8, "k": "acc", "t": "María le ofrece una hora", "s": "Un día y una hora reales del calendario", "ic": "agenda", "vista": "calendario"},
+  {"id": "d_sirve", "c": 0, "r": 9, "k": "dec", "t": "¿Le sirve?"},
+  {"id": "otro_h", "c": 1, "r": 9, "k": "acc", "t": "Le ofrece otra", "s": "Una a la vez, hasta acordar", "ic": "agenda", "vista": "calendario"},
+  {"id": "reserva", "c": 0, "r": 10, "k": "acc", "t": "Queda agendada de nuevo", "s": "Le llega la invitación al correo y vuelve a Reuniones programadas en el ARM", "logos": ["meet"], "vista": "reserva"},
+  {"id": "conf", "c": 0, "r": 11, "k": "wa", "t": "Confirmación y recordatorios", "s": "Un día antes y una hora antes", "logos": ["whatsapp"], "est": "activo"},
+  {"id": "ok", "c": 0, "r": 12, "k": "fin", "t": "Tiene la reunión con un ejecutivo", "s": "Siguiente paso: la propuesta", "tono": "ok", "logos": ["meet"], "grande": true, "vista": "meta"}
+ ],
+ "FLECHAS": [
+  ["e_canc","d_filtro"],["e_noshow","d_filtro"],["e_falla","d_filtro"],["e_ia","d_filtro"],["e_aire","d_filtro"],
+  ["d_filtro","x_no","Sí"],["d_filtro","lee","No"],["lee","d_canal"],
+  ["d_canal","llama","Llamada"],["d_canal","wa","WhatsApp"],
+  ["llama","d_cont"],["d_cont","conv","Sí"],["d_cont","ll_wa","No"],["ll_wa","conv","Responde"],["ll_wa","ll_int","No"],["ll_int","conv","Contesta"],["ll_int","ll_sem","No contesta"],["ll_sem","conv","Contesta"],["ll_sem","x_rmk_l","No contesta"],
+  ["wa","d_wares"],["d_wares","conv","Sí"],["d_wares","wa_int","No"],["wa_int","conv","Responde"],["wa_int","wa_ult","No"],["wa_ult","conv","Responde"],["wa_ult","x_rmk_w","No"],
+  ["conv","d_int"],["d_int","ofrece","Sí"],["d_int","x_hum","Prefiere una persona"],["d_int","x_mom","No es el momento"],["d_int","x_rmk2","No le interesa"],["x_mom","llama"],
+  ["ofrece","d_sirve"],["d_sirve","reserva","Sí"],["d_sirve","otro_h","No"],["otro_h","d_sirve"],["reserva","conf"],["conf","ok"]
+ ]
+}
