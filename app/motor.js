@@ -12,6 +12,8 @@ export const MKT = [
   { k: "negocio", t: "Pasaron a negocio", hoy: ["negocio"], d: "Pasó al embudo comercial (o tiene un negocio en Zoho posterior al lead)." },
   // 15-dic (Max): cotización enviada = algún negocio del lead tiene cotización en Zoho (o ya se ganó). Es la gestión formal donde también se puede caer.
   { k: "cotizado", t: "Cotización enviada", hoyFn: (l) => l.cotizandoHoy, d: "Se le envió una cotización: su negocio en Zoho tiene cotización (o ya se ganó). Hoy = negocio abierto con cotización." },
+  // 15-dic (Max): el embudo termina en lo vendido
+  { k: "ganado", t: "Ganado (vendido)", hoy: [], d: "Ya se vendió: su negocio en Zoho está ganado." },
   { k: "remarketing", t: "Remarketing", conv: false, side: true, hoy: ["remarketing", "retomar"], d: "No es el momento o no hay necesidad hoy: queda para volver a contactar." },
 ];
 export const MKT_FUERA = [
@@ -182,7 +184,15 @@ export function negocio(M, f, costos) {
   const et = Object.fromEntries(E.etapas.map((e) => [e.k, e.llegaron]));
   const div = (a, b) => (b ? a / b : null);
   const primer = L.reduce((m, l) => (l.creado && (!m || l.creado < m) ? l.creado.slice(0, 10) : m), null);
-  return { meta: mt, leads: L.length, leadsL: L, embudo: E, negocios: N, ganados: gan.length, perdidos: N.filter((n) => n.grupo === "perdido").length, abiertos: abiertos.length, venta, pipeline, ponderado,
+  // Base de negocio (15-dic, Max): suma de las cotizaciones de los negocios de estos leads (la última de cada negocio, neta;
+  // las revisiones no se suman). Base convertida = venta ganada. Sin el monto de la cotización en los datos: null, no cero.
+  const cot = N.filter((n) => n.cotizado), conMonto = cot.filter((n) => n.cotizacion != null), sumC = (a) => a.reduce((s, n) => s + (n.cotizacion || 0), 0);
+  const base = conMonto.length ? sumC(conMonto) : null;
+  const bAb = sumC(conMonto.filter((n) => n.grupo === "abierto")), bPe = sumC(conMonto.filter((n) => n.grupo === "perdido")), bGa = sumC(conMonto.filter((n) => n.grupo === "ganado"));
+  const B = { base, cotizaciones: cot.length, convertida: venta, conversion: base ? venta / base : null, abierta: base == null ? null : bAb, perdida: base == null ? null : bPe,
+    pAbierta: base ? bAb / base : null, pPerdida: base ? bPe / base : null, cotizadaGanada: bGa, promedio: conMonto.length ? base / conMonto.length : null,
+    sobrePublicidad: base != null && mt.costo ? base / mt.costo : null, costoCotizacion: div(mt.costo, et.cotizado), tasaCotizacion: div(et.cotizado, et.negocio), cierreCotizados: div(cot.filter((n) => n.grupo === "ganado").length, cot.length) };
+  return { meta: mt, leads: L.length, leadsL: L, embudo: E, base: B, negocios: N, ganados: gan.length, perdidos: N.filter((n) => n.grupo === "perdido").length, abiertos: abiertos.length, venta, pipeline, ponderado,
     sinMonto: N.filter((n) => n.monto == null).length,
     cpl: div(mt.costo, L.length), cProgramada: div(mt.costo, et.programada), cTerminada: div(mt.costo, et.terminada), cNegocio: div(mt.costo, et.negocio), cpaReal: div(mt.costo, gan.length),
     roas: mt.costo && !faltaCosto.length ? (venta - costoServ) / mt.costo : null, roasVenta: mt.costo ? venta / mt.costo : null, roasProy: mt.costo && ponderado != null ? (venta + ponderado) / mt.costo : null,
