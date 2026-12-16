@@ -11,7 +11,7 @@ export const MKT = [
   { k: "terminada", t: "Reuniones terminadas", hoy: ["visado"], d: "La reunión se hizo (con minuta o visita) y espera el visado de César o Bastián." },
   { k: "negocio", t: "Pasaron a negocio", hoy: ["negocio"], d: "Pasó al embudo comercial (o tiene un negocio en Zoho posterior al lead)." },
   // 15-dic (Max): cotización enviada = algún negocio del lead tiene cotización en Zoho (o ya se ganó). Es la gestión formal donde también se puede caer.
-  { k: "cotizado", t: "Cotización enviada", hoyFn: (l) => l.cotizandoHoy, d: "Se le envió una cotización: su negocio en Zoho tiene cotización (o ya se ganó). Hoy = negocio abierto con cotización." },
+  { k: "cotizado", t: "Cotización enviada", hoyFn: (l) => l.cotizandoHoy, d: "Se le envió una cotización: en Zoho, como cotización, PDF adjunto al negocio o correo con la cotización (o ya se ganó). Hoy = negocio abierto con cotización." },
   // 15-dic (Max): el embudo termina en lo vendido
   { k: "ganado", t: "Ganado (vendido)", hoy: [], d: "Ya se vendió: su negocio en Zoho está ganado." },
   { k: "remarketing", t: "Remarketing", conv: false, side: true, hoy: ["remarketing", "retomar"], d: "No es el momento o no hay necesidad hoy: queda para volver a contactar." },
@@ -198,8 +198,9 @@ export function negocio(M, f, costos) {
   return { meta: mt, leads: L.length, leadsL: L, embudo: E, base: B, negocios: N, ganados: gan.length, perdidos: N.filter((n) => n.grupo === "perdido").length, abiertos: abiertos.length, venta, pipeline, ponderado,
     sinMonto: N.filter((n) => n.monto == null).length,
     cpl: div(mt.costo, L.length), cProgramada: div(mt.costo, et.programada), cTerminada: div(mt.costo, et.terminada), cNegocio: div(mt.costo, et.negocio), cpaReal: div(mt.costo, gan.length),
-    roas: mt.costo && !faltaCosto.length ? (venta - costoServ) / mt.costo : null, roasVenta: mt.costo ? venta / mt.costo : null, roasProy: mt.costo && ponderado != null ? (venta + ponderado) / mt.costo : null,
-    margen: faltaCosto.length ? null : venta - costoServ - mt.costo, faltaCosto: [...new Set(faltaCosto)], costoServ,
+    // 16-dic (Max): sin costo cargado igual se muestra el número (esas ventas se cuentan sin descontar costo) y la vista avisa con faltaCosto
+    roas: mt.costo ? (venta - costoServ) / mt.costo : null, roasVenta: mt.costo ? venta / mt.costo : null, roasProy: mt.costo && ponderado != null ? (venta + ponderado) / mt.costo : null,
+    margen: venta - costoServ - mt.costo, faltaCosto: [...new Set(faltaCosto)], costoServ,
     madurez: primer ? dias(primer, hoyISO()) : null, tasaAgenda: div(et.programada, L.length), asistencia: div(et.terminada, et.programada), pasoNegocio: div(et.negocio, et.terminada), winRate: div(gan.length, gan.length + N.filter((n) => n.grupo === "perdido").length) };
 }
 
@@ -212,7 +213,7 @@ export function porAnuncio(M, f, costos) {
     const ll = (k) => L.filter((l) => l.llego?.[k]).length; const c = mt.costo;
     return { a, campana: M.camp.get(a.campana_id), m: mt, leads: L.length, programadas: ll("programada"), terminadas: ll("terminada"), negocios: ll("negocio"), ganados: gan.length, venta,
       cpl: L.length ? c / L.length : null, cTerminada: ll("terminada") ? c / ll("terminada") : null, cpaReal: gan.length ? c / gan.length : null, costoServ, faltaCosto: falta,
-      roas: c && !falta ? (venta - costoServ) / c : null, roasVenta: c ? venta / c : null, margen: falta ? null : venta - costoServ - c }; });
+      roas: c ? (venta - costoServ) / c : null, roasVenta: c ? venta / c : null, margen: venta - costoServ - c }; });
 }
 export function porCampana(M, f, costos) {
   return M.campanas.filter((c) => campOk(M, c.id, f)).map((c) => ({ c, ...negocio(M, { ...f, campanas: new Set([c.id]) }, costos) }));

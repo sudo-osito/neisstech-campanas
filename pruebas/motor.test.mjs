@@ -43,11 +43,10 @@ m.aplicaAjustes(M2, {}); ok(m.negocio(M2, { ...T, campanas: new Set([cx]) }, {})
 const V3 = (await (await fetch(API + "/doc/config/ventas", { headers: { ...H, Authorization: "Bearer " + token } })).json()).doc?.datos?.negocios || {};
 const M3 = m.prepara(structuredClone(d)); M3.costos = { _defecto: { tipo: "pct", valor: 50 } }; m.aplicaAjustes(M3, V3);
 const R3 = m.negocio(M3, T);
-// 15-dic: ventas ganadas sin monto en Zoho dejan el ROAS en "falta dato" (null), nunca en un número inventado
-const sinMonto = R3.negocios.filter((x) => x.grupo === "ganado" && x.monto == null);
-if (sinMonto.length) { console.log(`  (${sinMonto.length} venta(s) ganada(s) sin monto en Zoho: ${sinMonto.map((x) => x.nombre).join(", ")})`); ok(R3.roas === null && R3.faltaCosto.length > 0, "ROAS real queda sin calcular mientras falte el monto de una venta"); }
-else ok(R3.roas != null && Math.abs(R3.roas - (R3.venta - R3.costoServ) / R3.meta.costo) < 1e-9 && R3.roasVenta > R3.roas, "ROAS real = (venta − costo) ÷ publicidad, menor que el de venta");
-ok(m.porAnuncio(M3, T).every((a) => !a.ganados || a.roas != null || (a.faltaCosto && sinMonto.length)), "ROAS real por anuncio con costos automáticos (sin pasarlos; sin ROAS solo si falta un monto)");
+// 16-dic (Max): el ROAS y el margen se muestran siempre; una venta sin costo cargado se cuenta sin descontarlo (la vista avisa)
+ok(R3.roas != null && Math.abs(R3.roas - (R3.venta - R3.costoServ) / R3.meta.costo) < 1e-9 && R3.roasVenta >= R3.roas, "ROAS real = (venta − costo conocido) ÷ publicidad, nunca mayor que el de venta");
+ok(R3.margen != null && Math.abs(R3.margen - (R3.venta - R3.costoServ - R3.meta.costo)) < 1e-6, "margen real siempre con número");
+ok(m.porAnuncio(M3, T).every((a) => !a.ganados || !a.m.costo || a.roas != null), "ROAS real por anuncio siempre con número cuando hay gasto");
 ok(m.costoServicio({ _defecto: { tipo: "pct", valor: 50 } }, { servicio: "nuevo", monto: 100 }) === 50, "costo por defecto para servicios sin costo propio");
 const gan = d.negocios.filter((n) => n.grupo === "ganado" && n.lead_ids.length);
 const f = (x) => "$" + Math.round(x || 0).toLocaleString("es-CL");

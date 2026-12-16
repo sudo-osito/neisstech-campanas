@@ -8,7 +8,9 @@ import { esc, $, $c, n, pct, x, dec, fecha, fechaHora, icon, info, tabla, conect
 
 // ROAS real (descuenta el costo de lo vendido); si a una venta le falta costo, se dice
 const falta = (r) => (Array.isArray(r?.faltaCosto) ? r.faltaCosto.length : r?.faltaCosto);
-const roasR = (r) => (r?.roas != null ? x(r.roas) : r?.roasVenta != null && falta(r) ? "falta costo" : x(r?.roas));
+// 16-dic (Max): siempre el número; si falta un costo, va un aviso chico (las ventas sin costo se cuentan sin descontarlo)
+const roasR = (r) => (r?.roas != null ? x(r.roas) + (falta(r) ? ` <span class="warn" title="Falta cargar el costo de alguna venta: se calculó sin descontarlo">⚠</span>` : "") : x(r?.roas));
+const avisoCosto = (r) => (falta(r) ? `<a class="warn" href="#/costos" title="Falta el costo de ${Array.isArray(r.faltaCosto) ? r.faltaCosto.join(", ") : "alguna venta"}: se calculó sin descontarlo. Clic para cargarlo.">⚠ sin costo de ${Array.isArray(r.faltaCosto) ? r.faltaCosto.join(", ") : "una venta"}</a>` : "");
 const nomCamp = (c) => (c?.nombre || "").replace(/ \| Leads/, "");
 const thumb = (a) => (a?.img ? `mini/${a.id}.jpg` : "");
 const estadoPill = (s) => (s === "ACTIVE" ? `<span class="pill on">Activa</span>` : `<span class="pill">${s === "PAUSED" ? "Pausada" : s === "CAMPAIGN_PAUSED" ? "Campaña pausada" : s === "ADSET_PAUSED" ? "Conjunto pausado" : esc((s || "").toLowerCase())}</span>`);
@@ -33,7 +35,7 @@ export function panorama({ S, M, filtro, nav }) {
     <div class="acts"><a class="btn" href="#/informes">${icon("informe", 16)} Informes a gerencia</a><a class="btn pri" href="#/planes">${icon("plan", 16)} Planificar campaña</a></div></div>
   <section><div class="secthead"><h2>Del anuncio al negocio</h2><span class="hint">Leads del período y lo que llegaron a ser hasta hoy (cohorte). Costo real = gasto × 1,19.</span></div>
   <div class="kpis k4">${kpi("Costo real", $(mt.costo), `gasto neto ${$(mt.gasto)}`)}${kpi("Leads", n(r.leads), `CPL real ${$(r.cpl)}`)}${kpi("Reuniones hechas", n(et.terminada.llegaron), `${$(r.cTerminada)} c/u`)}${kpi("Pasaron a negocio", n(et.negocio.llegaron), `${$(r.cNegocio)} c/u`)}
-    ${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta), r.sinMonto ? `${r.sinMonto} negocio(s) sin monto` : "neto, desde Zoho")}${kpi("ROAS real", roasR(r), `de venta ${x(r.roasVenta)}`, "big")}${kpi("Margen real", r.margen == null ? "Falta costo" : $c(r.margen), r.margen == null ? `<a href="#/costos">cargar costos</a>` : pct(r.venta ? r.margen / r.venta : null))}</div></section>
+    ${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta), r.sinMonto ? `${r.sinMonto} negocio(s) sin monto` : "neto, desde Zoho")}${kpi("ROAS real", roasR(r), `de venta ${x(r.roasVenta)}${falta(r) ? "<br>" + avisoCosto(r) : ""}`, "big")}${kpi("Margen real", $c(r.margen), pct(r.venta ? r.margen / r.venta : null) + (falta(r) ? "<br>" + avisoCosto(r) : ""))}</div></section>
   <section><div class="secthead"><h2>Base de negocio</h2><span class="hint">Valor de los negocios de estos leads (precio de lista de Zoho o, si no tiene, su última cotización neta) y cuánto se convirtió en venta.</span></div>
   <div class="kpis k4">${kpisBase(r)}</div></section>
   <section><div class="secthead"><h2>Campaña en Meta</h2><span class="hint">Lo que registra Meta, sin IVA (como en Ads Manager).</span></div>
@@ -146,7 +148,7 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
   let cuerpo = "";
   if (tab === "resumen") {
     cuerpo = `<div class="kpis">${kpi("Costo real", $(mt.costo), `neto ${$(mt.gasto)}`)}${kpi("Impresiones", n(mt.imp), `CPM ${$(mt.cpm)}`)}${kpi(`Alcance${mt.alcanceExacto ? "" : " ≈"}`, n(mt.alcance), `frecuencia ${dec(mt.frec)}`)}${kpi("Clics", n(mt.clics), `CTR ${pct(mt.ctr, 2)}`)}${kpi("Visitas", n(mt.lpv))}${kpi("Leads", n(r.leads), `Meta: ${n(mt.leadsMeta)}`)}</div>
-    <div class="kpis">${kpi("CPL real", $(r.cpl))}${kpi("Costo / reunión hecha", $(r.cTerminada))}${kpi("Costo / negocio", $(r.cNegocio))}${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta))}${kpi("ROAS real", roasR(r), `de venta ${x(r.roasVenta)}`, "big")}</div>
+    <div class="kpis">${kpi("CPL real", $(r.cpl))}${kpi("Costo / reunión hecha", $(r.cTerminada))}${kpi("Costo / negocio", $(r.cNegocio))}${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta))}${kpi("ROAS real", roasR(r), `de venta ${x(r.roasVenta)}${falta(r) ? "<br>" + avisoCosto(r) : ""}`, "big")}</div>
     <div class="secthead" style="margin-top:var(--s4)"><h2>Base de negocio</h2><span class="hint">Valor de los negocios de los leads de esta campaña (precio de lista o última cotización) y cuánto se convirtió en venta.</span></div><div class="kpis k4">${kpisBase(r)}</div>
     <div class="card"><div class="cardhead"><h3>Gasto y leads por día</h3></div><div class="chartw">${graficoDiario(m.serieDiaria(M, f))}</div></div>
     <div class="grid2"><div class="card"><div class="cardhead"><h3>Embudo de marketing</h3>${madurezPill(r)}</div>${embudo(r.embudo.etapas, { base: r.leads })}</div>
@@ -239,7 +241,7 @@ export function costos({ S, M, filtro, api, render }) {
       <input class="ctl" data-k="valor" type="number" min="0" step="any" value="${esc(c.valor ?? "")}" placeholder="${c.tipo === "monto" ? "$" : "%"}">
       <div class="r">${G.length ? $c(venta) : "—"}</div><div class="r">${G.length ? (falta ? `<span class="warn">falta costo</span>` : $c(cs)) : "—"}</div><div class="r">${pub ? $c(pub) : "—"}</div></div>`; };
   return { crumbs: `<b>Costos y margen</b>`, html: `<div class="hero"><div><h1>Costos y margen</h1><div class="sub">El costo directo de cada servicio (materiales, instalación, importación) para calcular el margen real. Se edita aquí; nada viene inventado.</div></div><div class="acts"><button class="btn pri" id="gc">Guardar costos</button></div></div>
-    <div class="kpis k4">${kpi("Venta ganada (campañas)", $c(r.venta))}${kpi("Costo de servicios", r.faltaCosto.length ? "Falta costo" : $c(r.costoServ), r.faltaCosto.length ? r.faltaCosto.map((s) => m.nombreServicio(M, s)).join(", ") : "")}${kpi("Costo publicidad", $c(r.meta.costo), "con IVA")}${kpi("Margen real", r.margen == null ? "—" : $c(r.margen), r.margen == null ? "completa los costos" : pct(r.venta ? r.margen / r.venta : null), "big")}</div>
+    <div class="kpis k4">${kpi("Venta ganada (campañas)", $c(r.venta))}${kpi("Costo de servicios", $c(r.costoServ), r.faltaCosto.length ? `<span class="warn">⚠ sin costo: ${r.faltaCosto.map((s) => m.nombreServicio(M, s)).join(", ")}</span>` : "")}${kpi("Costo publicidad", $c(r.meta.costo), "con IVA")}${kpi("Margen real", $c(r.margen), pct(r.venta ? r.margen / r.venta : null) + (falta(r) ? `<br><a class="warn" href="#/costos" title="Se calculó sin descontar el costo que falta">⚠ falta cargar costos</a>` : ""), "big")}</div>
     <div class="card"><div class="cardhead"><h3>Costo por servicio</h3><span class="hint">${S.costosDoc ? `Última edición: ${esc(S.costosDoc.por)} ${hace(S.costosDoc.actualizado)}` : "Sin costos cargados todavía"}</span></div>
       <div class="costrow h"><div>Servicio</div><div>Tipo de costo</div><div>Valor</div><div class="r">Venta ganada</div><div class="r">Costo servicio</div><div class="r">Publicidad</div></div>${todos.map(fila).join("")}</div>`,
     wire: (el) => { el.querySelector("#gc").onclick = async () => {
@@ -258,7 +260,7 @@ export function definiciones({ S, M }) {
     ["En María", "Columna María cocinando del ARM. Todo lead entra por María."], ["Gestión reunión online", "Aceptó reunión y una persona coordina la fecha (o ya avanzó más)."],
     ["Reunión programada", "Tiene reunión online en Nexor (programada o hecha), o ya está en visado o negocio."], ["Reunión terminada", "Reunión con estado completed, minuta o visita registrada, o el lead ya está en visado o negocio."],
     ["Pasó a negocio", "Columna Negocio del ARM o tiene un negocio en Zoho creado después del lead. Los archivados como ganado en el ARM cuentan aquí, nunca como venta."],
-    ["Cotización enviada", "Algún negocio del lead tiene cotización en Zoho (o ya se ganó). Es la gestión formal después de pasar a negocio, y ahí también se puede caer. Hoy: el negocio cotizado sigue abierto."],
+    ["Cotización enviada", "Algún negocio del lead tiene cotización enviada: en el módulo Cotizaciones de Zoho, como PDF adjunto al negocio (cotización, propuesta o presupuesto) o en un correo ligado al negocio con la cotización (o ya se ganó). Es la gestión formal después de pasar a negocio, y ahí también se puede caer. Hoy: el negocio cotizado sigue abierto."],
     ["Ganado (vendido)", "Algún negocio del lead en Zoho está ganado (Ganada o Preparación NV). Es el final del embudo."],
     ["Base de negocio", "Valor de los negocios de los leads del período: el precio de lista de cada negocio en Zoho; si no tiene, su última cotización neta (Sub_Total). Las revisiones de una misma cotización no se suman. Negocios sin ninguno de los dos no entran (falta dato)."],
     ["Base convertida", "Venta ganada de esos negocios. % de la base = base convertida ÷ base de negocio. Base abierta y perdida: lo cotizado a negocios aún abiertos o perdidos. Base ÷ publicidad = base ÷ costo real. Costo por cotización = costo real ÷ leads con cotización enviada."],
@@ -270,7 +272,7 @@ export function definiciones({ S, M }) {
     ["Monto del negocio", "Precio_Lista de Zoho; si viene vacío, el Sub_Total de la última cotización (neto). Sin ninguno: sin monto, no cero."],
     ["Ganado / Perdido", "Ganada y Preparación NV = ganado. Negocio Perdido = perdido. Standby y UTI = pausa."],
     ["CPA real", "Costo real ÷ negocios ganados de los leads del período."], ["ROAS real", "(Venta ganada − costo de lo vendido) ÷ costo real de publicidad. El costo de cada venta sale solo (ver Ventas): el escrito a mano, el costo por unidad o por negocio del servicio, el costo de los productos en Zoho o el % del servicio. ROAS de venta: venta ganada ÷ costo real, sin descontar costos."],
-    ["Margen real", "Venta ganada − costo directo del servicio (Costos y margen) − costo real de publicidad. Si a un servicio ganado le falta el costo, se muestra falta costo."],
+    ["Margen real", "Venta ganada − costo directo del servicio (Costos y margen) − costo real de publicidad. Si a una venta le falta el costo, igual se muestra el número (esa venta se cuenta sin descontar costo) con un aviso ⚠ para cargarlo."],
     ["Madurez", `Días desde el primer lead de la cohorte. Bajo ${m.MADUREZ_DIAS} días la cohorte es inmadura: el ciclo B2B es largo y el ROAS es un piso.`],
     ["Inversión por lead", "Gasto real del anuncio de origen ÷ leads del ARM de ese anuncio."], ["Hook rate", "Reproducciones de 3 segundos ÷ impresiones (solo videos)."],
     ["Atribución", "Último anuncio: el utm_content del lead o, si falta, el anuncio que registra el ARM."]];
