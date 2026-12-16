@@ -22,7 +22,8 @@ export function ponerEn(P, ruta, v) {
   o[seg.at(-1)] = v;
   const m2 = ruta.match(/^pz:([^.]+)\.meta\.textos_principales\.0$/); if (m2) { const p = P.piezas.find((x) => String(x.id) === m2[1]); if (p) p.caption = v; }   // el primer texto principal es el caption
 }
-const hdr = (t, r = "") => `<div class="hdr"><img src="logo.svg" alt="Neisstech"><span>${esc(t)}</span><span class="r">${esc(r)}</span></div>`;
+// 16-dic (Max: "inspirada en el catálogo de señalización"): banda azul como la del catálogo, con la campaña, la sección y el número de página
+const hdr = (t, r = "") => `<div class="hdr"><span class="hdr-l"><img src="logo.svg" alt="Neisstech"></span><span class="hdr-c">${esc(t)}</span><span class="r">${esc(r)}</span><i class="hdr-n"></i></div>`;
 
 // ── Slides del plan ──
 export function slidesPlan(doc, { M, api, editable = false } = {}) {
@@ -35,7 +36,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (P.contexto || ctxNums || EDITA) out.push({ html: slideContexto(P, ctxNums), wire: (sl) => encajar(sl.querySelector(".cx-g")) });
   const destinos = [], hojas = [];
   const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo) }; hojas.push(h); return h; };
-  if (piezas.length > 1) out.push(hoja("Las piezas"));
+  if (piezas.length > 1) out.push(hoja("Resumen de creativos · apertura"));
   piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
 
   if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
@@ -46,6 +47,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
   out.push(contraportada(P, piezas));
+  out.forEach((sl, i) => { if (typeof sl.html === "string") sl.html = sl.html.replace('<i class="hdr-n"></i>', `<i class="hdr-n">${String(i + 1).padStart(2, "0")}</i>`); });
   // Clave estable de cada lámina, para las notas del presentador (no depende de la posición: las láminas cambian al editar).
   const vistas = {};
   for (const sl of out) { const cls = (String(sl.html).match(/class="sl ([^"]+)"/)?.[1] || "lamina").replace(/\s+/g, "-") + (sl.cierre ? "-cierre" : "");
@@ -95,13 +97,18 @@ const DONDE = { "9:16": ["ig-reels", "Reels y Stories"], "4:5": ["ig-feed", "Fee
 const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: [md], texto: p.caption || "", titular: p.meta?.titulos?.[0] || topHooks(p)[0]?.texto || p.nombre || "", cta: "Más información" });
 
 // Todas las piezas juntas en 9:16, con sus zonas de riesgo
-function slidePiezas(piezas, P, titulo = "Las piezas") {
-  const rev = (P.revisiones || []).at(-1);
-  return `<div class="sl hoja2">${hdr(P.titulo, titulo)}<div class="bodyy"><h2 class="st">${titulo === "Resumen de creativos" ? `Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small>` : piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</h2>
-    <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
-      return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}</div>
-        <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><span>${FMT[p.formato] || ""} · ${[...new Set((p.medios || []).map((x) => x.ratio))].join(" y ") || "sin versión"}</span></figcaption></figure>`; }).join("")}</div></div>
-    ${rev && titulo === "Resumen de creativos" ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
+// 16-dic (Max): "Resumen de creativos" (no "N piezas"), y bajo cada creativo sus datos de marketer: etapa del embudo, tipo de
+// ángulo, formato, rol en la campaña, a quién va y el CPL objetivo. Lo que no está escrito en el plan no se muestra.
+function slidePiezas(piezas, P, titulo = "Resumen de creativos") {
+  const rev = (P.revisiones || []).at(-1), cierre = titulo !== "Las piezas";
+  const fila = (k, v) => (v ? `<div class="rk-f"><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "");
+  return `<div class="sl hoja2 rk">${hdr(P.titulo, "Resumen de creativos")}<div class="bodyy"><h2 class="st">Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small></h2>
+    <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "4:5") || mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
+      const chips = [p.etapa, FMT[p.formato], p.angulo_tipo].filter(Boolean);
+      return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}${p.rol ? `<span class="rk-rol">${esc(p.rol)}</span>` : ""}</div>
+        <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b>${chips.length ? `<div class="rk-chips">${chips.map((c, k) => `<span class="${k === 0 && p.etapa ? "on" : ""}">${esc(c)}</span>`).join("")}</div>` : ""}
+          <dl>${fila("Ángulo", p.angulo)}${fila("Para", p.cargo)}${fila("CPL objetivo", p.meta_cpl ? "$" + (+String(p.meta_cpl).replace(/\D/g, "")).toLocaleString("es-CL") : "")}${fila("Medidas", [...new Set((p.medios || []).map((x) => x.ratio))].join(" y "))}</dl></figcaption></figure>`; }).join("")}</div></div>
+    ${rev && cierre ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
 }
 // Portada y contraportada de revista (Mejora 2.0, 9-dic, Max: «una imagen portada completa de revista»). La foto va a sangre en
 // toda la lámina (la portada elegida en el plan; si no hay, el primer creativo), con cabecera arriba, titular grande, bajada con
@@ -112,7 +119,7 @@ function contraportada(P, piezas) {
   const partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
   return { html: `<div class="sl cov3 contra"><div class="c3-foto">${fotoHTML(fotoPortada(P, piezas))}</div>
     <div class="c3-masth"><img src="logo.svg" alt="Neisstech"><span>Planificación de campaña</span></div>
-    <div class="c3-mid"><div class="c3-k">${esc(partes.slice(1).join(" · "))}</div><h1>${esc(partes[0] || "")}</h1>${P.lanzamiento ? `<p>Lanzamiento · ${fecha(P.lanzamiento, true)}</p>` : ""}</div></div>` };
+    <div class="c3-mid"><div class="c3-k">${esc(partes.slice(1).join(" · "))}</div><h1><span>${esc(partes[0] || "")}</span></h1>${P.lanzamiento ? `<p>Lanzamiento · ${fecha(P.lanzamiento, true)}</p>` : ""}</div></div>` };
 }
 function portada(P, piezas, M) {
   const T = P.tecnica || {}, partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
@@ -120,8 +127,8 @@ function portada(P, piezas, M) {
   const datos = [["Lanzamiento", P.lanzamiento ? fecha(P.lanzamiento, true) : "—"], ["Dónde", redes.map((r) => ({ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[r])).join(" y ") || "—"],
     ["Piezas", `${piezas.length} · ${[...new Set(piezas.map((p) => FMT[p.formato]))].join(", ").toLowerCase()}`], ["Inversión diaria", T.presupuesto ? $c(+T.presupuesto) : "—"]];
   return { html: `<div class="sl cov3"><div class="c3-foto">${fotoHTML(fotoPortada(P, piezas))}</div>
-    <div class="c3-masth"><img src="logo.svg" alt="Neisstech"><span>Planificación de campaña</span><span class="r">${esc(partes.slice(1).join(" · ") || (P.servicio ? nombreServ(M, P) : ""))}</span></div>
-    <div class="c3-mid"><h1>${esc(partes[0] || "")}</h1>${ed("objetivo", P.objetivo, P.objetivo ? `<p>${esc(P.objetivo)}</p>` : "", { tag: "p", ph: "Objetivo de la campaña" })}</div>
+    <div class="c3-masth"><img src="logo.svg" alt="Neisstech"><span class="r c3-ed">Planificación de campaña · ${esc(P.servicio ? nombreServ(M, P) : "")}</span></div><i class="c3-diag" aria-hidden="true"></i>
+    <div class="c3-mid"><i class="c3-flecha" aria-hidden="true"></i>${partes.length > 1 ? `<span class="c3-pill">${esc(partes.slice(1).join(" · "))}</span>` : ""}<h1><span>${esc(partes[0] || "")}</span></h1>${ed("objetivo", P.objetivo, P.objetivo ? `<p>${esc(P.objetivo)}</p>` : "", { tag: "p", ph: "Objetivo de la campaña" })}</div>
     <dl class="c3-datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>` };
 }
 
@@ -237,13 +244,14 @@ function slideMaria(P, piezas, api) {
   const GRUPOS = [["Primer contacto", [["formulario", "Envió el formulario", "Recién dejó sus datos: María lo llama al tiro."], ["abandono", "Dejó el formulario a medias", "Alcanzó a dejar su teléfono y se fue."]]],
     ["Seguimiento", [["dias", "Sigue sin contestar", "Va en los días siguientes: María lo vuelve a llamar, uno por día."], ["remarketing", "Terminaron las llamadas", "Pasó a remarketing: María lo retoma después de días sin respuesta."]]],
     ["Reunión", [["cancelo", "Canceló la reunión", "La canceló y nadie lo retomó: María lo llama para entender qué pasó y dejar otra fecha."], ["no_show", "No llegó a la reunión", "María lo llama para saber qué pasó y ofrecerle otro horario."]]]];
-  const html = `<div class="sl maria3">${hdr(P.titulo, "María")}<div class="m3"><div class="mp-k">Test María</div><div class="m3-b"><div class="m3-c"></div><div class="m3-cs"></div></div></div></div>`;
+  const html = `<div class="sl maria3 solo">${hdr(P.titulo, "María")}<div class="m3"><div class="mp-k">Test María</div><div class="m3-b"><div class="m3-c"></div><div class="m3-cs"></div></div></div></div>`;
   const wire = async (sl) => {
     const c = sl.querySelector(".m3-c"), cs = sl.querySelector(".m3-cs");
     const flujo = () => flujoPara(P, est.flujos || []);
     const pinta = () => {
       const tel = telGuardado();
-      cs.innerHTML = `<div class="m3-kc">¿En qué momento del recorrido?</div>${GRUPOS.map(([g, xs]) => `<div class="m3-g"><div class="m3-gt">${g}</div>${xs.map(([k, n, d]) => `<button class="m3-caso ${est.caso === k ? "on" : ""}" data-caso="${k}"><i></i><b>${n}</b><span>${d}</span></button>`).join("")}</div>`).join("")}`;
+      // 16-dic (Max): sin la lista de casos; solo el número y "Llámame" al medio (María llama como a un lead recién llegado)
+      cs.innerHTML = "";
       c.innerHTML = `<p class="m3-q">María llama a</p>
         ${est.editando ? `<form class="m3-tel-f"><input class="m3-tel-i" value="${esc(telBonito(tel))}" inputmode="tel" aria-label="Número al que llama María"><button class="m3-ok">Listo</button></form>` : `<button class="m3-tel" title="Cambiar el número">${esc(telBonito(tel))}<span>${icon("editar", 18)}</span></button>`}
         <button class="m3-go" ${est.enviando || !flujo() ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : `${icon("fono", 22)} Llámame`}</button>

@@ -1835,3 +1835,84 @@ svg.lg { flex: none; display: block; }
 .sl.cx h2.ed { min-width: 300px; }
 .sl.cx .cx-txt ul { list-style: disc; padding-left: 1.2em; } .sl.cx .cx-txt li { display: list-item; }
 .sl.cx .cx-txt ul { list-style: none; padding-left: 0; } .sl.cx .cx-txt li { display: block; position: relative; padding-left: 1.05em; } .sl.cx .cx-txt li::before { content: ""; position: absolute; left: .1em; top: .62em; width: .34em; height: .34em; border-radius: 50%; background: var(--blue); }
+
+/* ═══════════ 16-dic (Max): presentación con el lenguaje del Manual técnico y catálogo de Señalización 2026 ═══════════
+   Azul de la marca sólido, Poppins pesada en mayúsculas, el círculo azul con flecha blanca que abre cada sección, barras-cápsula
+   azules, fotos de esquinas muy redondeadas, ondas finas de fondo y la banda azul con el número de página. */
+.sl { --cat: #0A6CF0; --cat-2: #3D8BF7; --cat-gris: #EEF0F4; font-family: "Poppins", var(--body); }
+.sl:is(.cx, .hoja2, .mp, .tx4, .maria3, .rc, .destino2) { background: #fff url(../img/ondas.svg) right bottom / auto 100% no-repeat; }
+
+/* Banda superior (como el pie del catálogo): logo en cápsula blanca, campaña, sección y número en círculo */
+.sl .hdr { left: 56px; right: 56px; top: 30px; height: 50px; padding: 0 6px 0 6px; gap: 0; border-radius: 99px; background: var(--cat); color: #fff; font: 700 14px/1 "Poppins", sans-serif; letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 10px 24px -16px rgba(10,108,240,.9); }
+.sl .hdr .hdr-l { height: 40px; padding: 0 22px; border-radius: 99px; background: #fff; display: grid; place-items: center; }
+.sl .hdr .hdr-l img { height: 22px; }
+.sl .hdr .hdr-c { padding-left: 24px; color: rgba(255,255,255,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 900px; }
+.sl .hdr .r { margin-left: auto; padding-right: 18px; color: #fff; font-weight: 800; }
+.sl .hdr .hdr-n { width: 40px; height: 40px; border-radius: 50%; background: #fff; color: var(--cat); display: grid; place-items: center; font: 800 16px "Poppins", sans-serif; font-style: normal; letter-spacing: 0; }
+.sl .hdr .hdr-n:empty { display: none; }
+
+/* Títulos de sección: círculo azul con flecha + mayúsculas azules con la franja gris detrás */
+.sl h2.st, .sl.cx h2, .sl:is(.mp, .maria3, .rc) .mp-k, .sl.tx4 h2 {
+  position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 0 16px; min-height: 84px; padding-left: 104px;
+  font: 800 44px/1.02 "Poppins", sans-serif; letter-spacing: -.025em; text-transform: uppercase; color: var(--cat);
+  background: linear-gradient(var(--cat-gris), var(--cat-gris)) 96px 88% / calc(100% - 96px) 38% no-repeat; background-size: max-content 38%; }
+.sl h2.st::before, .sl.cx h2::before, .sl:is(.mp, .maria3, .rc) .mp-k::before, .sl.tx4 h2::before {
+  content: ""; position: absolute; left: 0; top: 50%; translate: 0 -50%; width: 84px; height: 84px; border-radius: 50%; background: var(--cat) url(../img/flecha.svg) center / 54% no-repeat; box-shadow: 0 12px 26px -14px rgba(10,108,240,.9); }
+.sl h2.st small, .sl.tx4 h2 small { font: 500 20px "Poppins", sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.sl.cx h2.ed { padding-left: 104px; }
+.sl.cx .cx-k, .sl.cx .cx-txt { font-family: "Poppins", sans-serif; }
+.sl.cx .cx-k { display: none; }
+.sl.cx .cx-txt { border-top: 0; padding-top: 10px; }
+.sl.cx .cx-txt li::before { background: var(--cat); }
+.sl.cx .cx-txt h3 { display: inline-flex; align-items: center; height: 44px; padding: 0 22px; border-radius: 99px; background: var(--cat); color: #fff; font: 700 19px "Poppins", sans-serif; }
+.sl.cx .cx-cita { border-left-color: var(--cat); font-family: "Poppins", sans-serif; }
+.sl.cx .cx-datos dt { color: var(--cat); font-family: "Poppins", sans-serif; font-weight: 800; }
+.sl.cx .cx-prev { border-top: 0; padding: 18px 26px; border-radius: 22px; background: #FAFBFC; box-shadow: 0 14px 30px -22px rgba(16,24,40,.45); }
+
+/* Resumen de creativos: tarjeta por creativo con sus datos de marketer */
+.sl.rk .bodyy { position: absolute; left: 72px; right: 72px; top: 112px; bottom: 34px; }
+.sl.rk .sheet { margin-top: 22px; gap: 22px; align-items: start; }
+.sl.rk .sheet figure { gap: 0; border-radius: 26px; background: #fff; box-shadow: 0 18px 40px -26px rgba(16,24,40,.55); overflow: hidden; cursor: pointer; transition: translate .2s; }
+.sl.rk .sheet figure:hover { translate: 0 -4px; }
+.sl.rk .sheet .sh-m { aspect-ratio: 4 / 4.2; border-radius: 0; box-shadow: none; }
+.sl.rk .rk-rol { position: absolute; left: 12px; top: 12px; z-index: 1; padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.95); color: var(--cat); font: 700 12px "Poppins", sans-serif; letter-spacing: .02em; }
+.sl.rk .sheet figcaption { gap: 10px; padding: 16px 18px 18px; }
+.sl.rk .sheet figcaption b { font: 700 17px/1.25 "Poppins", sans-serif; color: var(--ink); }
+.sl.rk .rk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sl.rk .rk-chips span { padding: 4px 11px; border-radius: 99px; background: #EAF2FE; color: var(--cat); font: 600 12.5px "Poppins", sans-serif; }
+.sl.rk .rk-chips span.on { background: var(--cat); color: #fff; font-weight: 800; letter-spacing: .04em; }
+.sl.rk dl { margin: 0; display: grid; gap: 7px; }
+.sl.rk .rk-f { display: grid; gap: 1px; }
+.sl.rk .rk-f dt { font: 700 10.5px "Poppins", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--cat); }
+.sl.rk .rk-f dd { margin: 0; font: 400 13.5px/1.38 "Poppins", sans-serif; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sl.rk .foot { bottom: 14px; }
+
+/* Test María: solo el número y "Llámame", al medio */
+.sl.maria3.solo .m3-b { grid-template-columns: 1fr !important; justify-items: center; }
+.sl.maria3.solo .m3-cs { display: none; }
+.sl.maria3.solo .m3-c { justify-self: center; text-align: center; }
+.sl.maria3 .m3-go { background: var(--cat); font-family: "Poppins", sans-serif; font-weight: 700; box-shadow: 0 18px 36px -18px rgba(10,108,240,.95); }
+
+/* Portada y contraportada: foto en gris, cápsula azul, círculo con flecha y el título sobre banda azul (como la tapa del catálogo) */
+.sl.cov3 .c3-foto img { filter: grayscale(1) contrast(1.05) brightness(.82); }
+.sl.cov3 .c3-foto::after { background: linear-gradient(90deg, rgba(20,24,32,.78) 0%, rgba(20,24,32,.45) 45%, rgba(20,24,32,.15) 75%) !important; }
+.sl.cov3 .c3-masth { border-bottom: 0; }
+.sl.cov3 .c3-masth .c3-ed { margin-left: auto; padding: 10px 20px; border-radius: 99px; background: var(--cat); color: #fff; font: 800 15px "Poppins", sans-serif; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 12px 26px -14px rgba(10,108,240,.9); }
+.sl.cov3 .c3-mid { left: 0; padding-left: 0; max-width: 1180px; transform: translateY(-50%); }
+.sl.cov3 .c3-flecha { position: absolute; left: -70px; top: 64px; width: 240px; height: 240px; border-radius: 50%; background: var(--cat) url(../img/flecha.svg) 64% 50% / 46% no-repeat; box-shadow: 0 30px 60px -26px rgba(10,108,240,.9); }
+.sl.cov3 .c3-pill { position: relative; display: inline-block; margin-left: 200px; margin-bottom: 18px; padding: 10px 26px; border-radius: 99px; background: var(--cat); color: #fff; font: 800 22px "Poppins", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
+.sl.cov3 h1 { position: relative; margin-left: 180px !important; font: 800 120px/1 "Poppins", sans-serif !important; letter-spacing: -.035em; text-transform: uppercase; text-shadow: none; }
+.sl.cov3 h1 span { background: linear-gradient(transparent 52%, var(--cat) 52%, var(--cat) 94%, transparent 94%); padding: 0 24px 0 20px; border-radius: 0 60px 60px 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.sl.cov3 .c3-mid > p, .sl.cov3 .c3-mid > .ed { margin-left: 200px !important; border-left: 0 !important; padding-left: 0 !important; font: 500 24px/1.45 "Poppins", sans-serif !important; max-width: 720px; }
+.sl.cov3 .c3-diag { position: absolute; right: 90px; bottom: 170px; width: 190px; height: 190px; border-radius: 50%; background: rgba(255,255,255,.18) url(../img/flecha-diag.svg) center / 50% no-repeat; }
+.sl.cov3 .c3-datos { border-top: 0; gap: 0 18px; }
+.sl.cov3 .c3-datos > div { padding: 14px 22px; border-radius: 20px; background: rgba(255,255,255,.1); backdrop-filter: blur(6px); }
+.sl.cov3 .c3-datos dt { color: #9CC3FA; font-family: "Poppins", sans-serif; }
+.sl.cov3 .c3-datos dd { font-family: "Poppins", sans-serif; font-weight: 800; }
+.sl.cov3.contra .c3-mid { left: 0; right: auto; text-align: left; }
+.sl.cov3.contra .c3-k { margin-left: 200px; display: inline-block; padding: 10px 26px; border-radius: 99px; background: var(--cat); color: #fff; font: 800 20px "Poppins", sans-serif; letter-spacing: .02em; }
+.sl.cov3.contra .c3-mid::before { content: ""; position: absolute; left: -70px; top: 40px; width: 240px; height: 240px; border-radius: 50%; background: var(--cat) url(../img/flecha.svg) 64% 50% / 46% no-repeat; }
+.sl.cov3.contra h1 { font-size: 104px !important; }
+.sl.cov3.contra .c3-mid > p { margin-left: 200px !important; }
+.sl h2.st, .sl.cx h2, .sl:is(.mp, .maria3, .rc) .mp-k, .sl.tx4 h2 { width: fit-content; max-width: 100%; background-size: calc(100% - 96px) 38%; }
+.sl .hdr .hdr-l { padding: 0 26px; } .sl .hdr .hdr-l img { height: 26px; }

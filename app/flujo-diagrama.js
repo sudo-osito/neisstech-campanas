@@ -91,9 +91,26 @@ function trazo(pts, saltos = [], R = 14, S = 9) {
 }
 
 const aviso2 = (sl, t) => { const a = document.createElement("div"); a.className = "dg-vivo"; a.textContent = t; sl.appendChild(a); setTimeout(() => a.remove(), 2600); };
+// 16-dic (Max: "el flujo nuevo, como el de Hovmand, pero para pintura"): un servicio sin casos propios usa la misma estructura de
+// Hovmand con su producto, SIN los mensajes escritos para manipuladores. En esos servicios la llamada, el WhatsApp libre y los
+// correos los genera María con su guion (terminal MARIA, 16-dic): no hay textos fijos que copiar. Los fijos (plantillas v4) llegan
+// por config/flujo-mensajes-<servicio> ({ pasos: { id: { wa, plantilla } } }) y solo esos se muestran.
+const PRODUCTO_FLUJO = { pintura: "demarcación con pintura", holograma: "hologramas", safetygate: "Safety Gate", graficas: "gráficas y gestión visual", "demarcacion-virtual": "demarcación virtual" };
+const conProducto = (P, D) => { const prod = PRODUCTO_FLUJO[P.servicio] || String(P.servicio_nombre || P.servicio || "la solución").toLowerCase();
+  const f = (t) => typeof t !== "string" ? t : t.replace(/\b(los |un |el |del |de )?manipulador(es|a)?( de (carga|bobinas))?/gi, (m, art) => `${art && /de/i.test(art) ? art : ""}${prod}`).replace(/Hovmand/g, prod);
+  return { ...D, NODOS: D.NODOS.map((n) => ({ ...n, t: f(n.t), s: f(n.s), msg: n.msg ? undefined : n.msg })) }; };
+function adaptado(P, MSJ) {
+  const prod = PRODUCTO_FLUJO[P.servicio] || String(P.servicio_nombre || P.servicio || "la solución").toLowerCase();
+  const sust = (t) => typeof t !== "string" ? t : t.replace(/\b(los |un |el |del |de )?manipulador(es|a)?( de (carga|bobinas))?/gi, (m, art) => `${art && /de/i.test(art) ? art : ""}${prod}`).replace(/Hovmand/g, prod).replace(/\bbobinas?\b/gi, "pisos");
+  const genera = "Lo que dice lo genera María en el momento, con su guion de esta campaña: no hay un texto fijo.";
+  return { ...CASOS.hovmand, pasos: CASOS.hovmand.pasos.map((p) => {
+    const o = MSJ[p.id], tenia = p.msg || p.wa || p.variantes, mail = p.correo || p.serie;
+    const d = mail ? ["Correo de nutrición: esta campaña todavía no tiene una serie fija."] : [...(p.d || []).map(sust), ...(tenia && !o?.wa ? [genera] : [])];
+    return { id: p.id, l: p.l, c: p.c, f: p.f, est: p.est, t: sust(p.t), r: sust(p.r), d, ...(o?.wa ? { wa: { plantilla: o.plantilla || "", texto: o.wa } } : {}) }; }) };
+}
 export function slideDiagrama(P, opts = {}) {
   const { llamar = null, alternar = null } = opts, ADS = (opts.anuncios || []).filter((a) => a.img || a.video);
-  const CA = CASOS[P.servicio] || CASOS.hovmand, MSJ = opts.mensajes?.pasos || {}, REF = Object.fromEntries(CA.pasos.map((p) => [p.id, conMensajes(p, MSJ[p.id])]));
+  const MSJ = opts.mensajes?.pasos || {}, CA = CASOS[P.servicio] || adaptado(P, MSJ), REF = Object.fromEntries(CA.pasos.map((p) => [p.id, conMensajes(p, MSJ[p.id])]));
   const D = opts.datos || ESTATICO, { NODOS, FLECHAS, BLOQUES } = D;
   const L = calcularLayout(D), N = {}, FL = [];
   for (const nd of NODOS) N[nd.id] = { ...nd, q: L.nodos[nd.id], sal: [], ent: [], refs: [].concat(nd.ref || []).map((r) => REF[r]).filter(Boolean) };
@@ -324,7 +341,10 @@ export function slideDiagrama(P, opts = {}) {
     // En vivo: cada 3 s mira si el documento del flujo cambió (versión) y, si cambió, se redibuja aquí mismo sin perder la vista
     if (opts.api) { let parado = false;
       const mirar = async (forzar) => { if (parado || !sl.isConnected) return;
-        const [r, rm] = await Promise.all([opts.api(DOC_FLUJO(P.servicio)).catch(() => null), opts.api(DOC_MSJ(P.servicio)).catch(() => null)]), doc = r?.doc, dm = rm?.doc;
+        let [r, rm] = await Promise.all([opts.api(DOC_FLUJO(P.servicio)).catch(() => null), opts.api(DOC_MSJ(P.servicio)).catch(() => null)]), dm = rm?.doc;
+        // 16-dic: sin diagrama propio, parte del vigente de Hovmand (con su producto); al editarlo se guarda como el de este servicio
+        if (!r?.doc?.datos?.NODOS && !CASOS[P.servicio]) { const h = await opts.api(DOC_FLUJO("hovmand")).catch(() => null); if (h?.doc?.datos?.NODOS) r = { doc: { ...h.doc, version: 0, datos: conProducto(P, h.doc.datos) } }; }
+        const doc = r?.doc;
         const clave = `${doc?.version || 0}:${dm?.version || 0}`;
         if ((doc?.datos?.NODOS || dm) && (clave !== opts.clave || forzar)) { parado = true;
           const nuevo = slideDiagrama(P, { ...opts, datos: doc?.datos?.NODOS ? doc.datos : opts.datos, mensajes: dm?.datos, version: doc?.version, clave, vistaInicial: { x: est.x, y: est.y, k: est.k, sel: est.sel, ley: est.ley } });

@@ -211,7 +211,8 @@ const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-CL", { day: "nu
 export function slideFlujo(P, opts = {}) {
   // 9-dic (Max): la vista principal pasa a ser un diagrama de flujo tradicional (Sí / No, ciclos, conectores entre embudos).
   // 14-dic: flujos que existen solo como diagrama (sin casos propios), p. ej. reactivacion = María retoma el pipeline del ARM
-  if ((CASOS[P.servicio] || SOLO_DIAGRAMA.has(P.servicio)) && (opts.vista || "diagrama") === "diagrama") return slideDiagrama(P, { ...opts, alternar: (v) => slideFlujo(P, { ...opts, vista: v }) });
+  // 16-dic (Max): todas las campañas usan el flujo nuevo (el diagrama); las que no tienen casos propios lo adaptan (flujo-diagrama.js)
+  if ((opts.vista || "diagrama") === "diagrama") return slideDiagrama(P, { ...opts, alternar: (v) => slideFlujo(P, { ...opts, vista: v }) });
   const { api, llamar = null, conteo = null } = opts;
   // 9-dic (Max: "todos los casos mapeados, más visual"): segunda vista con cada caso y sus ramas (flujo-casos.js), mismo lienzo.
   const vista = opts.vista === "casos" && CASOS[P.servicio] ? "casos" : "resumen";

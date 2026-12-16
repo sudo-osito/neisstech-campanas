@@ -21,6 +21,10 @@ export const miniHTML = (md, cls = "") => `<img ${cls ? `class="${cls}"` : ""} l
 const uid = () => Math.random().toString(36).slice(2, 10);
 const CAMPOS = [["estrategia", "Estrategia general del creativo", "Qué tiene que lograr esta pieza y por qué este enfoque."], ["angulo", "Ángulo", "Desde dónde se cuenta: el dolor, la escena o la comparación."],
   ["cargo", "Cargo al que se dirige", "Ej.: Jefe de bodega"], ["area", "Área", "Ej.: Operaciones / Logística"], ["caption", "Caption", "Texto que acompaña la publicación."], ["guion", "Guion del video", "Escena por escena: lo que se ve y lo que se escucha."]];
+// 16-dic (Max): datos de marketer de cada creativo, para el resumen de creativos de la presentación
+export const MKT_PZ = [["etapa", "Etapa del embudo", ["TOFU", "MOFU", "BOFU"]],
+  ["angulo_tipo", "Tipo de ángulo", ["Error / problema", "Resultado / prueba", "Antes y después", "Comparación", "Educativo", "Testimonio", "Vitrina", "Oferta"]],
+  ["rol", "En la campaña", ["Ganador que se queda", "Variante", "Nuevo", "A prueba"]]];
 // Lo que dice el estático (su «guion»): se pide solo cuando la pieza no es video
 CAMPOS.push(["en_eyebrow", "Eyebrow", "Texto chico sobre el título. Ej.: Manejo de cargas"], ["en_titulo", "Título en la pieza", "El texto grande del creativo"], ["en_bajada", "Bajada", "La frase de apoyo bajo el título"], ["en_cta", "Botón (CTA)", "Ej.: Evalúa con nosotros"]);
 // Dónde se publica la campaña: la presentación solo muestra estas ubicaciones
@@ -123,7 +127,8 @@ export async function editor({ S, M, args, api, nav, render }) {
       <div class="pz-nav"><button class="btn ghost sm ic" data-ir-pz="${prev?.id || ""}" ${prev ? "" : "disabled"} aria-label="Pieza anterior">${icon("atras", 14)}</button><span>${i + 1} de ${P.piezas.length}</span><button class="btn ghost sm ic" data-ir-pz="${sig?.id || ""}" ${sig ? "" : "disabled"} aria-label="Pieza siguiente">${icon("flecha", 14)}</button></div></div>
       <nav class="subsecc">${SUB.map(([k, t]) => `<a href="#" data-sub="${k}" class="${subPieza === k ? "on" : ""}">${t}</a>`).join("")}</nav>`;
     let cuerpoPz;
-    if (subPieza === "narrativa") cuerpoPz = `<div class="form">${CAMPOS.slice(0, 2).map(campo).join("")}<div class="row2">${CAMPOS.slice(2, 4).map(campo).join("")}</div></div>`;
+    const sel = ([k, t, ops]) => `<div class="fl"><label for="c-${k}">${t}</label><select id="c-${k}" data-campo="${k}"><option value="">—</option>${ops.map((o) => `<option ${p[k] === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>`;
+    if (subPieza === "narrativa") cuerpoPz = `<div class="form"><div class="row3">${MKT_PZ.map(sel).join("")}</div>${CAMPOS.slice(0, 2).map(campo).join("")}<div class="row2">${CAMPOS.slice(2, 4).map(campo).join("")}</div></div>`;
     else if (subPieza === "hooks") cuerpoPz = `<p class="small muted" style="margin:0 0 4px">El top 3 se marca solo. Cada criterio va de 1 a 5.</p><div class="hooks">${hk}</div>${pend.filter((s) => s.pieza_id === p.id && s.campo === "hook").map((s) => `<div class="sug"><div class="hd">${icon("ia", 13)} Hook sugerido por la IA<span class="r"><button class="btn sm" data-usar="${s.id}">Usar y editar</button><button class="btn sm ghost" data-desc="${s.id}">Descartar</button></span></div><div>${esc(s.texto)}</div></div>`).join("")}<button class="btn sm" id="addhook" style="justify-self:start">${icon("mas", 14)} Agregar hook</button>`;
     // Textos para Meta: hasta 5 variantes de cada uno (Meta las combina). Largo recomendado por Meta: 125 / 40 / 30 caracteres.
     const LISTAS = [["textos_principales", "Texto principal", 125, 3, "Lo que va sobre el anuncio"], ["titulos", "Titulares", 40, 1, "Ej.: ¿Cumples con la ley del saco?"], ["descripciones", "Descripciones", 30, 1, "Ej.: Levanta, rota y transporta"]];
