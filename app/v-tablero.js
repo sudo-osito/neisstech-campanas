@@ -17,6 +17,12 @@ const COLS = { todo: "En María", gestion_reunion: "Gestión reunión", reunion:
 const colPill = (c) => `<span class="pill ${["negocio"].includes(c) ? "ok" : ["visado", "reunion", "gestion_reunion"].includes(c) ? "blue" : ["remarketing", "retomar"].includes(c) ? "yellow" : ["no_aplica", "sin_respuesta"].includes(c) ? "" : c === "todo" ? "blue" : "warn"}">${esc(COLS[c] || c || "—")}</span>`;
 const GRUPO = { ganado: "ok", perdido: "bad", pausa: "", abierto: "blue" };
 
+// Base de negocio (15-dic, Max): lo cotizado y cuánto se convirtió. Mismo bloque en el Panorama y en cada campaña.
+const kpisBase = (r) => `${kpi("Base de negocio", r.base.base == null ? "—" : $c(r.base.base), `${n(r.base.negocios)} negocio(s) con precio de lista o cotización`, "big")}${kpi("Base convertida", $c(r.base.convertida), r.base.conversion == null ? "venta ganada" : `${pct(r.base.conversion, 0)} de la base`, "big")}${kpi("Base abierta", r.base.abierta == null ? "—" : $c(r.base.abierta), `${pct(r.base.pAbierta, 0)} de la base · aún en juego`)}${kpi("Base perdida", r.base.perdida == null ? "—" : $c(r.base.perdida), `${pct(r.base.pPerdida, 0)} de la base`)}
+    ${kpi("Valor promedio", r.base.promedio == null ? "—" : $c(r.base.promedio), "por negocio de la base")}${kpi("Base ÷ publicidad", r.base.sobrePublicidad == null ? "—" : x(r.base.sobrePublicidad), "pesos de base por peso en anuncios")}${kpi("Costo por cotización", $(r.base.costoCotizacion), `${n(r.base.cotizaciones)} cotizados · ${pct(r.base.tasaCotizacion, 0)} de los que pasan a negocio`)}${kpi("Cierre de cotizados", pct(r.base.cierreCotizados, 0), "negocios cotizados que se ganaron")}`;
+// Columnas de base para las tablas por campaña
+const colsBase = [{ k: "base", t: "Base de negocio", ayuda: "Suma del precio de lista de Zoho de cada negocio de estos leads (o su última cotización neta si no tiene)", sort: (r) => r.base.base ?? -1, r: (r) => (r.base.base == null ? `<span class="zero">—</span>` : $c(r.base.base)) },
+  { k: "conv", t: "Base convertida", ayuda: "Venta ganada ÷ base de negocio", sort: (r) => r.base.conversion ?? -1, r: (r) => (r.base.conversion == null ? `<span class="zero">—</span>` : pct(r.base.conversion, 0)) }];
 // ════════════════ PANORAMA ════════════════
 export function panorama({ S, M, filtro, nav }) {
   const f = filtro(), r = m.negocio(M, f, S.costos), mt = r.meta, et = Object.fromEntries(r.embudo.etapas.map((e) => [e.k, e]));
@@ -28,9 +34,8 @@ export function panorama({ S, M, filtro, nav }) {
   <section><div class="secthead"><h2>Del anuncio al negocio</h2><span class="hint">Leads del período y lo que llegaron a ser hasta hoy (cohorte). Costo real = gasto × 1,19.</span></div>
   <div class="kpis k4">${kpi("Costo real", $(mt.costo), `gasto neto ${$(mt.gasto)}`)}${kpi("Leads", n(r.leads), `CPL real ${$(r.cpl)}`)}${kpi("Reuniones hechas", n(et.terminada.llegaron), `${$(r.cTerminada)} c/u`)}${kpi("Pasaron a negocio", n(et.negocio.llegaron), `${$(r.cNegocio)} c/u`)}
     ${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta), r.sinMonto ? `${r.sinMonto} negocio(s) sin monto` : "neto, desde Zoho")}${kpi("ROAS real", roasR(r), `de venta ${x(r.roasVenta)}`, "big")}${kpi("Margen real", r.margen == null ? "Falta costo" : $c(r.margen), r.margen == null ? `<a href="#/costos">cargar costos</a>` : pct(r.venta ? r.margen / r.venta : null))}</div></section>
-  <section><div class="secthead"><h2>Base de negocio</h2><span class="hint">Lo cotizado a los negocios de estos leads (la última cotización de cada negocio, neta) y cuánto se convirtió en venta.</span></div>
-  <div class="kpis k4">${kpi("Base de negocio", r.base.base == null ? "—" : $c(r.base.base), `${n(r.base.cotizaciones)} negocio(s) cotizado(s)`, "big")}${kpi("Base convertida", $c(r.base.convertida), r.base.conversion == null ? "venta ganada" : `${pct(r.base.conversion, 0)} de la base`, "big")}${kpi("Base abierta", r.base.abierta == null ? "—" : $c(r.base.abierta), `${pct(r.base.pAbierta, 0)} de la base · aún en juego`)}${kpi("Base perdida", r.base.perdida == null ? "—" : $c(r.base.perdida), `${pct(r.base.pPerdida, 0)} de la base`)}
-    ${kpi("Cotización promedio", r.base.promedio == null ? "—" : $c(r.base.promedio), "por negocio cotizado")}${kpi("Base ÷ publicidad", r.base.sobrePublicidad == null ? "—" : x(r.base.sobrePublicidad), "pesos cotizados por peso en anuncios")}${kpi("Costo por cotización", $(r.base.costoCotizacion), `${pct(r.base.tasaCotizacion, 0)} de los negocios se cotiza`)}${kpi("Cierre de cotizados", pct(r.base.cierreCotizados, 0), "negocios cotizados que se ganaron")}</div></section>
+  <section><div class="secthead"><h2>Base de negocio</h2><span class="hint">Valor de los negocios de estos leads (precio de lista de Zoho o, si no tiene, su última cotización neta) y cuánto se convirtió en venta.</span></div>
+  <div class="kpis k4">${kpisBase(r)}</div></section>
   <section><div class="secthead"><h2>Campaña en Meta</h2><span class="hint">Lo que registra Meta, sin IVA (como en Ads Manager).</span></div>
   <div class="kpis k4">${kpi("Gasto", $(mt.gasto))}${kpi("Impresiones", n(mt.imp))}${kpi(`Alcance${mt.alcanceExacto ? "" : " ≈"}`, n(mt.alcance), mt.alcanceExacto ? "personas únicas" : "suma por día (aprox.)")}${kpi("Frecuencia", dec(mt.frec))}${kpi("CPM", $(mt.cpm))}${kpi("CTR enlace", pct(mt.ctr, 2))}${kpi("Visitas", n(mt.lpv), "a la landing")}${kpi("Leads Meta", n(mt.leadsMeta), `CPL ${$(mt.cplMeta)}`)}</div></section>
   <div class="card"><div class="cardhead"><h3>Gasto y leads por día</h3><span class="hint"><span class="leyenda"><span><i style="background:#BFD7FB"></i>Gasto</span><span><i style="background:#056CF2"></i>Leads del ARM</span></span></span></div><div class="chartw">${graficoDiario(m.serieDiaria(M, f))}</div></div>
@@ -43,10 +48,10 @@ export function panorama({ S, M, filtro, nav }) {
   <div class="card"><div class="cardhead"><h3>Por campaña</h3><span class="hint">clic para abrir</span></div>${tabla({ id: "pan-camp", def: { k: "desde", dir: -1 }, clic: (row) => nav(`#/c/${row.c.id}/resumen`), filas,
     cols: [{ k: "nombre", t: "Campaña", al: "l", w: "26%", sort: (r) => r.c.nombre, r: (r) => `<div class="nm"><div><b>${esc(nomCamp(r.c))}</b><small>${fecha(r.c.desde)} → ${fecha(r.c.hasta)} · ${r.c.estado === "ACTIVE" ? "activa" : "pausada"}</small></div></div>` },
       { k: "desde", t: "Inicio", sort: (r) => r.c.desde, r: (r) => fecha(r.c.desde), solotabla: true },
-      { k: "costo", t: "Costo real", sort: (r) => r.meta.costo, r: (r) => $(r.meta.costo) }, { k: "leads", t: "Leads", r: (r) => n(r.leads) }, { k: "cpl", t: "CPL real", r: (r) => $(r.cpl) },
+      { k: "costo", t: "Costo real", sort: (r) => r.meta.costo, r: (r) => $c(r.meta.costo) }, { k: "leads", t: "Leads", r: (r) => n(r.leads) }, { k: "cpl", t: "CPL real", r: (r) => $(r.cpl) },
       { k: "reu", t: "Reuniones hechas", sort: (r) => r.embudo.etapas[3].llegaron, r: (r) => n(r.embudo.etapas[3].llegaron) }, { k: "cTerminada", t: "Costo / reunión", r: (r) => $(r.cTerminada) },
       { k: "neg", t: "Negocios", sort: (r) => r.embudo.etapas[4].llegaron, r: (r) => n(r.embudo.etapas[4].llegaron) }, { k: "ganados", t: "Ganados", r: (r) => (r.ganados ? `<span class="hl">${r.ganados}</span>` : `<span class="zero">0</span>`) },
-      { k: "venta", t: "Venta", r: (r) => $c(r.venta) }, { k: "roas", t: "ROAS real", ayuda: "(venta − costo de lo vendido) ÷ costo real de publicidad", r: (r) => roasR(r) }] })}</div>`;
+      { k: "venta", t: "Venta", r: (r) => $c(r.venta) }, ...colsBase, { k: "roas", t: "ROAS real", ayuda: "(venta − costo de lo vendido) ÷ costo real de publicidad", r: (r) => roasR(r) }] })}</div>`;
   return { html, crumbs: `<b>Panorama</b>`, wire: (el) => { conectarTablas(el, () => nav(location.hash)); conectarTips(el); } };
 }
 
@@ -96,14 +101,14 @@ function tablaNegocios(M, negs, id) {
 }
 function tablaLeads(M, L, id, { clic } = {}) {
   return tabla({ id, filas: L, def: { k: "creado", dir: -1 }, clic: clic || ((l) => panelLead(M, l)), cols: [
-    { k: "nombre", t: "Lead", al: "l", w: "24%", r: (l) => `<div class="nm"><div><b>${esc(l.nombre)}</b><small>${esc(l.empresa || "")}${l.cargo ? " · " + esc(l.cargo) : ""}</small></div></div>` },
-    { k: "campana", t: "Origen", al: "l", w: "20%", r: (l) => `<div class="nm"><div><b style="font-weight:500">${esc(l.de_campana ? nomCamp(M.camp.get(l.campana_id)) || l.campana : l.campana)}</b><small>${esc(l.anuncio || "")}</small></div></div>` },
-    { k: "creado", t: "Entró", r: (l) => fecha(l.creado) }, { k: "columna", t: "Hoy", al: "l", r: (l) => colPill(l.columna) },
-    { k: "rec", t: "Recorrido", al: "l", sort: (l) => ["gestion", "programada", "terminada", "negocio", "ganado"].filter((k) => l.llego?.[k]).length, r: (l) => recorrido(l) },
+    { k: "nombre", t: "Lead", al: "l", w: "19%", r: (l) => `<div class="nm"><div><b>${esc(l.nombre)}</b><small>${esc(l.empresa || "")}${l.cargo ? " · " + esc(l.cargo) : ""}</small></div></div>` },
+    { k: "campana", t: "Origen", al: "l", w: "18%", r: (l) => `<div class="nm"><div><b style="font-weight:500">${esc(l.de_campana ? nomCamp(M.camp.get(l.campana_id)) || l.campana : l.campana)}</b><small>${esc(l.anuncio || "")}</small></div></div>` },
+    { k: "creado", t: "Entró", r: (l) => fecha(l.creado) }, { k: "columna", t: "Hoy", al: "l", w: "180px", r: (l) => colPill(l.columna) },
+    { k: "rec", t: "Recorrido", al: "l", w: "150px", sort: (l) => ["gestion", "programada", "terminada", "negocio", "cotizado", "ganado"].filter((k) => l.llego?.[k]).length, r: (l) => recorrido(l) },
     { k: "neg", t: "Negocio", al: "l", sort: (l) => (l.negocio_ids || []).length, r: (l) => { const d = (l.negocio_ids || []).map((i) => M.neg.get(i)).filter(Boolean)[0]; return d ? `<span class="pill ${GRUPO[d.grupo]}" title="${esc(d.nombre)}">${esc(d.etapa)}</span>` : `<span class="zero">—</span>`; } },
     { k: "inv", t: "Inversión", sort: (l) => m.inversionLead(M, l), r: (l) => $(m.inversionLead(M, l)), ayuda: "Gasto real del anuncio de origen ÷ leads del ARM de ese anuncio" }] });
 }
-const recorrido = (l) => { const st = [["gestion", "G"], ["programada", "P"], ["terminada", "R"], ["negocio", "N"], ["cotizado", "C"], ["ganado", "$"]]; return `<span class="chip" title="Gestión · Programada · Reunión hecha · Negocio · Cotización enviada · Ganado">${st.map(([k, t]) => `<span style="width:18px;height:18px;border-radius:5px;display:inline-grid;place-items:center;font-size:10px;background:${l.llego?.[k] ? (k === "ganado" ? "var(--ok)" : "var(--blue)") : "var(--line-2)"};color:${l.llego?.[k] ? "#fff" : "var(--faint)"}">${t}</span>`).join("")}</span>`; };
+const recorrido = (l) => { const st = [["gestion", "G"], ["programada", "P"], ["terminada", "R"], ["negocio", "N"], ["cotizado", "C"], ["ganado", "$"]]; return `<span class="chip rec" title="Gestión · Programada · Reunión hecha · Negocio · Cotización enviada · Ganado">${st.map(([k, t]) => `<span style="width:18px;height:18px;border-radius:5px;display:inline-grid;place-items:center;font-size:10px;background:${l.llego?.[k] ? (k === "ganado" ? "var(--ok)" : "var(--blue)") : "var(--line-2)"};color:${l.llego?.[k] ? "#fff" : "var(--faint)"}">${t}</span>`).join("")}</span>`; };
 function panelLead(M, l) {
   const negs = (l.negocio_ids || []).map((i) => M.neg.get(i)).filter(Boolean), a = M.ad.get(l.anuncio_id);
   const ov = document.createElement("div"); ov.className = "ov";
@@ -127,7 +132,7 @@ export function campanas({ S, M, filtro, nav }) {
       { k: "nombre", t: "Campaña", al: "l", w: "28%", sort: (r) => r.c.nombre, r: (r) => `<div class="nm"><div><b>${esc(nomCamp(r.c))}</b><small>${esc(m.nombreServicio(M, r.c.servicio))} · ${r.c.estado === "ACTIVE" ? "activa" : "pausada"}</small></div></div>` },
       { k: "desde", t: "Período", sort: (r) => r.c.desde, r: (r) => `${fecha(r.c.desde)} → ${fecha(r.c.hasta)}` }, { k: "gasto", t: "Gasto", sort: (r) => r.meta.gasto, r: (r) => $(r.meta.gasto) },
       { k: "imp", t: "Impresiones", sort: (r) => r.meta.imp, r: (r) => n(r.meta.imp) }, { k: "ctr", t: "CTR", sort: (r) => r.meta.ctr, r: (r) => pct(r.meta.ctr, 2) }, { k: "leads", t: "Leads", r: (r) => n(r.leads) },
-      { k: "cpl", t: "CPL real", r: (r) => $(r.cpl) }, { k: "cTerminada", t: "Costo / reunión", r: (r) => $(r.cTerminada) }, { k: "ganados", t: "Ganados", r: (r) => n(r.ganados) }, { k: "roas", t: "ROAS real", ayuda: "(venta − costo de lo vendido) ÷ costo real de publicidad", r: (r) => roasR(r) }] })}</div>`,
+      { k: "cpl", t: "CPL real", r: (r) => $(r.cpl) }, { k: "cTerminada", t: "Costo / reunión", r: (r) => $(r.cTerminada) }, { k: "ganados", t: "Ganados", r: (r) => n(r.ganados) }, ...colsBase, { k: "roas", t: "ROAS real", ayuda: "(venta − costo de lo vendido) ÷ costo real de publicidad", r: (r) => roasR(r) }] })}</div>`,
     wire: (el) => conectarTablas(el, () => nav(location.hash)) };
 }
 let filtroCr = { q: "", tipo: "", orden: "gasto" };
@@ -142,6 +147,7 @@ export function campana({ S, M, args, filtro, nav, render, api }) {
   if (tab === "resumen") {
     cuerpo = `<div class="kpis">${kpi("Costo real", $(mt.costo), `neto ${$(mt.gasto)}`)}${kpi("Impresiones", n(mt.imp), `CPM ${$(mt.cpm)}`)}${kpi(`Alcance${mt.alcanceExacto ? "" : " ≈"}`, n(mt.alcance), `frecuencia ${dec(mt.frec)}`)}${kpi("Clics", n(mt.clics), `CTR ${pct(mt.ctr, 2)}`)}${kpi("Visitas", n(mt.lpv))}${kpi("Leads", n(r.leads), `Meta: ${n(mt.leadsMeta)}`)}</div>
     <div class="kpis">${kpi("CPL real", $(r.cpl))}${kpi("Costo / reunión hecha", $(r.cTerminada))}${kpi("Costo / negocio", $(r.cNegocio))}${kpi("Ganados", n(r.ganados), `CPA real ${$(r.cpaReal)}`, "big")}${kpi("Venta ganada", $c(r.venta))}${kpi("ROAS real", roasR(r), `de venta ${x(r.roasVenta)}`, "big")}</div>
+    <div class="secthead" style="margin-top:var(--s4)"><h2>Base de negocio</h2><span class="hint">Valor de los negocios de los leads de esta campaña (precio de lista o última cotización) y cuánto se convirtió en venta.</span></div><div class="kpis k4">${kpisBase(r)}</div>
     <div class="card"><div class="cardhead"><h3>Gasto y leads por día</h3></div><div class="chartw">${graficoDiario(m.serieDiaria(M, f))}</div></div>
     <div class="grid2"><div class="card"><div class="cardhead"><h3>Embudo de marketing</h3>${madurezPill(r)}</div>${embudo(r.embudo.etapas, { base: r.leads })}</div>
       <div class="card"><div class="cardhead"><h3>Configuración</h3><span class="hint">desde Meta</span></div><dl class="defs"><dt>Objetivo</dt><dd>${esc(c.objetivo || "—")}</dd><dt>Estado</dt><dd>${estadoPill(c.estado)}</dd><dt>Período</dt><dd>${fecha(c.desde, true)} → ${fecha(c.hasta, true)}</dd><dt>Servicio</dt><dd>${esc(m.nombreServicio(M, c.servicio))}</dd>
@@ -254,7 +260,7 @@ export function definiciones({ S, M }) {
     ["Pasó a negocio", "Columna Negocio del ARM o tiene un negocio en Zoho creado después del lead. Los archivados como ganado en el ARM cuentan aquí, nunca como venta."],
     ["Cotización enviada", "Algún negocio del lead tiene cotización en Zoho (o ya se ganó). Es la gestión formal después de pasar a negocio, y ahí también se puede caer. Hoy: el negocio cotizado sigue abierto."],
     ["Ganado (vendido)", "Algún negocio del lead en Zoho está ganado (Ganada o Preparación NV). Es el final del embudo."],
-    ["Base de negocio", "Suma de las cotizaciones de los negocios de los leads del período: la última cotización de cada negocio, neta (Sub_Total de Zoho). Las revisiones de una misma cotización no se suman."],
+    ["Base de negocio", "Valor de los negocios de los leads del período: el precio de lista de cada negocio en Zoho; si no tiene, su última cotización neta (Sub_Total). Las revisiones de una misma cotización no se suman. Negocios sin ninguno de los dos no entran (falta dato)."],
     ["Base convertida", "Venta ganada de esos negocios. % de la base = base convertida ÷ base de negocio. Base abierta y perdida: lo cotizado a negocios aún abiertos o perdidos. Base ÷ publicidad = base ÷ costo real. Costo por cotización = costo real ÷ leads con cotización enviada."],
     ["Remarketing", "Columnas Remarketing y Standby con fecha de retomar."],
     ["Reuniones", "Las de Nexor (anfitrión, flujo de María que la agendó, estado y no-show) más las del calendario del ARM que no vienen de Nexor (visitas presenciales y reuniones de Google o del CRM, con su responsable). Se cuentan por la fecha de la reunión; si el período llega a hoy, suman también las agendadas a futuro."],

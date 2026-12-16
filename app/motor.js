@@ -63,6 +63,8 @@ export function prepara(d) {
   marcaCotizado(M);
   return M;
 }
+// Valor de un negocio para la base: precio de lista de Zoho → última cotización neta → null. Los datos viejos sin precio_lista lo toman del monto.
+export const valorBase = (n) => n.precio_lista ?? (n.monto_fuente === "precio_lista" ? n.monto_zoho ?? n.monto : null) ?? n.cotizacion ?? null;
 // Etapa Cotización enviada: llegó si algún negocio suyo tiene cotización en Zoho o ya se ganó; hoy, si ese negocio sigue abierto.
 function marcaCotizado(M) {
   for (const l of M.leads) {
@@ -184,13 +186,14 @@ export function negocio(M, f, costos) {
   const et = Object.fromEntries(E.etapas.map((e) => [e.k, e.llegaron]));
   const div = (a, b) => (b ? a / b : null);
   const primer = L.reduce((m, l) => (l.creado && (!m || l.creado < m) ? l.creado.slice(0, 10) : m), null);
-  // Base de negocio (15-dic, Max): suma de las cotizaciones de los negocios de estos leads (la última de cada negocio, neta;
-  // las revisiones no se suman). Base convertida = venta ganada. Sin el monto de la cotización en los datos: null, no cero.
-  const cot = N.filter((n) => n.cotizado), conMonto = cot.filter((n) => n.cotizacion != null), sumC = (a) => a.reduce((s, n) => s + (n.cotizacion || 0), 0);
-  const base = conMonto.length ? sumC(conMonto) : null;
-  const bAb = sumC(conMonto.filter((n) => n.grupo === "abierto")), bPe = sumC(conMonto.filter((n) => n.grupo === "perdido")), bGa = sumC(conMonto.filter((n) => n.grupo === "ganado"));
-  const B = { base, cotizaciones: cot.length, convertida: venta, conversion: base ? venta / base : null, abierta: base == null ? null : bAb, perdida: base == null ? null : bPe,
-    pAbierta: base ? bAb / base : null, pPerdida: base ? bPe / base : null, cotizadaGanada: bGa, promedio: conMonto.length ? base / conMonto.length : null,
+  // Base de negocio (15-dic, Max): valor de los negocios de estos leads. Cada negocio vale su precio de lista en Zoho; si no tiene,
+  // su última cotización neta (las revisiones no se suman). Base convertida = venta ganada. Sin ningún monto: no entra (falta dato, no cero).
+  const enBase = N.filter((n) => valorBase(n) != null), sumC = (a) => a.reduce((s, n) => s + valorBase(n), 0);
+  const base = enBase.length ? sumC(enBase) : null;
+  const bAb = sumC(enBase.filter((n) => n.grupo === "abierto")), bPe = sumC(enBase.filter((n) => n.grupo === "perdido")), bGa = sumC(enBase.filter((n) => n.grupo === "ganado"));
+  const cot = N.filter((n) => n.cotizado);
+  const B = { base, negocios: enBase.length, cotizaciones: cot.length, convertida: venta, conversion: base ? venta / base : null, abierta: base == null ? null : bAb, perdida: base == null ? null : bPe,
+    pAbierta: base ? bAb / base : null, pPerdida: base ? bPe / base : null, ganadaEnBase: bGa, promedio: enBase.length ? base / enBase.length : null,
     sobrePublicidad: base != null && mt.costo ? base / mt.costo : null, costoCotizacion: div(mt.costo, et.cotizado), tasaCotizacion: div(et.cotizado, et.negocio), cierreCotizados: div(cot.filter((n) => n.grupo === "ganado").length, cot.length) };
   return { meta: mt, leads: L.length, leadsL: L, embudo: E, base: B, negocios: N, ganados: gan.length, perdidos: N.filter((n) => n.grupo === "perdido").length, abiertos: abiertos.length, venta, pipeline, ponderado,
     sinMonto: N.filter((n) => n.monto == null).length,
