@@ -10,6 +10,8 @@ export const MKT = [
   { k: "programada", t: "Reuniones programadas", hoy: ["reunion"], d: "Tiene una reunión online con fecha." },
   { k: "terminada", t: "Reuniones terminadas", hoy: ["visado"], d: "La reunión se hizo (con minuta o visita) y espera el visado de César o Bastián." },
   { k: "negocio", t: "Pasaron a negocio", hoy: ["negocio"], d: "Pasó al embudo comercial (o tiene un negocio en Zoho posterior al lead)." },
+  // 15-dic (Max): cotización enviada = algún negocio del lead tiene cotización en Zoho (o ya se ganó). Es la gestión formal donde también se puede caer.
+  { k: "cotizado", t: "Cotización enviada", hoyFn: (l) => l.cotizandoHoy, d: "Se le envió una cotización: su negocio en Zoho tiene cotización (o ya se ganó). Hoy = negocio abierto con cotización." },
   { k: "remarketing", t: "Remarketing", conv: false, side: true, hoy: ["remarketing", "retomar"], d: "No es el momento o no hay necesidad hoy: queda para volver a contactar." },
 ];
 export const MKT_FUERA = [
@@ -56,7 +58,16 @@ export function prepara(d) {
   M.alc = new Map(d.alcance.map((x) => [`${x.periodo}|${x.nivel}|${x.ref}`, x]));
   M.primerDia = d.metricas.length ? d.metricas[0].f : hoyISO();
   M.servicios = new Map((d.catalogo || []).map((s) => [s.codigo, s]));
+  marcaCotizado(M);
   return M;
+}
+// Etapa Cotización enviada: llegó si algún negocio suyo tiene cotización en Zoho o ya se ganó; hoy, si ese negocio sigue abierto.
+function marcaCotizado(M) {
+  for (const l of M.leads) {
+    const ns = (l.negocio_ids || []).map((id) => M.neg.get(id)).filter(Boolean);
+    l.cotizandoHoy = ns.some((n) => n.cotizado && n.grupo === "abierto");
+    if (l.llego) l.llego.cotizado = ns.some((n) => n.cotizado || n.grupo === "ganado");
+  }
 }
 export const nombreServicio = (M, c) => M.servicios.get(c)?.nombre || (c ? c[0].toUpperCase() + c.slice(1).replace(/-/g, " ") : "Sin servicio");
 
@@ -94,7 +105,7 @@ export function leadsDe(M, f, { soloCampana = true } = {}) {
 }
 export function embudoMarketing(leads) {
   const n = leads.length, cnt = (fn) => leads.filter(fn).length;
-  const etapas = MKT.map((e) => ({ ...e, hoyN: cnt((l) => e.hoy.includes(l.columna)), llegaron: e.k === "maria" ? n : cnt((l) => l.llego?.[e.k]) }));
+  const etapas = MKT.map((e) => ({ ...e, hoyN: cnt((l) => (e.hoyFn ? e.hoyFn(l) : e.hoy.includes(l.columna) && !(e.k === "negocio" && l.cotizandoHoy))), llegaron: e.k === "maria" ? n : cnt((l) => l.llego?.[e.k]) }));
   const fuera = MKT_FUERA.map((e) => ({ ...e, hoyN: cnt((l) => e.hoy.includes(l.columna)) }));
   return { total: n, etapas, fuera, archivados: cnt((l) => l.archivado), ganados: cnt((l) => l.llego?.ganado) };
 }
@@ -152,6 +163,7 @@ export function aplicaAjustes(M, ajustes = {}, unidadesViejas = {}) {
   M.negocios = M.negociosTodos.filter((n) => !n.archivado);
   M.neg = new Map(M.negocios.map((n) => [n.id, n]));
   for (const l of M.leads) { if (l.llego) l.llego.ganado = (l.negocio_ids || []).some((id) => M.neg.get(id)?.grupo === "ganado"); }
+  marcaCotizado(M);
   M.leadsPorAd = new Map(); for (const l of M.leads) if (l.anuncio_id && l.campana_id) (M.leadsPorAd.get(l.anuncio_id) || M.leadsPorAd.set(l.anuncio_id, []).get(l.anuncio_id)).push(l);
 }
 export const aplicaUnidades = (M, manual = {}) => aplicaAjustes(M, M.ajustes || {}, manual);

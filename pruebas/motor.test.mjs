@@ -15,7 +15,7 @@ const pa = m.porAnuncio(M, T, {}); ok(Math.abs(pa.reduce((s, x) => s + x.m.gasto
 const N = m.negocio(M, T, {});
 ok(N.leads === d.leads.filter((l) => l.de_campana && l.campana_id).length, `leads de campaña ${N.leads}`);
 const E = N.embudo.etapas;
-ok(E.every((e, i) => i === 0 || i === 5 || e.llegaron <= E[i - 1].llegaron), "embudo monótono: " + E.map((e) => e.llegaron).join(" → "));
+ok(E.every((e, i) => i === 0 || e.side || e.llegaron <= E[i - 1].llegaron), "embudo monótono: " + E.map((e) => e.llegaron).join(" → "));
 for (const p of ["Spot", "Proyectos"]) { const c = m.embudoComercial(d.negocios, p); ok(c.etapas.reduce((s, e) => s + e.hoyN, 0) + c.perdidos.n + c.otras.reduce((s, o) => s + o.n, 0) === c.total, `${p}: etapas + perdidos + otras = ${c.total}`); }
 // Reuniones (4-dic): todas entran con el período abierto, sin repetidas, y los grupos suman el total
 const R = m.reunionesDe(M, T);
@@ -43,8 +43,11 @@ m.aplicaAjustes(M2, {}); ok(m.negocio(M2, { ...T, campanas: new Set([cx]) }, {})
 const V3 = (await (await fetch(API + "/doc/config/ventas", { headers: { ...H, Authorization: "Bearer " + token } })).json()).doc?.datos?.negocios || {};
 const M3 = m.prepara(structuredClone(d)); M3.costos = { _defecto: { tipo: "pct", valor: 50 } }; m.aplicaAjustes(M3, V3);
 const R3 = m.negocio(M3, T);
-ok(R3.roas != null && Math.abs(R3.roas - (R3.venta - R3.costoServ) / R3.meta.costo) < 1e-9 && R3.roasVenta > R3.roas, "ROAS real = (venta − costo) ÷ publicidad, menor que el de venta");
-ok(m.porAnuncio(M3, T).every((a) => !a.ganados || a.roas != null), "ROAS real por anuncio con costos automáticos (sin pasarlos)");
+// 15-dic: ventas ganadas sin monto en Zoho dejan el ROAS en "falta dato" (null), nunca en un número inventado
+const sinMonto = R3.negocios.filter((x) => x.grupo === "ganado" && x.monto == null);
+if (sinMonto.length) { console.log(`  (${sinMonto.length} venta(s) ganada(s) sin monto en Zoho: ${sinMonto.map((x) => x.nombre).join(", ")})`); ok(R3.roas === null && R3.faltaCosto.length > 0, "ROAS real queda sin calcular mientras falte el monto de una venta"); }
+else ok(R3.roas != null && Math.abs(R3.roas - (R3.venta - R3.costoServ) / R3.meta.costo) < 1e-9 && R3.roasVenta > R3.roas, "ROAS real = (venta − costo) ÷ publicidad, menor que el de venta");
+ok(m.porAnuncio(M3, T).every((a) => !a.ganados || a.roas != null || (a.faltaCosto && sinMonto.length)), "ROAS real por anuncio con costos automáticos (sin pasarlos; sin ROAS solo si falta un monto)");
 ok(m.costoServicio({ _defecto: { tipo: "pct", valor: 50 } }, { servicio: "nuevo", monto: 100 }) === 50, "costo por defecto para servicios sin costo propio");
 const gan = d.negocios.filter((n) => n.grupo === "ganado" && n.lead_ids.length);
 const f = (x) => "$" + Math.round(x || 0).toLocaleString("es-CL");

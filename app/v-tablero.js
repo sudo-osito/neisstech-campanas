@@ -249,6 +249,7 @@ export function definiciones({ S, M }) {
     ["En María", "Columna María cocinando del ARM. Todo lead entra por María."], ["Gestión reunión online", "Aceptó reunión y una persona coordina la fecha (o ya avanzó más)."],
     ["Reunión programada", "Tiene reunión online en Nexor (programada o hecha), o ya está en visado o negocio."], ["Reunión terminada", "Reunión con estado completed, minuta o visita registrada, o el lead ya está en visado o negocio."],
     ["Pasó a negocio", "Columna Negocio del ARM o tiene un negocio en Zoho creado después del lead. Los archivados como ganado en el ARM cuentan aquí, nunca como venta."],
+    ["Cotización enviada", "Algún negocio del lead tiene cotización en Zoho (o ya se ganó). Es la gestión formal después de pasar a negocio, y ahí también se puede caer. Hoy: el negocio cotizado sigue abierto."],
     ["Remarketing", "Columnas Remarketing y Standby con fecha de retomar."],
     ["Reuniones", "Las de Nexor (anfitrión, flujo de María que la agendó, estado y no-show) más las del calendario del ARM que no vienen de Nexor (visitas presenciales y reuniones de Google o del CRM, con su responsable). Se cuentan por la fecha de la reunión; si el período llega a hoy, suman también las agendadas a futuro."],
     ["Cumplimiento de reuniones", "Hechas ÷ reuniones ya pasadas (sin canceladas ni eventos del calendario sin estado). Sin cerrar en Nexor: agendadas cuya fecha ya pasó y que nadie marcó como hecha, cancelada o no-show."],

@@ -96,9 +96,9 @@ export function embudo(etapas, { base, conHoy = true, monto = false } = {}) {
     const ll = e.llegaron ?? e.hoyN, hoy = e.hoyN || 0, w = (ll / B) * 100, wh = (hoy / B) * 100, prev = i ? etapas[i - 1].llegaron : null;
     const conv = prev && e.conv !== false && !e.lost && !e.side ? `<span class="conv">${pct(ll / prev, 0)}</span>` : "";
     const conAmarillo = conHoy && !e.lost && !e.side && hoy > 0, solo = !conAmarillo || hoy === ll;
-    const fuera = w < 12 || (conAmarillo && hoy !== ll && w - wh < 10);   // si no hay espacio para los dos números, el total va afuera
-    const lblTotal = solo && conAmarillo ? "" : `<span class="tot ${fuera ? "out" : ""}" style="left:${fuera ? `calc(${w}% + 10px)` : `calc(${w}% - 10px)`}" title="Llegaron a la etapa">${n(ll)}</span>`;
-    const lblHoy = conAmarillo ? `<span class="hoy ${wh < 9 ? "chip" : ""}" style="${solo && !fuera ? "" : ""}" title="Hoy en la etapa">${n(hoy)}</span>` : "";
+    const fuera = w < 12 || (conAmarillo && hoy !== ll && (w - wh < 10 || w < 60));   // 15-dic: en barras cortas los dos números se pisaban (45 sobre 68)   // si no hay espacio para los dos números, el total va afuera
+    const lblTotal = solo && conAmarillo ? "" : `<span class="tot ${fuera ? "out" : ""}" style="left:${fuera ? (conAmarillo && hoy !== ll ? `max(calc(${w}% + 10px), ${28 + 9 * String(n(hoy)).length}px)` : `calc(${w}% + 10px)`) : `calc(${w}% - 10px)`}" title="Llegaron a la etapa">${n(ll)}</span>`;
+    const lblHoy = conAmarillo ? `<span class="hoy ${wh < 20 ? "chip" : ""}" style="${solo && !fuera ? "" : ""}" title="Hoy en la etapa">${n(hoy)}</span>` : "";
     const cero = !ll ? `<span class="tot out" style="left:10px">0</span>` : "";
     return `<div class="frow ${e.lost ? "lost" : ""} ${e.side ? "lat" : ""}" ${e.tip ? `title="${esc(e.tip)}"` : ""}><div class="lab"><b>${esc(e.t)}${conv}</b>${e.sub ? `<small>${esc(e.sub)}</small>` : ""}</div>
       <div class="bar"><i style="width:${w}%"></i>${conAmarillo ? `<em style="width:${wh}%"></em>` : ""}${ll ? lblHoy + lblTotal : cero}</div>
