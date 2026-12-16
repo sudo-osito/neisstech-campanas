@@ -1818,3 +1818,20 @@ svg.lg { flex: none; display: block; }
 
 /* 15-dic: recorrido G P R N C $ sin cortarse */
 .chip.rec { display: inline-flex; gap: 3px; flex-wrap: nowrap; white-space: nowrap; padding: 0; background: none; overflow: visible; max-width: none; }
+
+/* 16-dic (Max): contexto = brief libre. Sin letra capital; listas y subtítulos; sin columna lateral si no hay cita ni datos */
+.sl.cx .cx-txt p:first-child::first-letter, .sl.cx .cx-txt.corto p:first-child::first-letter { float: none; font: inherit; color: inherit; margin: 0; }
+.sl.cx .cx-txt { columns: 1; }
+.sl.cx .cx-txt.dos { columns: 2; }
+.sl.cx .cx-txt ul { margin: 0 0 14px; padding-left: 1.1em; }
+.sl.cx .cx-txt li { margin: 0 0 8px; font: 400 calc(19px * var(--k))/1.55 var(--body); color: var(--ink-2); break-inside: avoid; }
+.sl.cx .cx-txt.corto li { font-size: calc(25px * var(--k)); color: var(--ink); }
+.sl.cx .cx-txt li::marker { color: var(--blue); }
+.sl.cx .cx-txt h3 { margin: 18px 0 8px; font: 700 calc(22px * var(--k))/1.2 var(--display); color: var(--ink); break-after: avoid; }
+.sl.cx .cx-txt h3:first-child { margin-top: 0; }
+.sl.cx .cx-txt b { color: var(--ink); font-weight: 600; }
+.sl.cx.solo .cx-g { grid-template-columns: 1fr; }
+.sl.cx.solo .cx-txt.corto, .sl.cx.solo h2 { max-width: 1200px; }
+.sl.cx h2.ed { min-width: 300px; }
+.sl.cx .cx-txt ul { list-style: disc; padding-left: 1.2em; } .sl.cx .cx-txt li { display: list-item; }
+.sl.cx .cx-txt ul { list-style: none; padding-left: 0; } .sl.cx .cx-txt li { display: block; position: relative; padding-left: 1.05em; } .sl.cx .cx-txt li::before { content: ""; position: absolute; left: .1em; top: .62em; width: .34em; height: .34em; border-radius: 50%; background: var(--blue); }

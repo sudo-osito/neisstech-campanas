@@ -55,15 +55,31 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
 // Contexto (Mejora 2.0, 9-dic, Max: «más profesional, de revista»): antetítulo, titular, cuerpo a dos columnas con letra capital,
 // cita destacada y un riel de datos clave. La cita y los datos se escriben en el editor (contexto_cita, contexto_datos); sin cita,
 // se usa la primera frase. Los números de la campaña anterior, si existen, van al pie.
-const primeraFrase = (t) => (String(t || "").match(/^[^.!?]+[.!?]/) || [""])[0].trim();
+// 16-dic (Max): el contexto es un brief libre. Lo que escribe la persona sale tal cual, sin letra capital ni cita inventada:
+// líneas con "- " o "• " son lista, "# " es un subtítulo, **así** va en negrita y una línea en blanco separa párrafos.
+// La cita y los datos clave solo aparecen si se escriben; si no hay ninguno, el texto usa todo el ancho.
+const negrita = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+export function briefHTML(t) {
+  const out = []; let lista = null;
+  for (const l0 of String(t || "").split("\n")) {
+    const l = l0.trim(), li = /^[-•*]\s+(.*)$/.exec(l);
+    if (li) { (lista ||= []).push(`<li>${negrita(li[1])}</li>`); continue; }
+    if (lista) { out.push(`<ul>${lista.join("")}</ul>`); lista = null; }
+    if (!l) continue;
+    const h = /^#+\s+(.*)$/.exec(l); out.push(h ? `<h3>${negrita(h[1])}</h3>` : `<p>${negrita(l)}</p>`);
+  }
+  if (lista) out.push(`<ul>${lista.join("")}</ul>`);
+  return out.join("");
+}
 function slideContexto(P, ctxNums) {
-  const cita = P.contexto_cita || primeraFrase(P.contexto), datos = (P.contexto_datos || []).filter((x) => x.n || x.t);
-  const dts = datos.length ? datos : EDITA ? [{}, {}, {}] : [];
-  return `<div class="sl cx">${hdr(P.titulo, "Contexto")}<div class="cx-g"><div class="cx-izq"><div class="cx-k">Contexto</div><h2>Por qué esta campaña ahora</h2>
-      ${ed("contexto", P.contexto, `<div class="cx-txt ${String(P.contexto || "").length < 650 ? "corto" : ""}">${lineas(P.contexto).map((l) => `<p>${esc(l)}</p>`).join("")}</div>`, { multi: true, cls: "cx-txt", ph: "Por qué esta campaña ahora" })}
+  const cita = (P.contexto_cita || "").trim(), datos = (P.contexto_datos || []).filter((x) => x.n || x.t);
+  const dts = datos.length ? datos : EDITA ? [{}, {}, {}] : [], lado = !!(cita || datos.length || EDITA);
+  const largo = String(P.contexto || "").length;
+  return `<div class="sl cx ${lado ? "" : "solo"}">${hdr(P.titulo, "Contexto")}<div class="cx-g"><div class="cx-izq"><div class="cx-k">Contexto</div>${ed("contexto_titulo", P.contexto_titulo, `<h2>${esc(P.contexto_titulo || "Por qué esta campaña ahora")}</h2>`, { tag: "h2", ph: "Por qué esta campaña ahora" })}
+      ${ed("contexto", P.contexto, `<div class="cx-txt ${largo > 900 ? "dos" : largo < 400 ? "corto" : ""}">${briefHTML(P.contexto)}</div>`, { multi: true, cls: "cx-txt", ph: "Escribe el brief como quieras. - para listas, # para subtítulos, **negrita**" })}
       ${ctxNums ? `<div class="cx-prev"><span>La campaña anterior · ${esc(ctxNums.nombre)}</span><div><b>${$c(ctxNums.costo)}</b><small>inversión</small></div><div><b>${n(ctxNums.leads)}</b><small>leads</small></div><div><b>${n(ctxNums.reuniones)}</b><small>reuniones</small></div><div><b>${n(ctxNums.ganados)}</b><small>ganados · ${$c(ctxNums.venta)}</small></div></div>` : ""}</div>
-    <aside class="cx-der">${cita || EDITA ? `<blockquote class="cx-cita">${ed("contexto_cita", P.contexto_cita, esc(cita), { ph: "La frase que resume el porqué (si queda vacía, la primera del contexto)" })}</blockquote>` : ""}
-      ${dts.length ? `<dl class="cx-datos">${dts.map((x, k) => `<div>${ed(`contexto_datos.${k}.n`, x.n, `<dt>${esc(x.n)}</dt>`, { tag: "dt", ph: "11" })}${ed(`contexto_datos.${k}.t`, x.t, `<dd>${esc(x.t)}</dd>`, { tag: "dd", ph: "Qué es ese número" })}</div>`).join("")}</dl>` : ""}</aside></div></div>`;
+    ${lado ? `<aside class="cx-der">${cita || EDITA ? `<blockquote class="cx-cita">${ed("contexto_cita", P.contexto_cita, esc(cita), { ph: "Cita destacada (opcional)" })}</blockquote>` : ""}
+      ${dts.length ? `<dl class="cx-datos">${dts.map((x, k) => `<div>${ed(`contexto_datos.${k}.n`, x.n, `<dt>${esc(x.n)}</dt>`, { tag: "dt", ph: "11" })}${ed(`contexto_datos.${k}.t`, x.t, `<dd>${esc(x.t)}</dd>`, { tag: "dd", ph: "Qué es ese número" })}</div>`).join("")}</dl>` : ""}</aside>` : ""}</div></div>`;
 }
 // Números de la campaña anterior del mismo servicio (en la vista pública se usan los guardados al enviar)
 export function contextoPrevio(M, P) {
