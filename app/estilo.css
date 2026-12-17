@@ -2005,3 +2005,24 @@ svg.lg { flex: none; display: block; }
 .sl.rk .sheet::-webkit-scrollbar { display: none; }
 .sl.rk .sheet { grid-auto-rows: max-content; align-content: start; }
 .sl.rk .sheet .sh-m { aspect-ratio: auto; height: 270px; }
+
+/* ── 17-dic (Max): plan de María ordenado: objetivo concreto, reglas simples y la llamada como embudo con íconos ── */
+.sl.mp3 .mp-g { grid-template-columns: 560px 1fr; gap: 64px; }
+.sl.mp3 .mp3-obj { margin: 6px 0 34px; padding: 26px 30px; border-radius: 26px; background: linear-gradient(135deg, var(--cat), #3D8BF7); color: #fff; box-shadow: 0 22px 44px -26px rgba(10,108,240,.95); }
+.sl.mp3 .mp3-obj span { display: block; font: 700 13px "Poppins", sans-serif; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.75); margin-bottom: 8px; }
+.sl.mp3 .mp3-obj b, .sl.mp3 .mp3-obj .ed { display: block; font: 800 calc(44px * var(--k))/1.08 "Poppins", sans-serif; letter-spacing: -.02em; color: #fff; }
+.sl.mp3 .mp-t { font: 700 13px "Poppins", sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--cat); margin: 0 0 14px; }
+.sl.mp3 .mp3-voz { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(10px * var(--k)); }
+.sl.mp3 .mp3-voz li { position: relative; padding: calc(12px * var(--k)) 16px calc(12px * var(--k)) 50px; border-radius: 16px; background: #F4F7FB; border: 1px solid #E3E9F1; font: 500 calc(17px * var(--k))/1.35 "Poppins", sans-serif; color: var(--ink); }
+.sl.mp3 .mp3-voz li::before { content: ""; position: absolute; left: 16px; top: 50%; translate: 0 -50%; width: 22px; height: 22px; border-radius: 50%; background: var(--cat) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12 4 4 8-8'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.sl.mp3 .mf { display: grid; gap: calc(8px * var(--k)); justify-items: center; }
+.sl.mp3 .mf-f { position: relative; width: var(--w); min-height: calc(86px * var(--k)); display: grid; grid-template-columns: 52px 30px 1fr; align-items: center; gap: 12px; padding: calc(10px * var(--k)) 26px calc(10px * var(--k)) 18px; border-radius: 22px; color: #fff;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cat) calc(var(--o) * 100%), #072a63), color-mix(in srgb, #3D8BF7 calc(var(--o) * 100%), #0a3b8a)); box-shadow: 0 14px 30px -22px rgba(10,60,160,.9); }
+.sl.mp3 .mf-f + .mf-f::before { content: ""; position: absolute; top: calc(-8px * var(--k) - 1px); left: 50%; translate: -50% 0; border: 9px solid transparent; border-top-color: rgba(10,108,240,.35); border-bottom: 0; }
+.sl.mp3 .mf-i { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; }
+.sl.mp3 .mf-i svg { width: 26px; height: 26px; }
+.sl.mp3 .mf-n { font: 800 26px "Poppins", sans-serif; color: rgba(255,255,255,.55); text-align: center; }
+.sl.mp3 .mf-tx { display: grid; gap: 2px; min-width: 0; }
+.sl.mp3 .mf-tx b, .sl.mp3 .mf-tx b.ed { font: 700 calc(18px * var(--k))/1.2 "Poppins", sans-serif; color: #fff; }
+.sl.mp3 .mf-tx small, .sl.mp3 .mf-tx small.ed { font: 400 calc(13.5px * var(--k))/1.35 "Poppins", sans-serif; color: rgba(255,255,255,.86); }
+.sl.mp3 .mp-der { min-width: 0; }
