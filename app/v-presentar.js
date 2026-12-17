@@ -46,6 +46,12 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (piezas.length || EDITA) out.push(slideFlujo(P, { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso), anuncios: piezas.map((p) => { const m = mediosDe(p)[0]; return { nombre: p.nombre || p.titulo || "", img: m ? m.poster || m.mini || m.src : "", video: m?.tipo === "video" ? m.src : "", tipo: m?.tipo === "video" ? "Video" : "Estático" }; }) }));
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
+  // 17-dic (Max): desde cada pieza (y sus textos) un botón vuelve al resumen con todos los creativos
+  const iResumen = out.indexOf(hojas[0]);
+  if (iResumen >= 0) for (const sl of out) if (sl.pieza && typeof sl.html === "string") {
+    sl.html = sl.html.replace(/^(\s*<div class="sl [^"]*">)/, `$1<button class="volver-cr" data-volver title="Volver al resumen de creativos">${icon("atras", 16)} Todos los creativos</button>`);
+    const w0 = sl.wire; sl.wire = (el, ctx) => { el.querySelector("[data-volver]")?.addEventListener("click", (e) => { e.stopPropagation(); ctx.ir(iResumen); }); return w0?.(el, ctx); };
+  }
   out.push(contraportada(P, piezas));
   out.forEach((sl, i) => { if (typeof sl.html === "string") sl.html = sl.html.replace('<i class="hdr-n"></i>', `<i class="hdr-n">${String(i + 1).padStart(2, "0")}</i>`); });
   // Clave estable de cada lámina, para las notas del presentador (no depende de la posición: las láminas cambian al editar).

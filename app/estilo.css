@@ -1996,3 +1996,6 @@ svg.lg { flex: none; display: block; }
 .mb-web iframe { height: 820px; }
 .sl.ml2 .ml2-tab[style*="--cols"] .ml2-h, .sl.ml2 .ml2-tab[style*="--cols"] .ml2-f { grid-template-columns: var(--cols); }
 .sl.ml2 .ml2-f p { font-size: calc(19px * var(--k)); }
+.sl .volver-cr { position: absolute; left: 56px; bottom: 6px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 16px 0 12px; border: 0; border-radius: 99px; background: var(--cat, #0A6CF0); color: #fff; font: 700 13px "Poppins", sans-serif; cursor: pointer; box-shadow: 0 10px 22px -12px rgba(10,108,240,.9); }
+.sl .volver-cr:hover { filter: brightness(1.08); }
+.sl.pz5 .volver-cr { bottom: auto; top: 28px; left: 28px; }
