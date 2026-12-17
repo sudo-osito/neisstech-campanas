@@ -2004,3 +2004,4 @@ svg.lg { flex: none; display: block; }
 .sl.rk .sheet { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 6px 6px 30px; margin-left: -6px; margin-right: -6px; mask-image: linear-gradient(#000 calc(100% - 40px), transparent); }
 .sl.rk .sheet::-webkit-scrollbar { display: none; }
 .sl.rk .sheet { grid-auto-rows: max-content; align-content: start; }
+.sl.rk .sheet .sh-m { aspect-ratio: auto; height: 270px; }
