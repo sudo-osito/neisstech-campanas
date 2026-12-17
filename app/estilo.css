@@ -2032,3 +2032,6 @@ svg.lg { flex: none; display: block; }
 .sl.cov3.contra .c3-mid { max-width: 1340px !important; right: auto; }
 .sl.cov3.contra h1 { max-width: none; white-space: normal; overflow: visible; line-height: 1.06 !important; }
 .sl.cov3.contra h1.largo { font-size: 84px !important; }
+/* 17-dic (Max: "se cortan en la esquina"): el borde de la tarjeta elegida va por dentro y sin degradado abajo, nada se recorta */
+.sl.rk .sheet { mask-image: none; padding: 10px 10px 34px; margin-left: -10px; margin-right: -10px; }
+.sl.rk .sheet figure:hover { box-shadow: 0 18px 40px -26px rgba(16,24,40,.55); outline: 3px solid var(--cat); outline-offset: -3px; }
