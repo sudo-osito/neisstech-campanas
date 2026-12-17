@@ -1916,3 +1916,5 @@ svg.lg { flex: none; display: block; }
 .sl.cov3.contra .c3-mid > p { margin-left: 200px !important; }
 .sl h2.st, .sl.cx h2, .sl:is(.mp, .maria3, .rc) .mp-k, .sl.tx4 h2 { width: fit-content; max-width: 100%; background-size: calc(100% - 96px) 38%; }
 .sl .hdr .hdr-l { padding: 0 26px; } .sl .hdr .hdr-l img { height: 26px; }
+.nueva-version { position: fixed; left: 50%; bottom: 22px; translate: -50% 0; z-index: 9999; display: flex; gap: 14px; align-items: center; padding: 12px 14px 12px 22px; border: 0; border-radius: 99px; background: #0A6CF0; color: #fff; font: 600 14px "Poppins", sans-serif; box-shadow: 0 16px 34px -14px rgba(10,108,240,.9); cursor: pointer; }
+.nueva-version b { padding: 7px 16px; border-radius: 99px; background: #fff; color: #0A6CF0; }

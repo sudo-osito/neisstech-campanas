@@ -199,3 +199,21 @@ export async function render() {
 window.addEventListener("hashchange", render);
 window.addEventListener("error", (e) => aviso("Error: " + e.message, true));
 render();
+
+// 16-dic (Max vio la versión vieja por la caché del navegador): cada 2 minutos y al volver a la pestaña se mira version.json
+// (sin caché). Si el sitio publicado es más nuevo que el cargado, aparece un aviso para recargar con un clic.
+(() => {
+  const mia = +(document.getElementById("versiones")?.textContent.match(/\?v=(\d+)/)?.[1] || 0);
+  if (!mia) return;
+  let avisado = false;
+  const mirar = async () => {
+    if (avisado || document.hidden) return;
+    try {
+      const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" }); if (!r.ok) return;
+      const { v } = await r.json(); if (!(+v > mia)) return;
+      avisado = true; const b = document.createElement("button"); b.className = "nueva-version";
+      b.innerHTML = `Hay una versión nueva del sistema <b>Recargar</b>`; b.onclick = () => location.reload(); document.body.append(b);
+    } catch {}
+  };
+  setInterval(mirar, 120000); document.addEventListener("visibilitychange", mirar); setTimeout(mirar, 4000);
+})();
