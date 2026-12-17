@@ -182,10 +182,11 @@ function slideDestino(P, piezas, api) {
     const esForm = /formulario/i.test(tipo), esWa = /whatsapp/i.test(tipo);
     if (esForm) {
       const ad = piezas.find((p) => p.meta?.ad_id)?.meta?.ad_id;
-      esc2.innerHTML = `<div class="dst-cel"><div class="pv-carga">Cargando el formulario de Meta…</div></div>`;
-      if (!ad || !api) { esc2.firstElementChild.innerHTML = `<div class="pv-carga">El formulario se ve cuando la campaña tiene anuncios en Meta</div>`; return; }
-      try { const f = await api(`/formulario/${ad}`); esc2.firstElementChild.innerHTML = formularioHTML(f); }
-      catch (e) { esc2.firstElementChild.innerHTML = `<div class="pv-carga">${esc(e.message)}</div>`; }
+      esc2.innerHTML = iphoneHTML(`<div class="dst-cel-in"><div class="pv-carga">Cargando el formulario de Meta…</div></div>`);
+      const caja = esc2.querySelector(".dst-cel-in");
+      if (!ad || !api) { caja.innerHTML = `<div class="pv-carga">El formulario se ve cuando la campaña tiene anuncios en Meta</div>`; return; }
+      try { const f = await api(`/formulario/${ad}`); caja.innerHTML = formularioHTML(f); }
+      catch (e) { caja.innerHTML = `<div class="pv-carga">${esc(e.message)}</div>`; }
       return;
     }
     if (!api && url) { esc2.innerHTML = `<div class="dst-cel"><div class="pv-carga">La vista de la página se ve dentro del sistema.<br><br><a href="${esc(url)}" target="_blank" rel="noopener">Abrir la página</a></div></div>`; return; }
@@ -194,7 +195,7 @@ function slideDestino(P, piezas, api) {
     const pinta = () => {
       ctl.innerHTML = [["cel", "Celular"], ["pc", "Escritorio"]].map(([k, t]) => `<button data-d="${k}" class="${est.disp === k ? "on" : ""}">${t}</button>`).join("");
       ctl.querySelectorAll("[data-d]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.disp = b.dataset.d; pinta(); }));
-      esc2.innerHTML = est.disp === "cel" ? `<div class="dst-cel"><iframe sandbox="allow-scripts allow-forms" title="Landing"></iframe></div>` : `<div class="dst-pc"><div class="dst-bar"><i></i><i></i><i></i><span>${esc(url.replace(/^https?:\/\//, ""))}</span></div><div class="dst-pcv"><iframe sandbox="allow-scripts allow-forms" title="Landing"></iframe></div></div>`;
+      esc2.innerHTML = est.disp === "cel" ? iphoneHTML() : macHTML(url);
       if (html2) esc2.querySelector("iframe").srcdoc = html2; else esc2.querySelector("iframe").srcdoc = `<p style="font:16px system-ui;color:#888;padding:24px">Cargando la página…</p>`;
     };
     pinta();
@@ -203,6 +204,16 @@ function slideDestino(P, piezas, api) {
   };
   return { html, wire };
 }
+// 16-dic (Max): el celular es el iPhone de la app ARM (marco negro con anillos de aluminio, botones, Dynamic Island, barra de estado
+// e indicador de inicio) y el escritorio es un MacBook Pro con Safari (pantalla con muesca, barra de Safari y base de aluminio).
+const ICO_SENAL = `<svg viewBox="0 0 18 12"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></g></svg>`;
+const ICO_WIFI = `<svg viewBox="0 0 16 12"><path fill="currentColor" d="M8 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.3 10.3 0 0 0 8 .6 10.3 10.3 0 0 0 .9 3.4L2 4.6a8.6 8.6 0 0 1 6-2.4Zm0 3.3c1.4 0 2.7.5 3.7 1.4l1.1-1.2A7 7 0 0 0 8 3.9a7 7 0 0 0-4.8 1.8l1.1 1.2c1-.9 2.3-1.4 3.7-1.4Zm0 3.3c.6 0 1.1.2 1.5.5L8 11 6.5 9.3c.4-.3.9-.5 1.5-.5Z"/></svg>`;
+const iphoneHTML = (dentro = `<iframe sandbox="allow-scripts allow-forms" title="Landing"></iframe>`) => `<div class="ip"><i class="ip-b ip-acc"></i><i class="ip-b ip-sube"></i><i class="ip-b ip-baja"></i><i class="ip-b ip-lado"></i><i class="ip-b ip-cam"></i>
+  <div class="ip-pant"><div class="ip-isla"></div><div class="ip-est"><span>9:41</span><span>${ICO_SENAL}${ICO_WIFI}<i class="ip-bat"></i></span></div><div class="ip-web">${dentro}</div><div class="ip-inicio"></div></div></div>`;
+const macHTML = (url) => `<div class="mb"><div class="mb-tapa"><div class="mb-pant"><i class="mb-muesca"></i>
+  <div class="mb-menu"><span><svg viewBox="0 0 14 17"><path fill="currentColor" d="M11.6 9c0-2 1.7-3 1.8-3.1a3.9 3.9 0 0 0-3-1.6c-1.3-.1-2.5.8-3.2.8-.6 0-1.6-.7-2.7-.7A4 4 0 0 0 1.2 6.4c-1.4 2.5-.4 6.1 1 8.1.7 1 1.5 2 2.5 2s1.4-.6 2.6-.6 1.5.6 2.6.6 1.7-1 2.4-2a8 8 0 0 0 1.1-2.2A3.4 3.4 0 0 1 11.6 9ZM9.5 3A3.4 3.4 0 0 0 10.3.5 3.5 3.5 0 0 0 8 1.7a3.2 3.2 0 0 0-.8 2.4A2.9 2.9 0 0 0 9.5 3Z"/></svg><b>Safari</b>Archivo<i>Edición</i><i>Visualización</i><i>Historial</i></span><span>${ICO_WIFI}<i class="mb-bat"></i>Mié 9:41</span></div>
+  <div class="mb-saf"><span class="mb-sem"><i></i><i></i><i></i></span><span class="mb-nav"><b>‹</b><b>›</b></span><span class="mb-url"><svg viewBox="0 0 12 14"><path d="M3 6V4a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1.5" y="6" width="9" height="7" rx="1.6" fill="currentColor"/></svg>${esc(url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</span><span class="mb-acc"><i></i><i></i></span></div>
+  <div class="mb-web"><iframe sandbox="allow-scripts allow-forms" title="Landing"></iframe></div></div></div><div class="mb-base"><i></i></div></div>`;
 function formularioHTML(f) {
   const q = f.preguntas || [];
   return `<div class="lf"><div class="lf-top"><b>${esc(f.nombre || "Formulario")}</b></div>
@@ -312,7 +323,7 @@ function slideTextos(p, i, total, P) {
       <div class="tp-m">${m45 ? `<img src="${esc(m45.tipo === "video" ? m45.poster : m45.mini || m45.src)}" alt="">` : ""}</div>
       <div class="tp-pie"><div><small>neisstech.com</small><b>${esc(tit[Math.min(k, tit.length - 1)] || "")}</b><span>${esc(des[Math.min(k, des.length - 1)] || "")}</span></div><em>Más información</em></div></div>`;
   return `<div class="sl tx4 tx5">${hdr(P.titulo, `Pieza ${i + 1} de ${total} · textos`)}
-    <div class="tx4-top"><h2>${esc(p.nombre || "")}</h2>${p.cargo || p.area ? `<div class="tx-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}</div>
+    <div class="tx4-top col"><h2>${esc(p.nombre || "")}</h2>${p.cargo || p.area ? `<div class="tx-para">Para <b>${esc([p.cargo, p.area].filter(Boolean).join(" · "))}</b></div>` : ""}</div>
     <div class="tx4-g">
       <section class="tx4-c">${izq}</section>
       <section class="tx4-c meta"><div class="tx4-h">Textos del anuncio en Meta</div>

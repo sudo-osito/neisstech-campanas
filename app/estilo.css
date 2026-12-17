@@ -1918,3 +1918,79 @@ svg.lg { flex: none; display: block; }
 .sl .hdr .hdr-l { padding: 0 26px; } .sl .hdr .hdr-l img { height: 26px; }
 .nueva-version { position: fixed; left: 50%; bottom: 22px; translate: -50% 0; z-index: 9999; display: flex; gap: 14px; align-items: center; padding: 12px 14px 12px 22px; border: 0; border-radius: 99px; background: #0A6CF0; color: #fff; font: 600 14px "Poppins", sans-serif; box-shadow: 0 16px 34px -14px rgba(10,108,240,.9); cursor: pointer; }
 .nueva-version b { padding: 7px 16px; border-radius: 99px; background: #fff; color: #0A6CF0; }
+
+/* ── 16-dic (Max, 2.ª vuelta): limpieza de textos, tarjetas parejas, portada unida, iPhone de la app ARM y MacBook ── */
+/* Textos: título arriba, "Para" debajo, tarjetas con contorno; nada se tapa */
+.sl.tx4 { background: #F5F7FA url(../img/ondas.svg) right bottom / auto 100% no-repeat; }
+.sl.tx4 .tx4-top.col { top: 106px; flex-direction: column; align-items: flex-start; gap: 4px; }
+.sl.tx4 h2 { font-size: 38px !important; min-height: 76px; padding-left: 96px; }
+.sl.tx4 h2::before { width: 76px !important; height: 76px !important; }
+.sl.tx4 .tx-para { margin-left: 96px; font: 500 17px "Poppins", sans-serif; }
+.sl.tx4 .tx4-g { top: 236px !important; bottom: 40px; }
+.sl.tx4 .tx4-g > * { border: 1px solid #DEE4EC; box-shadow: 0 14px 30px -24px rgba(16,24,40,.45); border-radius: 22px; background: #fff; }
+.sl.tx4 .tx4-c { padding: 26px 30px; }
+.sl.tx4 .tx4-h { font: 800 20px "Poppins", sans-serif; letter-spacing: -.01em; text-transform: uppercase; color: var(--cat); }
+.sl.tx4 .tx4-tp { background: #F3F6FA; border: 1px solid #E6EBF2; }
+
+/* Resumen de creativos: todas las tarjetas del mismo alto */
+.sl.rk .sheet { align-items: stretch; }
+.sl.rk .sheet figure { display: flex; flex-direction: column; border: 1px solid #E3E8EF; }
+.sl.rk .sheet figcaption { flex: 1; align-content: start; }
+.sl.rk .sheet figure:hover .sh-m { outline: 0; }
+.sl.rk .sheet figure:hover { box-shadow: 0 0 0 3px var(--cat), 0 18px 40px -26px rgba(16,24,40,.55); }
+
+/* Portada: la banda azul del título nace del círculo con la flecha */
+.sl.cov3 .c3-flecha, .sl.cov3.contra .c3-mid::before { z-index: 2; }
+.sl.cov3 h1 { margin-left: 50px !important; z-index: 1; }
+.sl.cov3 h1 span { padding: 0 34px 0 140px; }
+
+/* Destino sobre blanco */
+.sl.destino2 .dt-bar { padding: 104px 72px 0; }
+.sl.destino2 .dt-t span { color: var(--cat); font-family: "Poppins", sans-serif; }
+.sl.destino2 .dt-t b { color: var(--ink); font: 800 24px "Poppins", sans-serif; text-transform: uppercase; }
+.sl.destino2 .dt-url { background: #EEF3FD; color: var(--ink); font-family: "Poppins", sans-serif; } .sl.destino2 .dt-url:hover { background: #E1EAFB; }
+.sl.destino2 .dst-ctl { background: #EEF1F5; } .sl.destino2 .dst-ctl button { color: #556070; font-family: "Poppins", sans-serif; } .sl.destino2 .dst-ctl button.on { background: var(--cat); color: #fff; }
+.sl.destino2 .dst-esc { padding: 10px 48px 22px; place-items: end center; }
+
+/* iPhone 17 Pro, como el de la app ARM (424×896 a escala 0,84) */
+.ip { position: relative; width: 356px; height: 752px; border-radius: 60px; padding: 9px; box-sizing: border-box; background: #040506; flex: none;
+  box-shadow: 0 0 0 2px #2a2f3a, 0 0 0 4px #5d6574, 0 0 0 5px #1f232b, 0 46px 90px -34px rgba(20,33,47,.55); }
+.ip .ip-b { position: absolute; width: 5px; border-radius: 2px; background: linear-gradient(90deg, #3a404b, #6b7383 60%, #3a404b); }
+.ip .ip-acc { left: -9px; top: 126px; height: 29px; } .ip .ip-sube { left: -9px; top: 176px; height: 52px; } .ip .ip-baja { left: -9px; top: 240px; height: 52px; }
+.ip .ip-lado { right: -9px; top: 198px; height: 84px; } .ip .ip-cam { right: -8px; top: 470px; height: 60px; width: 4px; background: #22262e; }
+.ip .ip-pant { position: relative; width: 100%; height: 100%; border-radius: 51px; overflow: hidden; clip-path: inset(0 round 51px); background: #fff; display: flex; flex-direction: column; }
+.ip .ip-isla { position: absolute; top: 10px; left: 50%; translate: -50% 0; width: 72px; height: 26px; border-radius: 16px; background: #000; z-index: 5; }
+.ip .ip-est { flex: none; height: 46px; display: flex; justify-content: space-between; align-items: center; padding: 4px 26px 0 34px; font: 600 14.5px -apple-system, "SF Pro Text", "Inter", sans-serif; color: #111; }
+.ip .ip-est > span:last-child { display: flex; align-items: center; gap: 5px; } .ip .ip-est svg { height: 11px; width: auto; }
+.ip .ip-bat { width: 23px; height: 11px; border: 1.4px solid #111; border-radius: 3.5px; position: relative; opacity: .9; }
+.ip .ip-bat::after { content: ""; position: absolute; inset: 1.4px; right: 4px; background: #111; border-radius: 1.4px; }
+.ip .ip-web { position: relative; flex: 1; overflow: hidden; background: #fff; }
+.ip .ip-web iframe { position: absolute; top: 0; left: 0; width: 390px; height: 800px; border: 0; transform: scale(.8256); transform-origin: 0 0; }
+.ip .ip-web .dst-cel-in { position: absolute; inset: 0; overflow: auto; display: grid; }
+.ip .ip-inicio { position: absolute; bottom: 7px; left: 50%; width: 120px; height: 5px; margin-left: -60px; border-radius: 3px; background: #111; z-index: 5; }
+
+/* MacBook Pro con Safari */
+.mb { display: grid; justify-items: center; }
+.mb-tapa { position: relative; width: 1120px; padding: 14px 14px 20px; border-radius: 22px 22px 6px 6px; background: #0b0c0f; box-shadow: 0 0 0 1.5px #3a3f48, 0 0 0 3px #9aa1ad, 0 0 0 4px #4b515c, 0 40px 80px -40px rgba(20,33,47,.6); }
+.mb-pant { position: relative; border-radius: 9px; overflow: hidden; background: #fff; display: flex; flex-direction: column; height: 640px; }
+.mb-muesca { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 150px; height: 20px; border-radius: 0 0 11px 11px; background: #0b0c0f; z-index: 4; }
+.mb-saf { flex: none; height: 46px; display: grid; grid-template-columns: 90px 70px 1fr 70px; align-items: center; gap: 10px; padding: 0 16px; background: linear-gradient(#FAFAFB, #F1F1F3); border-bottom: 1px solid #DCDCE0; }
+.mb-sem { display: flex; gap: 8px; } .mb-sem i { width: 12px; height: 12px; border-radius: 50%; background: #FF5F57; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.18); } .mb-sem i:nth-child(2) { background: #FEBC2E; } .mb-sem i:nth-child(3) { background: #28C840; }
+.mb-nav { display: flex; gap: 14px; color: #8A8D93; font: 400 24px/1 -apple-system, sans-serif; } .mb-nav b { font-weight: 400; }
+.mb-url { justify-self: center; display: flex; align-items: center; gap: 7px; width: min(520px, 100%); height: 30px; justify-content: center; border-radius: 9px; background: #E8E8EC; color: #2B2D31; font: 500 13.5px -apple-system, "SF Pro Text", "Inter", sans-serif; }
+.mb-url svg { width: 10px; height: 12px; color: #6A6D73; }
+.mb-acc { justify-self: end; display: flex; gap: 12px; } .mb-acc i { width: 16px; height: 16px; border: 1.6px solid #8A8D93; border-radius: 4px; }
+.mb-web { position: relative; flex: 1; overflow: hidden; }
+.mb-web iframe { position: absolute; top: 0; left: 0; width: 1440px; height: 772px; border: 0; transform: scale(.7583); transform-origin: 0 0; }
+.mb-base { position: relative; width: 1290px; height: 20px; margin-top: -1px; border-radius: 2px 2px 26px 26px / 2px 2px 14px 14px; background: linear-gradient(#e3e6ea 0%, #c4c9d0 45%, #9ea4ad 100%); box-shadow: 0 18px 30px -18px rgba(20,33,47,.55); }
+.mb-base i { position: absolute; top: 0; left: 50%; translate: -50% 0; width: 170px; height: 8px; border-radius: 0 0 9px 9px; background: linear-gradient(#a8aeb7, #c9ced5); }
+.sl.destino2 .dt-bar { padding-top: 52px; }
+.sl.destino2 .dst-esc { place-items: start center; padding-top: 18px; }
+.sl.destino2 .ip { scale: .93; transform-origin: top center; margin-bottom: -52px; }
+.sl.destino2 .mb { scale: .98; transform-origin: top center; }
+.mb-menu { flex: none; height: 24px; display: flex; justify-content: space-between; align-items: center; padding: 0 14px; background: rgba(236,238,242,.96); font: 500 12px -apple-system, "SF Pro Text", "Inter", sans-serif; color: #1d1d1f; }
+.mb-menu > span { display: flex; align-items: center; gap: 15px; } .mb-menu i { font-style: normal; } .mb-menu b { font-weight: 700; }
+.mb-menu svg { height: 13px; width: auto; } .mb-menu > span:last-child svg { height: 10px; }
+.mb-menu .mb-bat { width: 21px; height: 10px; border: 1.2px solid #1d1d1f; border-radius: 3px; position: relative; } .mb-menu .mb-bat::after { content: ""; position: absolute; inset: 1.2px; right: 4px; background: #1d1d1f; border-radius: 1px; }
+.mb-muesca { height: 24px; width: 170px; }
+.mb-web iframe { height: 820px; }
