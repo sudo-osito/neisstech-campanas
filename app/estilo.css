@@ -1994,3 +1994,5 @@ svg.lg { flex: none; display: block; }
 .mb-menu .mb-bat { width: 21px; height: 10px; border: 1.2px solid #1d1d1f; border-radius: 3px; position: relative; } .mb-menu .mb-bat::after { content: ""; position: absolute; inset: 1.2px; right: 4px; background: #1d1d1f; border-radius: 1px; }
 .mb-muesca { height: 24px; width: 170px; }
 .mb-web iframe { height: 820px; }
+.sl.ml2 .ml2-tab[style*="--cols"] .ml2-h, .sl.ml2 .ml2-tab[style*="--cols"] .ml2-f { grid-template-columns: var(--cols); }
+.sl.ml2 .ml2-f p { font-size: calc(19px * var(--k)); }

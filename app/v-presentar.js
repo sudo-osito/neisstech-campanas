@@ -367,14 +367,18 @@ function slideMariaCasos(P) {
 const encajar = (el) => { if (!el) return; let k = 1; el.style.setProperty("--k", k); while (el.scrollHeight > el.clientHeight + 1 && k > 0.62) { k -= 0.03; el.style.setProperty("--k", k); } };
 // El número de cada paso sale del título si lo trae («1b · Si contesta otra persona»); si no, es el orden.
 const numPaso = (t, k) => { const m2 = String(t || "").match(/^\s*(\d+[a-z]?)\s*[·.)\-–]\s*(.+)$/i); return m2 ? [m2[1], m2[2]] : [String(k + 1), t || ""]; };
+// 16-dic: las columnas Objetivo y Cómo lo dice María se muestran solo si alguna fase las tiene (o al editar); el entrenamiento nuevo
+// de María trae fase y qué se hace, sin frases de guion
 function slideMariaLlamada(P) {
   const R = P.maria || {}, ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [];
+  const conObj = EDITA || ll.some((x) => String(x.objetivo || "").trim()), conEj = EDITA || ll.some((x) => String(x.ejemplo || "").trim());
+  const cols = ["300px", conObj && "1fr", "1.25fr", conEj && "1fr"].filter(Boolean).join(" ");
   return { html: `<div class="sl mp ml2">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">Estructura de llamada</div>
-      <div class="ml2-tab"><div class="ml2-h"><span>Fase</span><span>Objetivo</span><span>Qué se hace</span><span>Cómo lo dice María</span></div>
+      <div class="ml2-tab" style="--cols:${cols}"><div class="ml2-h"><span>Fase</span>${conObj ? "<span>Objetivo</span>" : ""}<span>Qué se hace</span>${conEj ? "<span>Cómo lo dice María</span>" : ""}</div>
       ${ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k); return `<div class="ml2-f"><div class="ml2-fase"><i>${esc(nu)}</i>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(ti)}</b>`, { tag: "b", ph: "Fase" })}</div>
-        ${ed(`maria.llamada.${k}.objetivo`, x.objetivo, `<p class="ml2-obj">${esc(x.objetivo || "")}</p>`, { tag: "p", multi: true, cls: "ml2-obj", ph: "Objetivo" })}
+        ${conObj ? ed(`maria.llamada.${k}.objetivo`, x.objetivo, `<p class="ml2-obj">${esc(x.objetivo || "")}</p>`, { tag: "p", multi: true, cls: "ml2-obj", ph: "Objetivo" }) : ""}
         ${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d || "")}</p>`, { tag: "p", multi: true, ph: "Qué se hace" })}
-        ${ed(`maria.llamada.${k}.ejemplo`, x.ejemplo, `<p class="ml2-ej">${esc(x.ejemplo || "")}</p>`, { tag: "p", multi: true, cls: "ml2-ej", ph: "Ejemplo de lo que dice María" })}</div>`; }).join("")}</div></div></div></div>`,
+        ${conEj ? ed(`maria.llamada.${k}.ejemplo`, x.ejemplo, `<p class="ml2-ej">${esc(x.ejemplo || "")}</p>`, { tag: "p", multi: true, cls: "ml2-ej", ph: "Ejemplo de lo que dice María" }) : ""}</div>`; }).join("")}</div></div></div></div>`,
     wire: (sl) => encajar(sl.querySelector(".mp-g")) };
 }
 function slideMariaObjeciones(P) {
