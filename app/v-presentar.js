@@ -196,10 +196,11 @@ function slideDestino(P, piezas, api) {
       ctl.innerHTML = [["cel", "Celular"], ["pc", "Escritorio"]].map(([k, t]) => `<button data-d="${k}" class="${est.disp === k ? "on" : ""}">${t}</button>`).join("");
       ctl.querySelectorAll("[data-d]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); est.disp = b.dataset.d; pinta(); }));
       esc2.innerHTML = est.disp === "cel" ? iphoneHTML() : macHTML(url);
-      if (html2) esc2.querySelector("iframe").srcdoc = html2; else esc2.querySelector("iframe").srcdoc = `<p style="font:16px system-ui;color:#888;padding:24px">Cargando la página…</p>`;
+      if (html2) esc2.querySelector("iframe").srcdoc = sinBarra(html2); else esc2.querySelector("iframe").srcdoc = `<p style="font:16px system-ui;color:#888;padding:24px">Cargando la página…</p>`;
+      encajarWeb(esc2);
     };
     pinta();
-    try { const sep = url.includes("?") ? "&" : "?"; const r = await api(`/destino?u=${encodeURIComponent(url + sep + UTM(P, piezas[0]))}`); html2 = r.html; const f = esc2.querySelector("iframe"); if (f) f.srcdoc = html2; }
+    try { const sep = url.includes("?") ? "&" : "?"; const r = await api(`/destino?u=${encodeURIComponent(url + sep + UTM(P, piezas[0]))}`); html2 = r.html; const f = esc2.querySelector("iframe"); if (f) f.srcdoc = sinBarra(html2); }
     catch (e) { esc2.querySelector("iframe").srcdoc = `<p style="font:16px system-ui;color:#c00;padding:24px">${esc(e.message)}</p>`; }
   };
   return { html, wire };
@@ -208,6 +209,14 @@ function slideDestino(P, piezas, api) {
 // e indicador de inicio) y el escritorio es un MacBook Pro con Safari (pantalla con muesca, barra de Safari y base de aluminio).
 const ICO_SENAL = `<svg viewBox="0 0 18 12"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></g></svg>`;
 const ICO_WIFI = `<svg viewBox="0 0 16 12"><path fill="currentColor" d="M8 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.3 10.3 0 0 0 8 .6 10.3 10.3 0 0 0 .9 3.4L2 4.6a8.6 8.6 0 0 1 6-2.4Zm0 3.3c1.4 0 2.7.5 3.7 1.4l1.1-1.2A7 7 0 0 0 8 3.9a7 7 0 0 0-4.8 1.8l1.1 1.2c1-.9 2.3-1.4 3.7-1.4Zm0 3.3c.6 0 1.1.2 1.5.5L8 11 6.5 9.3c.4-.3.9-.5 1.5-.5Z"/></svg>`;
+// 16-dic (Max): sin barra de scroll dentro del equipo, y la página escalada justo al ancho y alto de la pantalla (se puede recorrer entera)
+const sinBarra = (h) => `<style>html{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}</style>` + h;
+function encajarWeb(raiz) {
+  const f = raiz.querySelector(".ip-web iframe, .mb-web iframe"); if (!f) return;
+  const ancho = f.closest(".mb-web") ? 1440 : 390;
+  const ajusta = () => { const c = f.parentElement; if (!c.clientWidth) return; const k = c.clientWidth / ancho; f.style.width = ancho + "px"; f.style.height = c.clientHeight / k + "px"; f.style.transform = `scale(${k})`; };
+  ajusta(); requestAnimationFrame(ajusta); new ResizeObserver(ajusta).observe(f.parentElement);
+}
 const iphoneHTML = (dentro = `<iframe sandbox="allow-scripts allow-forms" title="Landing"></iframe>`) => `<div class="ip"><i class="ip-b ip-acc"></i><i class="ip-b ip-sube"></i><i class="ip-b ip-baja"></i><i class="ip-b ip-lado"></i><i class="ip-b ip-cam"></i>
   <div class="ip-pant"><div class="ip-isla"></div><div class="ip-est"><span>9:41</span><span>${ICO_SENAL}${ICO_WIFI}<i class="ip-bat"></i></span></div><div class="ip-web">${dentro}</div><div class="ip-inicio"></div></div></div>`;
 const macHTML = (url) => `<div class="mb"><div class="mb-tapa"><div class="mb-pant"><i class="mb-muesca"></i>
