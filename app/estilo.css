@@ -2026,3 +2026,9 @@ svg.lg { flex: none; display: block; }
 .sl.mp3 .mf-tx b, .sl.mp3 .mf-tx b.ed { font: 700 calc(18px * var(--k))/1.2 "Poppins", sans-serif; color: #fff; }
 .sl.mp3 .mf-tx small, .sl.mp3 .mf-tx small.ed { font: 400 calc(13.5px * var(--k))/1.35 "Poppins", sans-serif; color: rgba(255,255,255,.86); }
 .sl.mp3 .mp-der { min-width: 0; }
+/* 17-dic (Max): sin la franja gris detrás de los títulos */
+.sl h2.st, .sl.cx h2, .sl:is(.mp, .maria3, .rc) .mp-k, .sl.tx4 h2 { background: none !important; }
+/* Portada = contraportada: títulos largos (p. ej. Gráficas y Gestión Visual) caben en dos líneas sin cortarse */
+.sl.cov3.contra .c3-mid { max-width: 1340px !important; right: auto; }
+.sl.cov3.contra h1 { max-width: none; white-space: normal; overflow: visible; line-height: 1.06 !important; }
+.sl.cov3.contra h1.largo { font-size: 84px !important; }

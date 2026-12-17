@@ -126,18 +126,11 @@ function contraportada(P, piezas) {
   const partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
   return { html: `<div class="sl cov3 contra"><div class="c3-foto">${fotoHTML(fotoPortada(P, piezas))}</div>
     <div class="c3-masth"><img src="logo.svg" alt="Neisstech"><span>Planificación de campaña</span></div>
-    <div class="c3-mid"><div class="c3-k">${esc(partes.slice(1).join(" · "))}</div><h1><span>${esc(partes[0] || "")}</span></h1>${P.lanzamiento ? `<p>Lanzamiento · ${fecha(P.lanzamiento, true)}</p>` : ""}</div></div>` };
+    <div class="c3-mid"><div class="c3-k">${esc(partes.slice(1).join(" · "))}</div><h1 class="${(partes[0] || "").length > 14 ? "largo" : ""}"><span>${esc(partes[0] || "")}</span></h1>${P.lanzamiento ? `<p>Lanzamiento · ${fecha(P.lanzamiento, true)}</p>` : ""}</div></div>` };
 }
-function portada(P, piezas, M) {
-  const T = P.tecnica || {}, partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
-  const redes = [...new Set(ubicacionesPlan(P).map((k) => UBIC[k]?.red).filter(Boolean))];
-  const datos = [["Lanzamiento", P.lanzamiento ? fecha(P.lanzamiento, true) : "—"], ["Dónde", redes.map((r) => ({ instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" }[r])).join(" y ") || "—"],
-    ["Piezas", `${piezas.length} · ${[...new Set(piezas.map((p) => FMT[p.formato]))].join(", ").toLowerCase()}`], ["Inversión diaria", T.presupuesto ? $c(+T.presupuesto) : "—"]];
-  return { html: `<div class="sl cov3"><div class="c3-foto">${fotoHTML(fotoPortada(P, piezas))}</div>
-    <div class="c3-masth"><img src="logo.svg" alt="Neisstech"><span class="r c3-ed">Planificación de campaña · ${esc(P.servicio ? nombreServ(M, P) : "")}</span></div><i class="c3-diag" aria-hidden="true"></i>
-    <div class="c3-mid"><i class="c3-flecha" aria-hidden="true"></i>${partes.length > 1 ? `<span class="c3-pill">${esc(partes.slice(1).join(" · "))}</span>` : ""}<h1><span>${esc(partes[0] || "")}</span></h1>${ed("objetivo", P.objetivo, P.objetivo ? `<p>${esc(P.objetivo)}</p>` : "", { tag: "p", ph: "Objetivo de la campaña" })}</div>
-    <dl class="c3-datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>` };
-}
+// 17-dic (Max): "las portadas no deberían verse así de complicadas"; la contraportada "está perfecta literalmente".
+// La portada es la misma: logo con "Planificación de campaña", la cápsula, el título sobre la banda y el lanzamiento.
+function portada(P, piezas) { return contraportada(P, piezas); }
 
 // La pieza (Mejora 2.0, 9-dic, Max): solo el creativo y sus resoluciones, sin interfaz de la red. El único interruptor es la
 // zona de riesgo: la regla única de Meta para 9:16 desde marzo de 2026 (Reels y Stories de IG y FB): 14 % arriba, 35 % abajo y
