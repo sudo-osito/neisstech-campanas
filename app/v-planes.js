@@ -54,7 +54,7 @@ export function revisar(plan) {
     for (const [k, t] of CAMPOS) { if ((k === "guion" && p.formato !== "video") || k.startsWith("en_")) continue; if (!String(p[k] || "").trim()) f.push(t.toLowerCase()); }
     if (topHooks(p).length < 3) f.push("3 hooks"); else if (topHooks(p).some((h) => puntaje(h) == null)) f.push("ponderar los hooks");
     if (f.length) faltas.push(`${nm}: falta ${f.join(", ")}.`);
-    const ia = [...CAMPOS.map(([k]) => k).filter((k) => p.autor?.[k]?.ia && String(p[k] || "").trim() === p.autor[k].ia.trim()), ...(p.hooks || []).filter((h) => h.ia && h.texto.trim() === h.ia.trim()).map(() => "un hook")];
+    const ia = [...CAMPOS.map(([k]) => k).filter((k) => p.autor?.[k]?.ia && String(p[k] || "").trim() === String(p.autor[k].ia).trim()), ...(p.hooks || []).filter((h) => h.ia && String(h.texto || "").trim() === String(h.ia).trim()).map(() => "un hook")];
     if (ia.length) faltas.push(`${nm}: ${ia.join(", ")} sigue tal como lo sugirió la IA. Una persona tiene que escribirlo o editarlo.`);
   }
   return faltas;
@@ -111,12 +111,12 @@ export async function editor({ S, M, args, api, nav, render }) {
 
   const htmlPieza = (p) => {
     const sug = (campo) => pend.filter((s) => s.pieza_id === p.id && s.campo === campo).map((s) => `<div class="sug" data-sug="${s.id}"><div class="hd">${icon("ia", 13)} Sugerencia de la IA<span class="r"><button class="btn sm" data-usar="${s.id}">Usar y editar</button><button class="btn sm ghost" data-desc="${s.id}">Descartar</button></span></div><div>${esc(s.texto)}</div>${s.fuente && s.fuente !== "Claude" ? `<div class="small muted">${esc(s.fuente)}</div>` : ""}</div>`).join("");
-    const campo = ([k, t, ph]) => { if (k === "guion" && p.formato !== "video") return ""; if (k.startsWith("en_") && p.formato === "video") return ""; const a = p.autor?.[k] || {}; const iaSin = a.ia && String(p[k] || "").trim() === a.ia.trim();
+    const campo = ([k, t, ph]) => { if (k === "guion" && p.formato !== "video") return ""; if (k.startsWith("en_") && p.formato === "video") return ""; const a = p.autor?.[k] || {}; const iaSin = a.ia && String(p[k] || "").trim() === String(a.ia).trim();
       return `<div class="fl ${iaSin ? "ia" : ""}"><label for="c-${k}">${t}${iaSin ? `<span class="iaflag">IA sin editar</span>` : ""}<span class="who">${a.por ? `${esc(a.por)} · ${hace(a.en)}` : ""}</span></label>
         <textarea id="c-${k}" data-campo="${k}" rows="${k === "guion" ? 8 : k === "caption" ? 4 : k.startsWith("en_") ? 1 : 2}" class="${k === "guion" ? "guion" : ""}" placeholder="${esc(ph)}">${esc(p[k] || "")}</textarea>${sug(k)}</div>`; };
     const hooks = [...(p.hooks || [])].map((h) => ({ h, s: puntaje(h) })).sort((a, b) => (b.s ?? -1) - (a.s ?? -1));
     const top = new Set(topHooks(p).map((h) => h.id));
-    const hk = hooks.map(({ h, s }, i) => `<div class="hook ${top.has(h.id) ? "top" : ""}" data-hook="${h.id}"><div class="hd"><span class="rk">${i + 1}</span><span class="small muted">${h.ia && h.texto.trim() === h.ia.trim() ? `<span class="iaflag">IA sin editar</span>` : esc(h.por || "")}</span><span class="sc" title="Puntaje ponderado 0–100">${s ?? "—"}</span><button class="btn sm ghost ic" data-delhook="${h.id}" aria-label="Quitar hook">${icon("basura", 14)}</button></div>
+    const hk = hooks.map(({ h, s }, i) => `<div class="hook ${top.has(h.id) ? "top" : ""}" data-hook="${h.id}"><div class="hd"><span class="rk">${i + 1}</span><span class="small muted">${h.ia && String(h.texto || "").trim() === String(h.ia).trim() ? `<span class="iaflag">IA sin editar</span>` : esc(h.por || "")}</span><span class="sc" title="Puntaje ponderado 0–100">${s ?? "—"}</span><button class="btn sm ghost ic" data-delhook="${h.id}" aria-label="Quitar hook">${icon("basura", 14)}</button></div>
       <textarea data-hooktxt="${h.id}" rows="1" placeholder="Escribe el hook: la primera frase o los primeros 3 segundos">${esc(h.texto || "")}</textarea>
       <div class="crit">${CRIT.map(([k, t, w]) => `<label><span title="${esc(t)} · peso ${w} %">${t} · ${w}%</span><div class="stars">${[1, 2, 3, 4, 5].map((v) => `<button type="button" class="${(+h.notas?.[k] || 0) >= v ? "on" : ""}" data-nota="${h.id}|${k}|${v}">${v}</button>`).join("")}</div></label>`).join("")}</div></div>`).join("");
     const ads = (p.anuncio_ids || []).map((i) => M.ad.get(i)).filter(Boolean);
@@ -238,7 +238,7 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelectorAll("[data-pz]").forEach((b) => (b.onclick = async () => { if (sucio) await guardar(); piezaSel = b.dataset.pz; piezaAbierta = true; subPieza = "creativo"; render(); }));
     el.querySelector("#addpz")?.addEventListener("click", async () => { const p = { id: uid(), formato: "video", medios: [], hooks: [{ id: uid(), texto: "", notas: {} }, { id: uid(), texto: "", notas: {} }, { id: uid(), texto: "", notas: {} }], autor: {} }; P.piezas.push(p); piezaSel = p.id; piezaAbierta = true; subPieza = "creativo"; await guardar(); render(); });
     if (pz && tabPlan === "piezas" && piezaAbierta) {
-      el.querySelectorAll("[data-campo]").forEach((t) => t.addEventListener("input", () => { pz[t.dataset.campo] = t.value; marcar(pz, t.dataset.campo); const fl = t.closest(".fl"); const a = pz.autor[t.dataset.campo]; if (fl && a.ia && t.value.trim() !== a.ia.trim()) { fl.classList.remove("ia"); fl.querySelector(".iaflag")?.remove(); } cambio(); }));
+      el.querySelectorAll("[data-campo]").forEach((t) => t.addEventListener("input", () => { pz[t.dataset.campo] = t.value; marcar(pz, t.dataset.campo); const fl = t.closest(".fl"); const a = pz.autor[t.dataset.campo]; if (fl && a.ia && t.value.trim() !== String(a.ia).trim()) { fl.classList.remove("ia"); fl.querySelector(".iaflag")?.remove(); } cambio(); }));
       el.querySelector("#pz-nombre")?.addEventListener("input", (e) => { pz.nombre = e.target.value; cambio(); });
       el.querySelectorAll("#fmt button").forEach((b) => (b.onclick = async () => { pz.formato = b.dataset.f; await guardar(); render(); }));
       const ml = (k) => { pz.meta ||= {}; if (!pz.meta[k]?.length) pz.meta[k] = [k === "textos_principales" ? pz.caption || "" : ""]; return pz.meta[k]; };
