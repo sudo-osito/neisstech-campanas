@@ -105,7 +105,7 @@ const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: 
 
 // Todas las piezas juntas en 9:16, con sus zonas de riesgo
 // 16-dic (Max): "Resumen de creativos" (no "N piezas"), y bajo cada creativo sus datos de marketer: etapa del embudo, tipo de
-// ángulo, formato, rol en la campaña, a quién va y el CPL objetivo. Lo que no está escrito en el plan no se muestra.
+// ángulo, formato, rol en la campaña y el ángulo (17-dic: sin "para", CPL objetivo ni medidas: más corto). Lo que no está escrito en el plan no se muestra.
 function slidePiezas(piezas, P, titulo = "Resumen de creativos") {
   const rev = (P.revisiones || []).at(-1), cierre = titulo !== "Las piezas";
   const fila = (k, v) => (v ? `<div class="rk-f"><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "");
@@ -114,7 +114,7 @@ function slidePiezas(piezas, P, titulo = "Resumen de creativos") {
       const chips = [p.etapa, FMT[p.formato], p.angulo_tipo].filter(Boolean);
       return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}${p.rol ? `<span class="rk-rol">${esc(p.rol)}</span>` : ""}</div>
         <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b>${chips.length ? `<div class="rk-chips">${chips.map((c, k) => `<span class="${k === 0 && p.etapa ? "on" : ""}">${esc(c)}</span>`).join("")}</div>` : ""}
-          <dl>${fila("Ángulo", p.angulo)}${fila("Para", p.cargo)}${fila("CPL objetivo", p.meta_cpl ? "$" + (+String(p.meta_cpl).replace(/\D/g, "")).toLocaleString("es-CL") : "")}${fila("Medidas", [...new Set((p.medios || []).map((x) => x.ratio))].join(" y "))}</dl></figcaption></figure>`; }).join("")}</div></div>
+          <dl>${fila("Ángulo", p.angulo)}</dl></figcaption></figure>`; }).join("")}</div></div>
     ${rev && cierre ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
 }
 // Portada y contraportada de revista (Mejora 2.0, 9-dic, Max: «una imagen portada completa de revista»). La foto va a sangre en
