@@ -33,12 +33,10 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   const out = [];
   out.push(portada(P, piezas, M));
   // Contexto: lo escribe una persona; los números de la campaña anterior del mismo servicio salen del sistema
-  const ctxNums = M ? contextoPrevio(M, P) : P.contexto_prev || null;
   // 18-dic (Max): el contexto son 4 tarjetas ordenadas y las métricas van en su propia lámina (Refresh: campañas anteriores del
-  // producto; Producto nuevo: el sistema completo). Sin tarjetas, un plan antiguo sigue mostrando su brief libre.
+  // producto; Producto nuevo: el sistema completo). 18-dic (Max): tarjetas vacías = sin lámina de contexto; nunca vuelve el brief antiguo.
   const conTarjetas = EDITA || (P.contexto_cards || []).some((x) => String(x?.t || "").trim() || String(x?.d || "").trim());
   if (conTarjetas) out.push({ html: slideContexto4(P) });
-  else if (P.contexto || ctxNums) out.push({ html: slideContexto(P, ctxNums), wire: (sl) => encajar(sl.querySelector(".cx-g")) });
   const met = M ? metricasPlan(M, P) : P.metricas_prev || null;
   if (met) out.push({ html: slideMetricas(P, met) });
   const destinos = [], hojas = [];
