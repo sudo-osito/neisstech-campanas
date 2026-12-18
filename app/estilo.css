@@ -2039,3 +2039,5 @@ svg.lg { flex: none; display: block; }
 .deck.editando .sl .tx-libre { outline: 1px dashed transparent; outline-offset: 2px; border-radius: 4px; cursor: text; }
 .deck.editando .sl .tx-libre:hover { outline-color: rgba(10,108,240,.55); }
 .deck.editando .sl .tx-libre:focus { outline: 2px solid var(--cat, #0A6CF0); background: rgba(10,108,240,.06); }
+.sl.rk .rk-ctx dd { color: var(--ink); -webkit-line-clamp: 4; }
+.deck.editando .sl.rk .rk-f dd.ed { -webkit-line-clamp: unset; display: block; min-height: 22px; }

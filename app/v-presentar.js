@@ -46,7 +46,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   // 9-dic (Max): el flujo se ve como un lienzo explorable de todo lo que funciona hoy (reemplaza al embudo).
   if (piezas.length || EDITA) out.push(slideFlujo(P, { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso), anuncios: piezas.map((p) => { const m = mediosDe(p)[0]; return { nombre: p.nombre || p.titulo || "", img: m ? m.poster || m.mini || m.src : "", video: m?.tipo === "video" ? m.src : "", tipo: m?.tipo === "video" ? "Video" : "Estático" }; }) }));
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
-  for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = () => ir(destinos[+f.dataset.ir])));
+  for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = (e) => { if (e.target.closest("[contenteditable]")) return; ir(destinos[+f.dataset.ir]); }));
   // 17-dic (Max): desde cada pieza (y sus textos) un botón vuelve al resumen con todos los creativos
   const iResumen = out.indexOf(hojas[0]);
   if (iResumen >= 0) for (const sl of out) if (sl.pieza && typeof sl.html === "string") {
@@ -115,7 +115,7 @@ function slidePiezas(piezas, P, titulo = "Resumen de creativos") {
       const chips = [p.etapa, FMT[p.formato], p.angulo_tipo].filter(Boolean);
       return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}${p.rol ? `<span class="rk-rol">${esc(p.rol)}</span>` : ""}</div>
         <figcaption><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b>${chips.length ? `<div class="rk-chips">${chips.map((c, k) => `<span class="${k === 0 && p.etapa ? "on" : ""}">${esc(c)}</span>`).join("")}</div>` : ""}
-          <dl>${fila("Ángulo", p.angulo)}</dl></figcaption></figure>`; }).join("")}</div></div>
+          <dl>${EDITA || p.angulo ? `<div class="rk-f"><dt>Ángulo</dt>${ed(`pz:${p.id}.angulo`, p.angulo, `<dd>${esc(p.angulo || "")}</dd>`, { tag: "dd", multi: true, ph: "Ángulo" })}</div>` : ""}${EDITA || String(p.contexto_card || "").trim() ? `<div class="rk-f rk-ctx"><dt>Contexto</dt>${ed(`pz:${p.id}.contexto_card`, p.contexto_card, `<dd>${esc(p.contexto_card || "")}</dd>`, { tag: "dd", multi: true, ph: "Escribe el contexto de este creativo" })}</div>` : ""}</dl></figcaption></figure>`; }).join("")}</div></div>
     ${rev && cierre ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
 }
 // Portada y contraportada de revista (Mejora 2.0, 9-dic, Max: «una imagen portada completa de revista»). La foto va a sangre en
