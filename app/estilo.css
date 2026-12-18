@@ -2137,3 +2137,14 @@ td span.corta { display: block; max-width: 260px; overflow: hidden; text-overflo
 .sl.mt2 .mf2-fl { font-style: normal; font: 800 34px "Poppins", sans-serif; opacity: .7; }
 .sl.mt2 .mf2-d2 { display: grid; grid-template-columns: 1fr 1fr; }
 .sl.mt2 .mf2-tot { font: 800 22px "Poppins", sans-serif; color: var(--ink); } .sl.mt2 .mf2-tot em { font: 500 13px "Poppins", sans-serif; color: var(--muted); font-style: normal; } .sl.mt2 .mf2-d > span:last-child { font-size: 15px; }
+.sl.mt2 .mf2.v3.con-landing { grid-template-columns: 2fr 2fr 1fr; }
+.sl.mt2 .mf2-cae + .mf2-tot { color: #B42318; font-size: 20px; }
+.sl.mt2 .mf2-d > span:last-child { font-size: 15px; }
+.sl.mt2 .con-landing .mf2-r b { font-size: 46px; } .sl.mt2 .con-landing .mf2-s b { font-size: 46px; }
+.sl.mt2 .mf2-d { padding: 10px 12px 0; } .sl.mt2 .mf2-cae { font-size: 13px; }
+/* 18-dic (Max): MOFU es una sola etapa (reuniones), y los textos de las caídas no se parten */
+.sl.mt2 .mf2.v3 { grid-template-columns: 1fr 1fr 1fr; } .sl.mt2 .mf2.v3.con-landing { grid-template-columns: 2fr 1fr 1fr; }
+.sl.mt2 .mf2-sub { margin-top: 8px !important; padding: 3px 10px; border-radius: 99px; background: rgba(255,255,255,.18); font: 600 13px "Poppins", sans-serif !important; opacity: 1 !important; justify-self: center; }
+.sl.mt2 .mf2-tot { display: grid; } .sl.mt2 .mf2-tot em { white-space: nowrap; }
+.sl.mt2 .mf2-cae, .sl.mt2 .mf2-ok { white-space: nowrap; }
+.sl.mt2 .mf2-d { align-content: start; } .sl.mt2 .mf2-ok, .sl.mt2 .mf2-cae { align-self: start; height: auto; }
