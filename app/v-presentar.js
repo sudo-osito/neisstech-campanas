@@ -140,21 +140,23 @@ const svgMt = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 function slideMetricas(P, D) {
   const k = (t, v, s) => `<div class="mt-k"><span>${t}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
   const prog = D.programadas ?? D.embudo?.find((e) => /programad/i.test(e.t))?.n ?? 0;
-  const Z = [
-    { z: "ini", zt: "Inicio de funnel", t: "Leads", c: D.leads, cu: D.cpl, cut: "CPL", color: "#1E3A8A" },
-    { z: "tofu", zt: "TOFU", t: "Agendan reunión", c: prog, cut: "por reunión agendada", color: "#0A6CF0" },
-    { z: "mofu", zt: "MOFU", t: "Asisten a la reunión", c: D.reuniones, cut: "por reunión hecha", color: "#7C3AED" },
-    { z: "bofu", zt: "BOFU", t: "Pasan a negocio", c: D.negocios, cut: "por negocio", color: "#0E9F6E" },
-  ].map((x) => ({ ...x, cu: x.cu ?? (x.c ? D.inversion / x.c : null) }));
-  const c0 = Math.max(1, Z[0].c), h = (c) => Math.max(0.34, c / c0);
-  const seg = Z.map((x, i) => { const hl = h(x.c), hr = i < Z.length - 1 ? h(Z[i + 1].c) : h(x.c) * 0.92, a = ((1 - hl) / 2) * 100, b = ((1 - hr) / 2) * 100;
-    const cae = i ? Z[i - 1].c - x.c : 0, pc = i && Z[i - 1].c ? cae / Z[i - 1].c : 0;
-    return `<div class="mf2-col"><div class="mf2-z" style="--c:${x.color}"><i>${svgMt(x.z)}</i><span>${x.zt}</span></div>
-      <div class="mf2-s" style="--c:${x.color};clip-path:polygon(0 ${a}%, 100% ${b}%, 100% ${100 - b}%, 0 ${100 - a}%)"><b>${n(x.c)}</b><small>${esc(x.t)}</small></div>
-      <div class="mf2-d">${i ? `<span class="mf2-cae">▼ ${n(cae)} se caen · ${pct(pc, 0)}</span>` : `<span class="mf2-ok">Inversión ${$c(D.inversion)}</span>`}<span>${$(x.cu)} <em>${esc(x.cut)}</em></span></div></div>`; }).join("");
+  // 18-dic (Max): agendan y asisten son la misma etapa (MOFU · Reunión), juntas: 3 zonas en total
+  const L = D.leads, A = prog, H = D.reuniones, N = D.negocios, c0 = Math.max(1, L), h = (c) => Math.max(0.34, c / c0);
+  const poly = (l, r) => { const a = ((1 - h(l)) / 2) * 100, b = ((1 - h(r)) / 2) * 100; return `clip-path:polygon(0 ${a}%, 100% ${b}%, 100% ${100 - b}%, 0 ${100 - a}%)`; };
+  const cae = (de, a, t) => `<span class="mf2-cae">▼ ${n(de - a)} ${t} · ${pct(de ? (de - a) / de : 0, 0)}</span>`;
+  // 18-dic (Max): cada etapa dice su gasto total = la inversión en los leads que llegaron hasta ahí (leads de la etapa × CPL)
+  const tot = (c) => `<span class="mf2-tot">${$c(c * (D.cpl || 0))} <em>gastado en esta etapa</em></span>`;
+  const cu = (c, t) => `${tot(c)}<span>${$(c ? D.inversion / c : null)} <em>${t}</em></span>`;
+  const head = (z, zt, t, color) => `<div class="mf2-z" style="--c:${color}"><i>${svgMt(z)}</i><span>${zt}<small>${t}</small></span></div>`;
+  const seg = `<div class="mf2-col">${head("ini", "TOFU", "Inicio de funnel", "#1E3A8A")}<div class="mf2-s" style="--c:#1E3A8A;${poly(L, A)}"><b>${n(L)}</b><small>Leads</small></div>
+      <div class="mf2-d"><span class="mf2-ok">Inicio del embudo</span>${tot(L)}<span>${$(D.cpl)} <em>CPL</em></span></div></div>
+    <div class="mf2-col dos">${head("tofu", "MOFU", "Reunión", "#5B3FD9")}<div class="mf2-s mf2-r" style="${poly(A, N)}"><div><b>${n(A)}</b><small>Agendan</small></div><i class="mf2-fl">→</i><div><b>${n(H)}</b><small>Asisten</small></div></div>
+      <div class="mf2-d2"><div class="mf2-d">${cae(L, A, "no agendan")}${cu(A, "por reunión agendada")}</div><div class="mf2-d">${cae(A, H, "no llegan")}${cu(H, "por reunión hecha")}</div></div></div>
+    <div class="mf2-col">${head("bofu", "BOFU", "Negocio", "#0E9F6E")}<div class="mf2-s" style="--c:#0E9F6E;${poly(N, N * 0.92)}"><b>${n(N)}</b><small>Pasan a negocio</small></div>
+      <div class="mf2-d">${cae(H, N, "no avanzan")}${cu(N, "por negocio")}</div></div>`;
   return `<div class="sl mt mt2">${hdr(P.titulo, "Métricas")}<div class="mt-g"><div class="mt-top"><h2 class="st">Métricas <small>${D.tipo === "refresh" ? "Refresh" : "Producto nuevo"}</small></h2><p class="mt-sub"><b>${esc(D.titulo)}</b> · ${esc(D.sub)}</p></div>
     <div class="mt-kpis">${k("Inversión", $c(D.inversion), "con IVA")}${k("Impresiones", D.imp == null ? "—" : n(D.imp), D.cpm == null ? "" : `CPM ${$(D.cpm)}`)}${k("Clics", D.clics == null ? "—" : n(D.clics), D.ctr == null ? "" : `CTR ${pct(D.ctr, 2)}`)}${k("Leads", n(D.leads), `CPL ${$(D.cpl)}`)}</div>
-    <div class="mf2">${seg}</div></div></div>`;
+    <div class="mf2 v3">${seg}</div></div></div>`;
 }
 function slideContexto(P, ctxNums) {
   const cita = (P.contexto_cita || "").trim(), datos = (P.contexto_datos || []).filter((x) => x.n || x.t);
