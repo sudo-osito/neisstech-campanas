@@ -33,7 +33,13 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   out.push(portada(P, piezas, M));
   // Contexto: lo escribe una persona; los números de la campaña anterior del mismo servicio salen del sistema
   const ctxNums = M ? contextoPrevio(M, P) : P.contexto_prev || null;
-  if (P.contexto || ctxNums || EDITA) out.push({ html: slideContexto(P, ctxNums), wire: (sl) => encajar(sl.querySelector(".cx-g")) });
+  // 18-dic (Max): el contexto son 4 tarjetas ordenadas y las métricas van en su propia lámina (Refresh: campañas anteriores del
+  // producto; Producto nuevo: el sistema completo). Sin tarjetas, un plan antiguo sigue mostrando su brief libre.
+  const conTarjetas = EDITA || (P.contexto_cards || []).some((x) => String(x?.t || "").trim() || String(x?.d || "").trim());
+  if (conTarjetas) out.push({ html: slideContexto4(P) });
+  else if (P.contexto || ctxNums) out.push({ html: slideContexto(P, ctxNums), wire: (sl) => encajar(sl.querySelector(".cx-g")) });
+  const met = M ? metricasPlan(M, P) : P.metricas_prev || null;
+  if (met) out.push({ html: slideMetricas(P, met) });
   const destinos = [], hojas = [];
   const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo) }; hojas.push(h); return h; };
   if (piezas.length > 1) out.push(hoja("Resumen de creativos · apertura"));
@@ -80,6 +86,38 @@ export function briefHTML(t) {
   }
   if (lista) out.push(`<ul>${lista.join("")}</ul>`);
   return out.join("");
+}
+// Tipo de presentación: Refresh (el producto ya tuvo campañas) o Producto nuevo
+export const tipoPlan = (P, M) => P.tipo_plan || (M ? (M.campanas.some((c) => c.servicio === P.servicio && c.id !== P.tecnica?.meta_campana_id) ? "refresh" : "nuevo") : P.metricas_prev?.tipo || "nuevo");
+// Métricas para la lámina: Refresh = todas las campañas anteriores del mismo producto; Producto nuevo = el sistema completo
+export function metricasPlan(M, P) {
+  const tipo = tipoPlan(P, M), T = m.periodo("todo");
+  let f, titulo, sub;
+  if (tipo === "refresh") {
+    const camps = M.campanas.filter((c) => c.servicio === P.servicio && c.id !== P.tecnica?.meta_campana_id);
+    if (!camps.length) return null;
+    f = { ...T, campanas: new Set(camps.map((c) => c.id)), servicio: "" }; titulo = camps.length === 1 ? "La campaña anterior" : `Las ${camps.length} campañas anteriores`;
+    sub = camps.map((c) => c.nombre.replace(/\s*\|\s*Leads/i, "")).join(" · ");
+  } else { f = { ...T, campanas: null, servicio: "" }; titulo = "El sistema completo hoy"; sub = "Todas las campañas de Neisstech en Meta, del anuncio a la venta"; }
+  const r = m.negocio(M, f), et = Object.fromEntries(r.embudo.etapas.map((e) => [e.k, e.llegaron]));
+  return { tipo, titulo, sub, inversion: r.meta.costo, leads: r.leads, cpl: r.cpl, reuniones: et.terminada, cReunion: r.cTerminada, negocios: et.negocio, cNegocio: r.cNegocio,
+    ganados: r.ganados, cpa: r.cpaReal, venta: r.venta, base: r.base.base, nBase: r.base.negocios, conversion: r.base.conversion, abierta: r.base.abierta, cierre: r.base.cierreCotizados,
+    embudo: r.embudo.etapas.filter((e) => !e.side).map((e) => ({ t: e.t, n: e.llegaron })) };
+}
+function slideContexto4(P) {
+  const cs = [0, 1, 2, 3].map((k) => P.contexto_cards?.[k] || {}), vis = EDITA ? cs : cs.filter((x) => String(x.t || "").trim() || String(x.d || "").trim());
+  return `<div class="sl cx4">${hdr(P.titulo, "Contexto")}<div class="cx4-g"><div class="cx4-top">${ed("contexto_titulo", P.contexto_titulo, `<h2 class="st">${esc(P.contexto_titulo || "Contexto de campaña")}</h2>`, { tag: "h2", ph: "Contexto de campaña" })}
+    ${EDITA || P.contexto_bajada ? ed("contexto_bajada", P.contexto_bajada, `<p class="cx4-baj">${esc(P.contexto_bajada || "")}</p>`, { tag: "p", multi: true, cls: "cx4-baj", ph: "Una descripción bajo el título" }) : ""}</div>
+    <div class="cx4-cards n${vis.length}">${vis.map((x) => { const k = cs.indexOf(x); return `<div class="cx4-c"><span class="cx4-n">${String(k + 1).padStart(2, "0")}</span>
+      ${ed(`contexto_cards.${k}.t`, x.t, `<b>${esc(x.t || "")}</b>`, { tag: "b", ph: "Título" })}${ed(`contexto_cards.${k}.d`, x.d, `<p>${esc(x.d || "")}</p>`, { tag: "p", multi: true, ph: "Descripción" })}</div>`; }).join("")}</div></div></div>`;
+}
+function slideMetricas(P, D) {
+  const k = (t, v, s, cls = "") => `<div class="mt-k ${cls}"><span>${t}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
+  const B = Math.max(1, D.embudo[0]?.n || 0);
+  return `<div class="sl mt">${hdr(P.titulo, "Métricas")}<div class="mt-g"><div class="mt-top"><h2 class="st">Métricas <small>${D.tipo === "refresh" ? "Refresh" : "Producto nuevo"}</small></h2><p class="mt-sub"><b>${esc(D.titulo)}</b> · ${esc(D.sub)}</p></div>
+    <div class="mt-kpis">${k("Inversión", $c(D.inversion), `${n(D.leads)} leads · CPL ${$(D.cpl)}`)}${k("Reuniones hechas", n(D.reuniones), `${$(D.cReunion)} cada una`)}${k("Pasaron a negocio", n(D.negocios), `${$(D.cNegocio)} cada uno`)}${k("Ganados", n(D.ganados), `venta ${$c(D.venta)} · CPA ${$(D.cpa)}`, "on")}</div>
+    <div class="mt-row"><div class="mt-card"><div class="mt-h">Embudo</div><div class="mt-emb">${D.embudo.map((e) => `<div class="mt-e"><span>${esc(e.t)}</span><i><em style="width:${Math.max(2, (e.n / B) * 100)}%"></em></i><b>${n(e.n)}</b><small>${pct(e.n / B, 0)}</small></div>`).join("")}</div></div>
+      <div class="mt-card"><div class="mt-h">Base de negocio</div><div class="mt-base">${k("Base de negocio", D.base == null ? "—" : $c(D.base), `${n(D.nBase || 0)} negocios con precio o cotización`, "on")}${k("Base convertida", D.conversion == null ? "—" : pct(D.conversion, 0), "de la base ya es venta")}${k("Base abierta", D.abierta == null ? "—" : $c(D.abierta), "aún en juego")}${k("Cierre de cotizados", pct(D.cierre, 0), "cotizados que se ganaron")}</div></div></div></div></div>`;
 }
 function slideContexto(P, ctxNums) {
   const cita = (P.contexto_cita || "").trim(), datos = (P.contexto_datos || []).filter((x) => x.n || x.t);

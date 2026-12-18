@@ -6,7 +6,7 @@ import { ZONAS, ratioDe } from "./zonas.js";
 import { vistaPrevia } from "./afiche.js";
 import { abrirPanel } from "./panel.js";
 import { API, S as ST } from "./main.js";
-import { deckPlan, contextoPrevio, casosMaria, recorridoDe } from "./v-presentar.js";
+import { deckPlan, contextoPrevio, casosMaria, recorridoDe, tipoPlan, metricasPlan } from "./v-presentar.js";
 
 export const ESTADOS = [["borrador", "Borrador"], ["revision", "En revisión"], ["aprobado", "Aprobado"], ["campana", "Campaña"]];
 const ETQ = { borrador: "Borrador", revision: "En revisión", cambios: "Con cambios pedidos", aprobado: "Aprobado", campana: "Campaña en Meta", descartado: "Descartado" };
@@ -163,7 +163,10 @@ export async function editor({ S, M, args, api, nav, render }) {
   const campanaSec = () => { const opcPortada = P.piezas.flatMap((pz) => (pz.medios || []).map((md) => ({ ...md, de: pz.nombre })));
     return `<div class="grps">
       ${grupo("La campaña", `<div class="form"><div class="fl"><label>Nombre</label><input data-plan="titulo" value="${esc(P.titulo || "")}"></div><div class="row2"><div class="fl"><label>Servicio</label><select data-plan="servicio">${(S.datos.catalogo || []).map((s) => `<option value="${s.codigo}" ${P.servicio === s.codigo ? "selected" : ""}>${esc(s.nombre)}</option>`).join("")}</select></div><div class="fl"><label>Lanzamiento</label><input type="date" data-plan="lanzamiento" value="${esc(P.lanzamiento || "")}"></div></div></div>`)}
-      ${grupo("Para qué y por qué ahora", `<div class="form"><div class="fl"><label>Objetivo</label><textarea data-plan="objetivo" rows="2">${esc(P.objetivo || "")}</textarea></div><div class="fl"><label>Título de la lámina de contexto</label><input data-plan="contexto_titulo" value="${esc(P.contexto_titulo || "")}" placeholder="Por qué esta campaña ahora"></div>
+      ${grupo("Para qué y por qué ahora", `<div class="form"><div class="fl"><label>Objetivo</label><textarea data-plan="objetivo" rows="2">${esc(P.objetivo || "")}</textarea></div><div class="row2"><div class="fl"><label>Tipo de presentación</label><select data-plan="tipo_plan"><option value="">Automático (${tipoPlan({ ...P, tipo_plan: "" }, M) === "refresh" ? "Refresh" : "Producto nuevo"})</option><option value="refresh" ${P.tipo_plan === "refresh" ? "selected" : ""}>Refresh: métricas de las campañas anteriores</option><option value="nuevo" ${P.tipo_plan === "nuevo" ? "selected" : ""}>Producto nuevo: métricas del sistema completo</option></select></div>
+          <div class="fl"><label>Descripción bajo el título del contexto</label><input data-plan="contexto_bajada" value="${esc(P.contexto_bajada || "")}" placeholder="Una frase que resuma el porqué"></div></div>
+        <div class="fl"><label>Contexto en 4 tarjetas (título y descripción)</label><div class="cx4-ed">${[0, 1, 2, 3].map((k) => `<input data-ctxc="${k}|t" value="${esc(P.contexto_cards?.[k]?.t || "")}" placeholder="Título ${k + 1}"><textarea data-ctxc="${k}|d" rows="2" placeholder="Descripción ${k + 1}">${esc(P.contexto_cards?.[k]?.d || "")}</textarea>`).join("")}</div></div>
+        <div class="fl"><label>Título de la lámina de contexto</label><input data-plan="contexto_titulo" value="${esc(P.contexto_titulo || "")}" placeholder="Por qué esta campaña ahora"></div>
         <div class="fl"><label>Brief (texto libre)</label><textarea data-plan="contexto" rows="12" style="min-height:240px" placeholder="Escribe lo que quieras, como quieras. Sale tal cual en la presentación.&#10;&#10;- Una línea con guion es una lista&#10;# Una línea con # es un subtítulo&#10;**Entre dobles asteriscos** va en negrita">${esc(P.contexto || "")}</textarea><small class="muted">- lista · # subtítulo · **negrita** · línea en blanco = párrafo nuevo. Los números de la campaña anterior los agrega el sistema.</small></div>
         <div class="fl"><label>Cita destacada (opcional)</label><input data-plan="contexto_cita" value="${esc(P.contexto_cita || "")}" placeholder="Vacía: no se muestra"></div>
         <div class="fl"><label>Datos clave (opcional, salen grandes al lado)</label><div class="cx-ed">${[0, 1, 2].map((k) => `<input data-ctxd="${k}|n" value="${esc(P.contexto_datos?.[k]?.n || "")}" placeholder="11" aria-label="Número ${k + 1}"><input data-ctxd="${k}|t" value="${esc(P.contexto_datos?.[k]?.t || "")}" placeholder="Qué es ese número" aria-label="Qué es el número ${k + 1}">`).join("")}</div></div></div>`)}
@@ -221,6 +224,7 @@ export async function editor({ S, M, args, api, nav, render }) {
       if (f === "campana" && !P.tecnica?.meta_campana_id) aviso("Queda como campaña. Pega el ID de Meta en Publicación para que lleguen sus métricas.");
       await guardar(f); render(); }));
     el.querySelectorAll("[data-plan]").forEach((i) => i.addEventListener("input", () => { P[i.dataset.plan] = i.value; cambio(); }));
+    el.querySelectorAll("[data-ctxc]").forEach((i) => i.addEventListener("input", () => { const [k, c] = i.dataset.ctxc.split("|"); P.contexto_cards ||= []; while (P.contexto_cards.length <= +k) P.contexto_cards.push({}); P.contexto_cards[+k] ||= {}; P.contexto_cards[+k][c] = i.value; cambio(); }));
     el.querySelectorAll("[data-ctxd]").forEach((i) => i.addEventListener("input", () => { const [k, c] = i.dataset.ctxd.split("|"); P.contexto_datos ||= []; while (P.contexto_datos.length <= +k) P.contexto_datos.push({}); P.contexto_datos[+k][c] = i.value; cambio(); }));
     el.querySelectorAll("[data-mr]").forEach((t) => t.addEventListener("input", () => { P.maria ||= {}; P.maria[t.dataset.mr] = t.value; cambio(); }));
     const alto = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };   // los textos de María crecen con lo escrito
@@ -284,7 +288,7 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copiarEnlace(b.dataset.copy)));
     el.querySelectorAll("[data-rev]").forEach((b) => (b.onclick = async () => { if (!confirm("¿Revocar este enlace? Quien lo tenga ya no podrá abrirlo.")) return; await api(`/enlaces/${b.dataset.rev}/revocar`, { method: "POST" }); CACHE_ED = null; render(); }));
     el.querySelector("#ver").onclick = async () => { if (sucio) await guardar(); let edito = false; deckPlan({ ...doc, datos: P }, { M, api, comentarios, guardar: () => { edito = true; sucio = true; return guardar(); }, alCerrar: () => { if (edito) render(); } }); };
-    el.querySelector("#enviar").onclick = async () => { P.contexto_prev = contextoPrevio(M, P); P.servicio_nombre = m.nombreServicio(M, P.servicio); await guardar(); const faltas = revisar(P);
+    el.querySelector("#enviar").onclick = async () => { P.contexto_prev = contextoPrevio(M, P); P.metricas_prev = metricasPlan(M, P); P.servicio_nombre = m.nombreServicio(M, P.servicio); await guardar(); const faltas = revisar(P);
       const activo = enlaces.find((e) => e.activo); let token = activo?.token;
       if (!token) { token = (await api("/enlaces", { method: "POST", body: { tipo: "plan", ref: id } })).token; CACHE_ED = null; }
       if (doc.estado === "borrador" || doc.estado === "cambios") await guardar("revision");
