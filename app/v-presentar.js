@@ -58,7 +58,8 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   // Clave estable de cada lámina, para las notas del presentador (no depende de la posición: las láminas cambian al editar).
   const vistas = {};
   for (const sl of out) { const cls = (String(sl.html).match(/class="sl ([^"]+)"/)?.[1] || "lamina").replace(/\s+/g, "-") + (sl.cierre ? "-cierre" : "");
-    const base = sl.pieza ? `${cls}:${sl.pieza.id}` : cls; vistas[base] = (vistas[base] || 0) + 1; sl.clave = vistas[base] > 1 ? `${base}#${vistas[base]}` : base; }
+    const base = sl.pieza ? `${cls}:${sl.pieza.id}` : cls; vistas[base] = (vistas[base] || 0) + 1; sl.clave = vistas[base] > 1 ? `${base}#${vistas[base]}` : base;
+    sl.textos = P.textos_deck?.[sl.clave] || null; }
   return out;
 }
 // Contexto (Mejora 2.0, 9-dic, Max: «más profesional, de revista»): antetítulo, titular, cuerpo a dos columnas con letra capital,
@@ -454,7 +455,27 @@ export function slideRecorrido(P, piezas) {
 }
 
 // ── Motor del deck ──
-export function abrirDeck(slides0, { titulo = "", inline = null, extra = "", alCambiar, alCerrar, alBoton, alEditar } = {}) {
+// 18-dic (Max): "Editar textos" sirve para TODO texto de la presentación, aunque sea un título fijo del sistema. Los textos que
+// no vienen del plan (títulos, rótulos, etiquetas) se cambian por lámina: P.textos_deck[clave de la lámina][texto original] = texto nuevo.
+// Se aplican al mostrar la lámina (también en la vista de gerencia). Los que vienen del plan se editan en su campo, como siempre.
+const NO_TX = "[data-ed], button, a, input, textarea, select, iframe, svg, video, script, style, .hdr-n, .sl.fl, .ip, .mb, .m3-c, .dst-ctl";
+const norm = (t) => String(t || "").replace(/\s+/g, " ").trim();
+function textosLibres(raiz, cambios, editar) {
+  if (!raiz) return [];
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT), nodos = [];
+  while (w.nextNode()) { const n = w.currentNode, t = norm(n.nodeValue); if (t && !n.parentElement.closest(NO_TX)) nodos.push(n); }
+  const marcados = [];
+  for (const n of nodos) {
+    const orig = norm(n.nodeValue), nuevo = cambios?.[orig];
+    if (nuevo != null) n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), nuevo);
+    if (!editar) continue;
+    const pa = n.parentElement, solo = [...pa.childNodes].every((c) => c === n || (c.nodeType === 3 && !c.nodeValue.trim()));
+    let el = pa; if (!solo) { el = document.createElement("span"); n.replaceWith(el); el.append(n); }
+    el.dataset.orig = orig; el.dataset.tx = ""; el.classList.add("tx-libre"); el.contentEditable = "plaintext-only"; el.spellcheck = true; marcados.push(el);
+  }
+  return marcados;
+}
+export function abrirDeck(slides0, { titulo = "", inline = null, extra = "", alCambiar, alCerrar, alBoton, alEditar, alTexto, editando = () => false } = {}) {
   let i = 0, slides = slides0;
   const d = document.createElement("div"); d.className = "deck" + (inline ? " inline" : "");
   d.innerHTML = `<div class="stagew"><div class="slide"></div></div><div class="bar">${inline ? "" : `<button class="btn sm" data-a="cerrar">${icon("cerrar", 14)} Cerrar</button>`}<button class="btn sm ic" data-a="prev" aria-label="Anterior">${icon("atras", 14)}</button><span class="pos"></span><button class="btn sm ic" data-a="next" aria-label="Siguiente">${icon("flecha", 14)}</button>
@@ -467,6 +488,13 @@ export function abrirDeck(slides0, { titulo = "", inline = null, extra = "", alC
     sl.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { sl.querySelectorAll("[data-car]").forEach((e) => { e.hidden = e.dataset.car !== b.dataset.go; if (e.tagName === "VIDEO") e.pause(); }); sl.querySelectorAll("[data-go]").forEach((x2) => x2.classList.toggle("on", x2 === b)); }));
     d.querySelector('[data-a="zonas"]').hidden = true;
     slides[i].wire?.(sl.firstElementChild, { ir });
+    const raizI = sl.firstElementChild, slI = slides[i], edit = !!alTexto && editando();
+    const libres = textosLibres(raizI, slI.textos, edit);
+    if (slI.textos && !edit) setTimeout(() => { if (sl.firstElementChild === raizI) textosLibres(raizI, slI.textos, false); }, 900);   // lo que la lámina dibuja después
+    for (const e of libres) { const v0 = norm(e.textContent);
+      e.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); e.blur(); } if (ev.key === "Escape") { e.textContent = v0; e.blur(); } ev.stopPropagation(); });
+      e.addEventListener("click", (ev) => { ev.stopPropagation(); ev.preventDefault(); });
+      e.addEventListener("blur", () => { const v = norm(e.textContent); if (v !== v0) alTexto(slI.clave, e.dataset.orig, v, e); }); }
     sl.querySelectorAll("[data-ed]").forEach((e) => { const v0 = e.innerText.trim();
       e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !e.hasAttribute("data-multi")) { ev.preventDefault(); e.blur(); } if (ev.key === "Escape") { e.innerText = v0; e.blur(); } ev.stopPropagation(); });
       e.addEventListener("blur", () => { const v = e.innerText.replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim(); if (v !== v0) alEditar?.(e.dataset.ed, v, e); }); });
@@ -497,6 +525,11 @@ export function deckPlan(doc, { M, api, guardar, alCerrar } = {}) {
     alCambiar: () => notas?.pintar(),
     alBoton: (a) => { if (a === "notas") { notas ? notas.cerrar() : (notas = panelNotas()); dk.el.querySelector(".nt-w").innerHTML = btnNotas(); return; }
       if (a !== "editar") return; edita = !edita; dk.el.classList.toggle("editando", edita); dk.el.querySelector(".ed-w").innerHTML = boton(); dk.rehacer(hacer()); },
+    editando: () => edita,
+    alTexto: async (clave, orig, v) => { const td = (doc.datos.textos_deck ||= {}), m = (td[clave] ||= {});
+      if (!v || v === orig) delete m[orig]; else m[orig] = v; if (!Object.keys(m).length) delete td[clave];
+      const est = dk.el.querySelector(".ed-est"); est.textContent = "Guardando…"; est.className = "ed-est";
+      const ok = await guardar(); est.textContent = ok === false ? "No se guardó" : "Guardado"; est.className = "ed-est " + (ok === false ? "mal" : "ok"); dk.rehacer(hacer(), false); },
     alEditar: async (ruta, v) => { ponerEn(doc.datos, ruta, v); const est = dk.el.querySelector(".ed-est"); est.textContent = "Guardando…"; est.className = "ed-est";
       const ok = await guardar(); est.textContent = ok === false ? "No se guardó" : "Guardado"; est.className = "ed-est " + (ok === false ? "mal" : "ok"); dk.rehacer(hacer(), false); } });
   // Notas del presentador (9-dic, Max): una por lámina, para escribir mientras presenta y recibe feedback. Se guardan solas en
