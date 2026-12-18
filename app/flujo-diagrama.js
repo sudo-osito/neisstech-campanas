@@ -105,8 +105,9 @@ function adaptado(P, MSJ) {
   const genera = "Lo que dice lo genera María en el momento, con su guion de esta campaña: no hay un texto fijo.";
   return { ...CASOS.hovmand, pasos: CASOS.hovmand.pasos.map((p) => {
     const o = MSJ[p.id], tenia = p.msg || p.wa || p.variantes, mail = p.correo || p.serie;
-    const d = mail ? ["Correo de nutrición: esta campaña todavía no tiene una serie fija."] : [...(p.d || []).map(sust), ...(tenia && !o?.wa ? [genera] : [])];
-    return { id: p.id, l: p.l, c: p.c, f: p.f, est: p.est, t: sust(p.t), r: sust(p.r), d, ...(o?.wa ? { wa: { plantilla: o.plantilla || "", texto: o.wa } } : {}) }; }) };
+    const d = mail ? ["Correo de nutrición: esta campaña todavía no tiene una serie fija."] : [...(p.d || []).map(sust), ...(tenia && !o?.wa && !o?.vars ? [genera] : [])];
+    return { id: p.id, l: p.l, c: p.c, f: p.f, est: p.est, t: sust(p.t), r: sust(p.r), d, ...(o?.wa ? { wa: { plantilla: o.plantilla || "", texto: o.wa } } : {}),
+      ...(o?.vars?.length ? { variantes: o.vars, vt: o.vt || "WhatsApp que salen, en orden" } : {}) }; }) };
 }
 export function slideDiagrama(P, opts = {}) {
   const { llamar = null, alternar = null } = opts, ADS = (opts.anuncios || []).filter((a) => a.img || a.video);
