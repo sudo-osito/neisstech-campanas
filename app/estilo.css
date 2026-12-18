@@ -2074,3 +2074,4 @@ svg.lg { flex: none; display: block; }
 .sl.mt .mt-base .mt-k { box-shadow: none; background: #F6F8FB; } .sl.mt .mt-base .mt-k b { font-size: 32px; }
 .sl:is(.cx4, .mt) { background: #F5F7FA url(../img/ondas.svg) right bottom / auto 100% no-repeat; }
 .sl.mt .mt-base .mt-k.on { background: linear-gradient(135deg, var(--cat), #3D8BF7); }
+td span.corta { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
