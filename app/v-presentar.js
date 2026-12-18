@@ -6,6 +6,7 @@ import { slidesInforme } from "./v-informes.js";
 import { simulado, zonasHTML, zonasDoble, medioHTML, conectarVideos, UBIC } from "./afiche.js";
 import { logo } from "./logos-redes.js";
 import { slideFlujo } from "./flujo-mapa.js";
+import { precargarFlujo } from "./flujo-diagrama.js";
 
 const API = "https://neisstech-campanas-api.maxpino.workers.dev";
 const FMT = { video: "Video", estatico: "Estático", carrusel: "Carrusel" };
@@ -51,7 +52,13 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (mariaVisible(P)) out.push(slideMariaPlan(P), slideMariaCasos(P));
   if (api && piezas.length) out.push(slideMaria(P, piezas, api));
   // 9-dic (Max): el flujo se ve como un lienzo explorable de todo lo que funciona hoy (reemplaza al embudo).
-  if (piezas.length || EDITA) out.push(slideFlujo(P, { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso), anuncios: piezas.map((p) => { const m = mediosDe(p)[0]; return { nombre: p.nombre || p.titulo || "", img: m ? m.poster || m.mini || m.src : "", video: m?.tipo === "video" ? m.src : "", tipo: m?.tipo === "video" ? "Video" : "Estático" }; }) }));
+  if (api) precargarFlujo(api, P);
+  if (piezas.length || EDITA) {
+    const optsF = { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso), anuncios: piezas.map((p) => { const m = mediosDe(p)[0]; return { nombre: p.nombre || p.titulo || "", img: m ? m.poster || m.mini || m.src : "", video: m?.tipo === "video" ? m.src : "", tipo: m?.tipo === "video" ? "Video" : "Estático" }; }) };
+    // 18-dic: la lámina del flujo se arma al mostrarla, así usa el flujo ya precargado y no espera
+    let cur = null; const mk = () => (cur = slideFlujo(P, optsF));
+    out.push({ get html() { return mk().html; }, set html(_) {}, wire: (el, ctx) => (cur || mk()).wire?.(el, ctx), flujo: true });
+  }
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = (e) => { if (e.target.closest("[contenteditable], details")) return; ir(destinos[+f.dataset.ir]); }));
   // 17-dic (Max): desde cada pieza (y sus textos) un botón vuelve al resumen con todos los creativos
@@ -64,7 +71,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   out.forEach((sl, i) => { if (typeof sl.html === "string") sl.html = sl.html.replace('<i class="hdr-n"></i>', `<i class="hdr-n">${String(i + 1).padStart(2, "0")}</i>`); });
   // Clave estable de cada lámina, para las notas del presentador (no depende de la posición: las láminas cambian al editar).
   const vistas = {};
-  for (const sl of out) { const cls = (String(sl.html).match(/class="sl ([^"]+)"/)?.[1] || "lamina").replace(/\s+/g, "-") + (sl.cierre ? "-cierre" : "");
+  for (const sl of out) { const cls = (String(sl.html).match(/class="sl ([^"]+)"/)?.[1] || "lamina").replace(/\bcargando\b/, "").trim().replace(/\s+/g, "-") + (sl.cierre ? "-cierre" : "");
     const base = sl.pieza ? `${cls}:${sl.pieza.id}` : cls; vistas[base] = (vistas[base] || 0) + 1; sl.clave = vistas[base] > 1 ? `${base}#${vistas[base]}` : base;
     sl.textos = P.textos_deck?.[sl.clave] || null; }
   return out;
@@ -432,14 +439,16 @@ const ICO_FASE = [
 ];
 const icoFase = (t, k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(ICO_FASE.find(([re]) => re.test(t || "")) || ICO_FASE[k % ICO_FASE.length])[1]}</svg>`;
 function slideMariaPlan(P) {
-  const R = P.maria || {}, voz = lineas(R.voz), ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [], n = ll.length;
-  const embudo = ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k), w = n > 1 ? 100 - (k * 40) / (n - 1) : 100;
-    return `<div class="mf-f" style="--w:${w}%;--o:${0.62 + (0.38 * k) / Math.max(1, n - 1)}"><span class="mf-i">${icoFase(ti, k)}</span><span class="mf-n">${esc(nu)}</span>
-      <div class="mf-tx">${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(ti)}</b>`, { tag: "b", ph: "Fase" })}${ed(`maria.llamada.${k}.d`, x.d, `<small>${esc(x.d || "")}</small>`, { tag: "small", multi: true, ph: "Qué se hace" })}</div></div>`; }).join("");
-  return { html: `<div class="sl mp mp3">${hdr(P.titulo, "María")}<div class="mp-g"><div class="mp-izq"><div class="mp-k">El plan de María</div>
-      <div class="mp3-obj"><span>Objetivo</span>${ed("maria.objetivo", R.objetivo, `<b>${esc(lineas(R.objetivo)[0] || "")}</b>`, { multi: true, ph: "El objetivo, concreto: p. ej. Agendar reunión" })}</div>
-      <div class="mp-t">Cómo habla</div>${ed("maria.voz", R.voz, `<ul class="mp3-voz">${voz.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`, { multi: true, cls: "mp3-voz", ph: "Una regla simple por línea" })}</div>
-    <div class="mp-der"><div class="mp-t">Estructura de llamada</div><div class="mf">${embudo}</div></div></div></div>`, wire: (sl) => encajar(sl.querySelector(".mp-g")) };
+  const R = P.maria || {}, voz = lineas(R.voz), ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [], nL = ll.length;
+  // 18-dic (Max): más visual y al medio. Arriba el título con el objetivo; abajo dos columnas alineadas: cómo habla y el embudo de la llamada
+  const COL = ["#0B3D91", "#0A4DB8", "#0A5FDC", "#0A6CF0", "#2A80F2", "#3D8BF7", "#4F96F5"];
+  const embudo = ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k);
+    return `<div class="mf3-f" style="--i:${k};--c:${COL[Math.round((k * (COL.length - 1)) / Math.max(1, nL - 1))]}"><span class="mf-i">${icoFase(ti, k)}</span>
+      <div class="mf-tx"><b><em>${esc(nu)}</em>${ed(`maria.llamada.${k}.t`, x.t, esc(ti), { tag: "span", ph: "Fase" })}</b>${ed(`maria.llamada.${k}.d`, x.d, `<small>${esc(x.d || "")}</small>`, { tag: "small", multi: true, ph: "Qué se hace" })}</div></div>`; }).join("");
+  return { html: `<div class="sl mp mp4">${hdr(P.titulo, "María")}<div class="mp4-g">
+    <div class="mp4-top"><div class="mp-k">El plan de María</div><div class="mp4-obj"><span>Objetivo</span>${ed("maria.objetivo", R.objetivo, `<b>${esc(lineas(R.objetivo)[0] || "")}</b>`, { multi: true, ph: "El objetivo, concreto: p. ej. Agendar reunión" })}</div></div>
+    <div class="mp4-row"><div class="mp4-card"><div class="mp-t">Cómo habla</div>${ed("maria.voz", R.voz, `<ul class="mp3-voz">${voz.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`, { multi: true, cls: "mp3-voz", ph: "Una regla simple por línea" })}</div>
+      <div class="mp4-card"><div class="mp-t">Estructura de llamada</div><div class="mf3" style="--n:${nL}">${embudo}</div></div></div></div></div>`, wire: (sl) => encajar(sl.querySelector(".mp4-g")) };
 }
 function slideMariaCasos(P) {
   const R = P.maria || {}, cs = casosMaria(R).length ? casosMaria(R) : EDITA ? [{}] : [];

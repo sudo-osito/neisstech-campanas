@@ -109,7 +109,19 @@ function adaptado(P, MSJ) {
     return { id: p.id, l: p.l, c: p.c, f: p.f, est: p.est, t: sust(p.t), r: sust(p.r), d, ...(o?.wa ? { wa: { plantilla: o.plantilla || "", texto: o.wa } } : {}),
       ...(o?.vars?.length ? { variantes: o.vars, vt: o.vt || "WhatsApp que salen, en orden" } : {}) }; }) };
 }
+// 18-dic (Max): el flujo no debe mostrar 1 segundo una versión anterior. Se guarda lo último leído por servicio y la presentación
+// lo precarga al abrir; mientras no esté, la lámina espera en blanco en vez de dibujar la versión base.
+const CACHE_DG = new Map();
+async function leerFlujo(api, P) {
+  let [r, rm] = await Promise.all([api(DOC_FLUJO(P.servicio)).catch(() => null), api(DOC_MSJ(P.servicio)).catch(() => null)]);
+  if (!r?.doc?.datos?.NODOS && !CASOS[P.servicio]) { const h = await api(DOC_FLUJO("hovmand")).catch(() => null); if (h?.doc?.datos?.NODOS) r = { doc: { ...h.doc, version: 0, datos: conProducto(P, h.doc.datos) } }; }
+  const doc = r?.doc, dm = rm?.doc, v = { datos: doc?.datos?.NODOS ? doc.datos : null, mensajes: dm?.datos, version: doc?.version, clave: `${doc?.version || 0}:${dm?.version || 0}`, hay: !!(doc?.datos?.NODOS || dm) };
+  CACHE_DG.set(P.servicio, v); return v;
+}
+export const precargarFlujo = (api, P) => { if (api && !CACHE_DG.has(P.servicio)) leerFlujo(api, P).catch(() => {}); };
 export function slideDiagrama(P, opts = {}) {
+  if (opts.api && opts.clave == null) { const c = CACHE_DG.get(P.servicio); if (c?.hay) opts = { ...opts, datos: c.datos || opts.datos, mensajes: c.mensajes, version: c.version, clave: c.clave }; }
+  const esperando = !!(opts.api && opts.clave == null);
   const { llamar = null, alternar = null } = opts, ADS = (opts.anuncios || []).filter((a) => a.img || a.video);
   const MSJ = opts.mensajes?.pasos || {}, CA = CASOS[P.servicio] || adaptado(P, MSJ), REF = Object.fromEntries(CA.pasos.map((p) => [p.id, conMensajes(p, MSJ[p.id])]));
   const D = opts.datos || ESTATICO, { NODOS, FLECHAS, BLOQUES } = D;
@@ -183,7 +195,7 @@ export function slideDiagrama(P, opts = {}) {
   // Los anuncios de la campaña arriba de todo (Max: "mostrar los 6 anuncios al principio"): cada uno baja a la entrada
   const AW = 176, AH = 252, AG = 22, A = L.anuncios, eq = L.nodos.e_ads || { y: 0 };
   const nA = Math.min(ADS.length, 8), anchoA = nA * AW + (nA - 1) * AG, xA = (i) => A.cx - anchoA / 2 + i * (AW + AG), yA = A.y + 116, busY = eq.y - 46;
-  const anuncios = () => !nA ? "" : `<div class="dg-ads-t" style="left:${A.cx - 400}px;top:${A.y}px;width:800px"><span class="dg-logos">${marca("instagram", 30)}${marca("facebook", 30)}</span><b>${ADS.length === 1 ? "El anuncio" : `Los ${ADS.length} anuncios`} de esta campaña</b><span>Cada persona entra por uno de estos</span></div>`
+  const anuncios = () => !nA ? "" : `<div class="dg-ads-t" style="left:${A.cx - 700}px;top:${A.y}px;width:1400px"><span class="dg-logos">${marca("instagram", 30)}${marca("facebook", 30)}</span><b>${ADS.length === 1 ? "El anuncio" : `Los ${ADS.length} anuncios`} de esta campaña</b><span>Cada persona entra por uno de estos</span></div>`
     + ADS.slice(0, nA).map((a, i) => `<button class="dg-ad" data-ad="${i}" style="left:${xA(i)}px;top:${yA}px;width:${AW}px"><span class="dg-ad-m" style="height:${AH}px"><img src="${esc(a.img)}" alt="" loading="lazy">${a.tipo === "Video" || a.video ? `<i class="dg-ad-v">${icon("play", 10)} Video</i>` : ""}${a.leads != null ? `<em class="dg-ad-l"><b>${a.leads}</b> ${a.leads === 1 ? "lead" : "leads"}</em>` : ""}</span><span class="dg-ad-n">${esc(a.nombre || "Anuncio " + (i + 1))}</span></button>`).join("");
   const lineasAds = () => !nA ? "" : ADS.slice(0, nA).map((_, i) => { const x = xA(i) + AW / 2, y0 = yA + AH + 44; return `<path class="dg-a" d="${trazo([[x, y0], [x, busY], [eq.x + eq.w / 2, busY]])}"/>`; }).join("")
     + `<path class="dg-a" d="M${eq.x + eq.w / 2} ${busY}V${eq.y}" marker-end="url(#dg-m-n)"/>`;
@@ -194,7 +206,7 @@ export function slideDiagrama(P, opts = {}) {
     <hr><div class="dg-ley-f"><i class="pr"></i>Borde punteado: propuesta, aún no está en el flujo real</div>
     <p>Parte arriba en una entrada y sigue las flechas hacia abajo. En cada rombo elige Sí o No. Toca cualquier forma para ver qué pasa ahí, el mensaje real y adónde puede seguir.</p>`;
 
-  const html = `<div class="sl fl dg"><div class="fl-v" tabindex="0" aria-label="Diagrama del flujo: arrastra para moverte, pellizca o usa + y − para acercar"><div class="fl-w" style="width:${L.W}px;height:${L.H}px"></div></div>
+  const html = `<div class="sl fl dg ${esperando ? "cargando" : ""}"><div class="fl-v" tabindex="0" aria-label="Diagrama del flujo: arrastra para moverte, pellizca o usa + y − para acercar"><div class="fl-w" style="width:${L.W}px;height:${L.H}px"></div></div>
     <div class="fl-hud"><div class="fl-tit"><b>Flujo del lead · ${esc(P.titulo || "Hovmand")}</b></div>
       <button class="fl-lb" data-ley aria-expanded="false">Cómo leerlo</button></div>
     <div class="fl-ley dg-ley" hidden>${ley}</div>
@@ -218,6 +230,8 @@ export function slideDiagrama(P, opts = {}) {
     const ARR = 90, ABA = 20;
     const encuadrar = (x0, y0, w, h, suave = true, kMax = 1.1) => { const vw = libre() - 40, vh = V.clientHeight - ARR - ABA; est.k = Math.min(kMax, vw / w, vh / h); est.x = 20 + (vw - w * est.k) / 2 - x0 * est.k; est.y = ARR + (vh - h * est.k) / 2 - y0 * est.k; aplicar(suave); };
     const todo = (s) => encuadrar(0, 0, L.W, L.H, s);
+    // 18-dic (Max): parte ocupando todo el ancho de la pantalla, desde arriba (no lejos y chico)
+    const inicio = () => { const vw = libre() - 40; est.k = Math.min(1.1, vw / L.W); est.x = 20 + (vw - L.W * est.k) / 2; est.y = ARR; aplicar(false); };
     const irEtapa = (i) => { const e = L.etapas[i], vw = libre() - 40; est.k = Math.min(0.9, vw / L.W * 1.6, (V.clientHeight - ARR - ABA) / e.h); est.k = Math.max(est.k, 0.5);
       const c = N.conv.q; est.x = 20 + vw / 2 - (c.x + c.w / 2) * est.k; est.y = ARR - e.y * est.k + 10; aplicar(true); };
     const zoom = (f, cx = V.clientWidth / 2, cy = V.clientHeight / 2) => { const k2 = Math.max(0.08, Math.min(2, est.k * f)); est.x = cx - (cx - est.x) * (k2 / est.k); est.y = cy - (cy - est.y) * (k2 / est.k); est.k = k2; aplicar(false); };
@@ -337,21 +351,18 @@ export function slideDiagrama(P, opts = {}) {
     // Página sola del flujo: al recargarse por un cambio, vuelve al mismo lugar y zoom
     let previo = null; try { previo = opts.recordar && JSON.parse(sessionStorage.getItem(opts.recordar) || "null"); } catch {}
     if (opts.vistaInicial) { aplicar(false); if (est.sel && N[est.sel]) seleccionar(est.sel, false); if (est.ley) { sl.querySelector(".fl-ley").hidden = false; sl.querySelector("[data-ley]").setAttribute("aria-expanded", true); } }
-    else if (previo?.k) { Object.assign(est, previo); aplicar(false); } else todo(false);
+    else if (previo?.k) { Object.assign(est, previo); aplicar(false); } else inicio();
     let refrescar = () => {};
     // En vivo: cada 3 s mira si el documento del flujo cambió (versión) y, si cambió, se redibuja aquí mismo sin perder la vista
     if (opts.api) { let parado = false;
       const mirar = async (forzar) => { if (parado || !sl.isConnected) return;
-        let [r, rm] = await Promise.all([opts.api(DOC_FLUJO(P.servicio)).catch(() => null), opts.api(DOC_MSJ(P.servicio)).catch(() => null)]), dm = rm?.doc;
         // 16-dic: sin diagrama propio, parte del vigente de Hovmand (con su producto); al editarlo se guarda como el de este servicio
-        if (!r?.doc?.datos?.NODOS && !CASOS[P.servicio]) { const h = await opts.api(DOC_FLUJO("hovmand")).catch(() => null); if (h?.doc?.datos?.NODOS) r = { doc: { ...h.doc, version: 0, datos: conProducto(P, h.doc.datos) } }; }
-        const doc = r?.doc;
-        const clave = `${doc?.version || 0}:${dm?.version || 0}`;
-        if ((doc?.datos?.NODOS || dm) && (clave !== opts.clave || forzar)) { parado = true;
-          const nuevo = slideDiagrama(P, { ...opts, datos: doc?.datos?.NODOS ? doc.datos : opts.datos, mensajes: dm?.datos, version: doc?.version, clave, vistaInicial: { x: est.x, y: est.y, k: est.k, sel: est.sel, ley: est.ley } });
+        const F = await leerFlujo(opts.api, P), clave = F.clave;
+        if (F.hay && (clave !== opts.clave || forzar)) { parado = true;
+          const nuevo = slideDiagrama(P, { ...opts, datos: F.datos || opts.datos, mensajes: F.mensajes, version: F.version, clave, vistaInicial: esperando ? null : { x: est.x, y: est.y, k: est.k, sel: est.sel, ley: est.ley } });
           const t = document.createElement("div"); t.innerHTML = nuevo.html; const n = t.firstElementChild; sl.replaceWith(n); nuevo.wire(n);
           if (opts.clave != null) aviso2(n, "Flujo actualizado"); return; }
-        setTimeout(mirar, 3000); };
+        sl.classList.remove("cargando"); setTimeout(mirar, 3000); };
       refrescar = () => mirar(true); mirar(); }
     return true;
   };
