@@ -2041,3 +2041,5 @@ svg.lg { flex: none; display: block; }
 .deck.editando .sl .tx-libre:focus { outline: 2px solid var(--cat, #0A6CF0); background: rgba(10,108,240,.06); }
 .sl.rk .rk-ctx dd { color: var(--ink); -webkit-line-clamp: 4; }
 .deck.editando .sl.rk .rk-f dd.ed { -webkit-line-clamp: unset; display: block; min-height: 22px; }
+/* 18-dic (Max): el rol no va sobre el creativo (tapaba sus rótulos): va junto a las etiquetas */
+.sl.rk .rk-chips span.rol { background: #fff; color: var(--cat); box-shadow: inset 0 0 0 1.5px var(--cat); font-weight: 700; }
