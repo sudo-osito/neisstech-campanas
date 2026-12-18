@@ -41,7 +41,8 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   const met = M ? metricasPlan(M, P) : P.metricas_prev || null;
   if (met) out.push({ html: slideMetricas(P, met) });
   const destinos = [], hojas = [];
-  const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo) }; hojas.push(h); return h; };
+  const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo, ADM) }; hojas.push(h); return h; };
+  const ADM = M ? metricasAds(M, P) : P.metricas_ads || {};
   if (piezas.length > 1) out.push(hoja("Resumen de creativos · apertura"));
   piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
 
@@ -52,7 +53,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   // 9-dic (Max): el flujo se ve como un lienzo explorable de todo lo que funciona hoy (reemplaza al embudo).
   if (piezas.length || EDITA) out.push(slideFlujo(P, { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso), anuncios: piezas.map((p) => { const m = mediosDe(p)[0]; return { nombre: p.nombre || p.titulo || "", img: m ? m.poster || m.mini || m.src : "", video: m?.tipo === "video" ? m.src : "", tipo: m?.tipo === "video" ? "Video" : "Estático" }; }) }));
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
-  for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = (e) => { if (e.target.closest("[contenteditable]")) return; ir(destinos[+f.dataset.ir]); }));
+  for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = (e) => { if (e.target.closest("[contenteditable], details")) return; ir(destinos[+f.dataset.ir]); }));
   // 17-dic (Max): desde cada pieza (y sus textos) un botón vuelve al resumen con todos los creativos
   const iResumen = out.indexOf(hojas[0]);
   if (iResumen >= 0) for (const sl of out) if (sl.pieza && typeof sl.html === "string") {
@@ -90,6 +91,14 @@ export function briefHTML(t) {
 // Tipo de presentación: Refresh (el producto ya tuvo campañas) o Producto nuevo
 export const tipoPlan = (P, M) => P.tipo_plan || (M ? (M.campanas.some((c) => c.servicio === P.servicio && c.id !== P.tecnica?.meta_campana_id) ? "refresh" : "nuevo") : P.metricas_prev?.tipo || "nuevo");
 // Métricas para la lámina: Refresh = todas las campañas anteriores del mismo producto; Producto nuevo = el sistema completo
+// Métricas de marketing de los creativos que vienen de una campaña pasada (pieza.anuncio_id = anuncio de Meta)
+export function metricasAds(M, P) {
+  const ids = new Set((P.piezas || []).map((p) => p.anuncio_id).filter(Boolean)); if (!ids.size) return {};
+  const out = {};
+  for (const r of m.porAnuncio(M, { ...m.periodo("todo"), campanas: null, servicio: "" })) if (ids.has(r.a.id))
+    out[r.a.id] = { nombre: r.a.nombre, campana: (r.campana?.nombre || "").replace(/\s*\|\s*Leads/i, ""), inversion: r.m.costo, leads: r.leads, cpl: r.cpl, reuniones: r.terminadas, cReunion: r.cTerminada, negocios: r.negocios, cNegocio: r.negocios ? r.m.costo / r.negocios : null };
+  return out;
+}
 export function metricasPlan(M, P) {
   const tipo = tipoPlan(P, M), T = m.periodo("todo");
   let f, titulo, sub;
@@ -100,7 +109,7 @@ export function metricasPlan(M, P) {
     sub = camps.map((c) => c.nombre.replace(/\s*\|\s*Leads/i, "")).join(" · ");
   } else { f = { ...T, campanas: null, servicio: "" }; titulo = "El sistema completo hoy"; sub = "Todas las campañas de Neisstech en Meta, del anuncio a la venta"; }
   const r = m.negocio(M, f), et = Object.fromEntries(r.embudo.etapas.map((e) => [e.k, e.llegaron]));
-  return { tipo, titulo, sub, inversion: r.meta.costo, leads: r.leads, cpl: r.cpl, reuniones: et.terminada, cReunion: r.cTerminada, negocios: et.negocio, cNegocio: r.cNegocio,
+  return { v: 2, tipo, titulo, sub, imp: r.meta.imp, cpm: r.meta.cpm, clics: r.meta.clics, ctr: r.meta.ctr, programadas: et.programada, inversion: r.meta.costo, leads: r.leads, cpl: r.cpl, reuniones: et.terminada, cReunion: r.cTerminada, negocios: et.negocio, cNegocio: r.cNegocio,
     ganados: r.ganados, cpa: r.cpaReal, venta: r.venta, base: r.base.base, nBase: r.base.negocios, conversion: r.base.conversion, abierta: r.base.abierta, cierre: r.base.cierreCotizados,
     embudo: r.embudo.etapas.filter((e) => !e.side).map((e) => ({ t: e.t, n: e.llegaron })) };
 }
@@ -111,13 +120,34 @@ function slideContexto4(P) {
     <div class="cx4-cards n${vis.length}">${vis.map((x) => { const k = cs.indexOf(x); return `<div class="cx4-c"><span class="cx4-n">${String(k + 1).padStart(2, "0")}</span>
       ${ed(`contexto_cards.${k}.t`, x.t, `<b>${esc(x.t || "")}</b>`, { tag: "b", ph: "Título" })}${ed(`contexto_cards.${k}.d`, x.d, `<p>${esc(x.d || "")}</p>`, { tag: "p", multi: true, ph: "Descripción" })}</div>`; }).join("")}</div></div></div>`;
 }
+// 18-dic (Max): solo métricas de marketing (nada comercial: ganados, venta, cotizaciones ni base de negocio). El embudo parte en
+// "Inicio de funnel" con los leads y sigue en 3 zonas: TOFU (agendan reunión), MOFU (asisten) y BOFU (pasan a negocio). Cada
+// zona dice cuánto cuesta cada resultado y cuántos se caen (en rojo), con su color y su ícono.
+const ICO_MT = {
+  ini: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  tofu: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/>',
+  mofu: '<path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  bofu: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+};
+const svgMt = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO_MT[k]}</svg>`;
 function slideMetricas(P, D) {
-  const k = (t, v, s, cls = "") => `<div class="mt-k ${cls}"><span>${t}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
-  const B = Math.max(1, D.embudo[0]?.n || 0);
-  return `<div class="sl mt">${hdr(P.titulo, "Métricas")}<div class="mt-g"><div class="mt-top"><h2 class="st">Métricas <small>${D.tipo === "refresh" ? "Refresh" : "Producto nuevo"}</small></h2><p class="mt-sub"><b>${esc(D.titulo)}</b> · ${esc(D.sub)}</p></div>
-    <div class="mt-kpis">${k("Inversión", $c(D.inversion), `${n(D.leads)} leads · CPL ${$(D.cpl)}`)}${k("Reuniones hechas", n(D.reuniones), `${$(D.cReunion)} cada una`)}${k("Pasaron a negocio", n(D.negocios), `${$(D.cNegocio)} cada uno`)}${k("Ganados", n(D.ganados), `venta ${$c(D.venta)} · CPA ${$(D.cpa)}`, "on")}</div>
-    <div class="mt-row"><div class="mt-card"><div class="mt-h">Embudo</div><div class="mt-emb">${D.embudo.map((e) => `<div class="mt-e"><span>${esc(e.t)}</span><i><em style="width:${Math.max(2, (e.n / B) * 100)}%"></em></i><b>${n(e.n)}</b><small>${pct(e.n / B, 0)}</small></div>`).join("")}</div></div>
-      <div class="mt-card"><div class="mt-h">Base de negocio</div><div class="mt-base">${k("Base de negocio", D.base == null ? "—" : $c(D.base), `${n(D.nBase || 0)} negocios con precio o cotización`, "on")}${k("Base convertida", D.conversion == null ? "—" : pct(D.conversion, 0), "de la base ya es venta")}${k("Base abierta", D.abierta == null ? "—" : $c(D.abierta), "aún en juego")}${k("Cierre de cotizados", pct(D.cierre, 0), "cotizados que se ganaron")}</div></div></div></div></div>`;
+  const k = (t, v, s) => `<div class="mt-k"><span>${t}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
+  const prog = D.programadas ?? D.embudo?.find((e) => /programad/i.test(e.t))?.n ?? 0;
+  const Z = [
+    { z: "ini", zt: "Inicio de funnel", t: "Leads", c: D.leads, cu: D.cpl, cut: "CPL", color: "#1E3A8A" },
+    { z: "tofu", zt: "TOFU", t: "Agendan reunión", c: prog, cut: "por reunión agendada", color: "#0A6CF0" },
+    { z: "mofu", zt: "MOFU", t: "Asisten a la reunión", c: D.reuniones, cut: "por reunión hecha", color: "#7C3AED" },
+    { z: "bofu", zt: "BOFU", t: "Pasan a negocio", c: D.negocios, cut: "por negocio", color: "#0E9F6E" },
+  ].map((x) => ({ ...x, cu: x.cu ?? (x.c ? D.inversion / x.c : null) }));
+  const c0 = Math.max(1, Z[0].c), h = (c) => Math.max(0.34, c / c0);
+  const seg = Z.map((x, i) => { const hl = h(x.c), hr = i < Z.length - 1 ? h(Z[i + 1].c) : h(x.c) * 0.92, a = ((1 - hl) / 2) * 100, b = ((1 - hr) / 2) * 100;
+    const cae = i ? Z[i - 1].c - x.c : 0, pc = i && Z[i - 1].c ? cae / Z[i - 1].c : 0;
+    return `<div class="mf2-col"><div class="mf2-z" style="--c:${x.color}"><i>${svgMt(x.z)}</i><span>${x.zt}</span></div>
+      <div class="mf2-s" style="--c:${x.color};clip-path:polygon(0 ${a}%, 100% ${b}%, 100% ${100 - b}%, 0 ${100 - a}%)"><b>${n(x.c)}</b><small>${esc(x.t)}</small></div>
+      <div class="mf2-d">${i ? `<span class="mf2-cae">▼ ${n(cae)} se caen · ${pct(pc, 0)}</span>` : `<span class="mf2-ok">Inversión ${$c(D.inversion)}</span>`}<span>${$(x.cu)} <em>${esc(x.cut)}</em></span></div></div>`; }).join("");
+  return `<div class="sl mt mt2">${hdr(P.titulo, "Métricas")}<div class="mt-g"><div class="mt-top"><h2 class="st">Métricas <small>${D.tipo === "refresh" ? "Refresh" : "Producto nuevo"}</small></h2><p class="mt-sub"><b>${esc(D.titulo)}</b> · ${esc(D.sub)}</p></div>
+    <div class="mt-kpis">${k("Inversión", $c(D.inversion), "con IVA")}${k("Impresiones", D.imp == null ? "—" : n(D.imp), D.cpm == null ? "" : `CPM ${$(D.cpm)}`)}${k("Clics", D.clics == null ? "—" : n(D.clics), D.ctr == null ? "" : `CTR ${pct(D.ctr, 2)}`)}${k("Leads", n(D.leads), `CPL ${$(D.cpl)}`)}</div>
+    <div class="mf2">${seg}</div></div></div>`;
 }
 function slideContexto(P, ctxNums) {
   const cita = (P.contexto_cita || "").trim(), datos = (P.contexto_datos || []).filter((x) => x.n || x.t);
@@ -145,7 +175,7 @@ const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: 
 // Todas las piezas juntas en 9:16, con sus zonas de riesgo
 // 16-dic (Max): "Resumen de creativos" (no "N piezas"), y bajo cada creativo sus datos de marketer: etapa del embudo, tipo de
 // ángulo, formato, rol en la campaña y el ángulo (17-dic: sin "para", CPL objetivo ni medidas: más corto). Lo que no está escrito en el plan no se muestra.
-function slidePiezas(piezas, P, titulo = "Resumen de creativos") {
+function slidePiezas(piezas, P, titulo = "Resumen de creativos", ADM = {}) {
   const rev = (P.revisiones || []).at(-1), cierre = titulo !== "Las piezas";
   const fila = (k, v) => (v ? `<div class="rk-f"><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "");
   return `<div class="sl hoja2 rk">${hdr(P.titulo, "Resumen de creativos")}<div class="bodyy"><h2 class="st">Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small></h2>
@@ -153,7 +183,9 @@ function slidePiezas(piezas, P, titulo = "Resumen de creativos") {
       const chips = [p.etapa, FMT[p.formato]].filter(Boolean);   // 18-dic (Max): el ángulo va una sola vez, el que se escribe abajo
       return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}</div>
         <figcaption>${ed(`pz:${p.id}.nombre`, p.nombre, `<b>${esc(p.nombre || `Pieza ${i + 1}`)}</b>`, { tag: "b", ph: "Nombre" })}${chips.length || p.rol || EDITA ? `<div class="rk-chips">${chips.map((c, k) => `<span class="${k === 0 && p.etapa ? "on" : ""}">${esc(c)}</span>`).join("")}${EDITA || p.rol ? ed(`pz:${p.id}.rol`, p.rol, `<span class="rol">${esc(p.rol || "")}</span>`, { tag: "span", cls: "rol", ph: "Rol" }) : ""}</div>` : ""}
-          <dl>${EDITA || p.angulo ? `<div class="rk-f"><dt>Ángulo</dt>${ed(`pz:${p.id}.angulo`, p.angulo, `<dd>${esc(p.angulo || "")}</dd>`, { tag: "dd", multi: true, ph: "Ángulo" })}</div>` : ""}${EDITA || String(p.contexto_card || "").trim() ? `<div class="rk-f rk-ctx"><dt>Contexto</dt>${ed(`pz:${p.id}.contexto_card`, p.contexto_card, `<dd>${esc(p.contexto_card || "")}</dd>`, { tag: "dd", multi: true, ph: "Escribe el contexto de este creativo" })}</div>` : ""}</dl></figcaption></figure>`; }).join("")}</div></div>
+          <dl>${EDITA || p.angulo ? `<div class="rk-f"><dt>Ángulo</dt>${ed(`pz:${p.id}.angulo`, p.angulo, `<dd>${esc(p.angulo || "")}</dd>`, { tag: "dd", multi: true, ph: "Ángulo" })}</div>` : ""}${EDITA || String(p.contexto_card || "").trim() ? `<div class="rk-f rk-ctx"><dt>Contexto</dt>${ed(`pz:${p.id}.contexto_card`, p.contexto_card, `<dd>${esc(p.contexto_card || "")}</dd>`, { tag: "dd", multi: true, ph: "Escribe el contexto de este creativo" })}</div>` : ""}</dl>${(() => { const a = ADM[p.anuncio_id]; if (!a) return "";
+          const f2 = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
+          return `<details class="rk-met"><summary>Métricas en ${esc(a.campana || "la campaña pasada")}</summary><dl>${f2("Inversión", $c(a.inversion))}${f2("Leads", `${n(a.leads)} · CPL ${$(a.cpl)}`)}${f2("Reuniones hechas", `${n(a.reuniones)}${a.cReunion ? ` · ${$(a.cReunion)} c/u` : ""}`)}${f2("Pasaron a negocio", `${n(a.negocios)}${a.cNegocio ? ` · ${$(a.cNegocio)} c/u` : ""}`)}</dl></details>`; })()}</figcaption></figure>`; }).join("")}</div></div>
     ${rev && cierre ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
 }
 // Portada y contraportada de revista (Mejora 2.0, 9-dic, Max: «una imagen portada completa de revista»). La foto va a sangre en
