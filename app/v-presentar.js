@@ -37,7 +37,8 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   // producto; Producto nuevo: el sistema completo). 18-dic (Max): tarjetas vacías = sin lámina de contexto; nunca vuelve el brief antiguo.
   const conTarjetas = EDITA || (P.contexto_cards || []).some((x) => String(x?.t || "").trim() || String(x?.d || "").trim());
   if (conTarjetas) out.push({ html: slideContexto4(P) });
-  const met = M ? metricasPlan(M, P) : P.metricas_prev || null;
+  // 18-dic (Max): en Producto nuevo no hay lámina de métricas (no son relevantes); solo Refresh la muestra.
+  const met = tipoPlan(P, M) === "refresh" ? (M ? metricasPlan(M, P) : P.metricas_prev || null) : null;
   if (met) out.push({ html: slideMetricas(P, met) });
   const destinos = [], hojas = [];
   const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo, ADM) }; hojas.push(h); return h; };
