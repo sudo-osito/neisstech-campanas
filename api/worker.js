@@ -413,7 +413,9 @@ export default {
   },
   // 10:40 UTC: recolección completa. Cada 30 min: solo la bandeja (los privados se responden dentro de 24 h).
   async scheduled(ev, env, ctx) {
-    if (ev.cron !== "*/5 * * * *") ctx.waitUntil(ev.cron === "40 10 * * *" ? ORG.recoger(env, "cron") : ORG.recoger(env, "cron", { liviano: true }));
+    // 21-dic (Max): la app de Meta queda solo para campañas; la bandeja orgánica cada 30 min se apaga (vuelve con la variable ORG_BANDEJA_30 = "1").
+    if (ev.cron === "40 10 * * *") ctx.waitUntil(ORG.recoger(env, "cron"));
+    else if (ev.cron === "*/30 * * * *" && env.ORG_BANDEJA_30 === "1") ctx.waitUntil(ORG.recoger(env, "cron", { liviano: true }));
     // 9-dic: WhatsApp de antes de la reunión (manipuladores) con el link para reagendar con un toque.
     if (ev.cron === "*/30 * * * *") ctx.waitUntil(AGENDA.avisosAntes(env, "https://neisstech-campanas-api.maxpino.workers.dev").catch(() => {}));
     // 10-dic: recordatorios de 30 y 5 minutos antes de la reunión (Hovmand)
