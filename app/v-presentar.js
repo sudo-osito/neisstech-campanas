@@ -49,10 +49,11 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
   // 17-dic (Max): la llamada va como embudo dentro del plan de María y "Si el cliente dice" no va en la presentación
   if (mariaVisible(P)) out.push(slideMariaPlan(P), slideMariaCasos(P));
-  if (api && piezas.length) out.push(slideMaria(P, piezas, api));
+  // 24-dic: P.sin_maria = campaña sin Nexor (IA Cam: el lead va al banco del ARM o compra en la tienda); sin lámina de María ni su flujo
+  if (api && piezas.length && !P.sin_maria) out.push(slideMaria(P, piezas, api));
   // 9-dic (Max): el flujo se ve como un lienzo explorable de todo lo que funciona hoy (reemplaza al embudo).
-  if (api) precargarFlujo(api, P);
-  if (piezas.length || EDITA) {
+  if (api && !P.sin_maria) precargarFlujo(api, P);
+  if (!P.sin_maria && (piezas.length || EDITA)) {
     const optsF = { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso), anuncios: piezas.map((p) => { const m = mediosDe(p)[0]; return { nombre: p.nombre || p.titulo || "", img: m ? m.poster || m.mini || m.src : "", video: m?.tipo === "video" ? m.src : "", tipo: m?.tipo === "video" ? "Video" : "Estático" }; }) };
     // 18-dic: la lámina del flujo se arma al mostrarla, así usa el flujo ya precargado y no espera
     let cur = null; const mk = () => (cur = slideFlujo(P, optsF));
