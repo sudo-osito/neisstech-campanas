@@ -208,7 +208,7 @@ const fotoPortada = (P, piezas) => P.portada?.clave ? { tipo: P.portada.tipo, sr
 const fotoHTML = (md) => md ? `<img src="${md.tipo === "video" ? md.mini : md.src}" alt="">` : "";
 function contraportada(P, piezas) {
   const partes = String(P.titulo || "").split(/\s*\|\s*/).filter(Boolean);
-  return { html: `<div class="sl cov3 contra${P.portada?.color ? " color" : ""}"><div class="c3-foto">${fotoHTML(fotoPortada(P, piezas))}</div>
+  return { html: `<div class="sl cov3 contra${P.portada?.propia ? " propia" : ""}"><div class="c3-foto">${fotoHTML(fotoPortada(P, piezas))}</div>
     <div class="c3-masth"><img src="logo.svg" alt="Neisstech"><span>Planificación de campaña</span></div>
     <div class="c3-mid"><div class="c3-k">${esc(partes.slice(1).join(" · "))}</div><h1 class="${(partes[0] || "").length > 14 ? "largo" : ""}"><span>${esc(partes[0] || "")}</span></h1>${P.lanzamiento ? `<p>Lanzamiento · ${fecha(P.lanzamiento, true)}</p>` : ""}</div></div>` };
 }

@@ -2149,8 +2149,8 @@ td span.corta { display: block; max-width: 260px; overflow: hidden; text-overflo
 .sl.mt2 .mf2-cae, .sl.mt2 .mf2-ok { white-space: nowrap; }
 .sl.mt2 .mf2-d { align-content: start; } .sl.mt2 .mf2-ok, .sl.mt2 .mf2-cae { align-self: start; height: auto; }
 
-/* 30-dic (Max: la portada de IA Cam "es una completa mierda"): foto hecha para portada (portada.color), a color, completa y sin agrandar */
-.sl.cov3.contra.color .c3-foto img { filter: none; transform: none; object-position: 100% 50%; }
-.sl.cov3.contra.color .c3-foto::after { background: linear-gradient(90deg, rgba(5,10,22,.72) 0%, rgba(5,10,22,.4) 32%, rgba(5,10,22,0) 52%), linear-gradient(180deg, rgba(5,10,22,.5) 0%, rgba(5,10,22,0) 20%) !important; }
+/* 30-dic (Max): las portadas van SIEMPRE en blanco y negro y con foto real. portada.propia = foto compuesta para portada: se muestra completa, sin agrandar */
+.sl.cov3.contra.propia .c3-foto img { transform: none; object-position: 100% 50%; }
+
 /* 30-dic: con 7 piezas el resumen cabe en una sola fila (la séptima quedaba cortada abajo) */
 .sl.rk .sheet:has(> figure:nth-child(7):last-child) { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; gap: 16px; }
