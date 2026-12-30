@@ -23,10 +23,13 @@ const ANUNCIOS = {
   "120251276209500342": [E, "problema-solucion"], "120251276430320342": [E, "lista"], "120251276486950342": [E, "lista"], "120251276550660342": [I, "antes-despues"], "120251072714170342": [T, "meme"], "120251072714190342": [T, "meme"],
   "120251615808980342": [I, "antes-despues"], "120251615809710342": [I, "antes-despues"], "120251612549270342": [I, "antes-despues"], "120251615811550342": [E, "lista"], "120251615809960342": [E, "problema-solucion"], "120251615810780342": [E, "problema-solucion"],
   "120251638836750342": [E, "problema-solucion"], "120251638835110342": [T, "lado-a-lado"], "120251638835430342": [E, "lado-a-lado"], "120251638835830342": [E, "lado-a-lado"], "120251638836490342": [T, "problema-solucion"], "120251638837380342": [E, "historia"],
+  "120251930526310342": [T, "meme"], "120251930521190342": [E, "problema-solucion"], "120251930524240342": [I, "antes-despues"],
 };
+// Anuncios cuya pieza cambió en el plan después de correr: el gasto es del video antiguo, así que no toman la clase de la pieza nueva.
+const OTRA_PIEZA = new Set(["120251930524240342"]);
 const PIEZAS = {
   jfjrhv4s: [E, "problema-solucion"], mq3tag3l: [E, "cifras"], a57u1leo: [E, "lista"], b1bastian: [E, "cofundador"], ndv9ucsv: [E, "lista"],
-  "4zfn0jq1": [I, "antes-despues"], "1wy26r75": [I, "antes-despues"], vrq46aeh: [E, "error-y-arreglo"], msjbq9bq: [E, "cifras"], l515egsq: [E, "cifras"],
+  "4zfn0jq1": [I, "antes-despues"], "1wy26r75": [I, "antes-despues"], vrq46aeh: [E, "error-y-arreglo"], msjbq9bq: [E, "cifras"], l515egsq: [E, "problema-solucion"],
   "10751cz1": [E, "problema-solucion"], d2mpa1l6: [E, "lado-a-lado"], y7zu6r1r: [T, "problema-solucion"], tbyqyuqz: [E, "historia"], z96whknx: [T, "lado-a-lado"], lc64jt01: [E, "lado-a-lado"],
   hv28h2: [T, "demostracion"], hv28h3: [T, "demostracion"], hv28h5: [I, "lista"], hv28h6: [T, "problema-solucion"], hv28h7: [E, "demostracion"], hv28h8: [E, "estadistica"],
   rmr6: [T, "pov"], rmr7: [E, "cifras"], pt28p1: [E, "lista"], pt28p3: [T, "demostracion"], pt28p5: [T, "problema-solucion"], pt28p6: [T, "problema-solucion"], pt28p7: [E, "error-y-arreglo"],
@@ -48,7 +51,7 @@ export function clasePieza(p) {
 export function mapaDatos(M, planes = []) {
   const T0 = { ...m.periodo("todo"), campanas: null, servicio: "" }, A = m.porAnuncio(M, T0).filter((r) => r.m.costo > 0);
   const deAnuncio = new Map(), porNombre = new Map();
-  for (const d of planes) for (const p of d.datos?.piezas || []) { for (const id of [p.anuncio_id, ...(p.anuncio_ids || [])]) if (id) deAnuncio.set(String(id), p); if (d.datos.tecnica?.meta_campana_id) porNombre.set(d.datos.tecnica.meta_campana_id + "|" + norma(p.nombre), p); }
+  for (const d of planes) for (const p of d.datos?.piezas || []) { for (const id of [p.anuncio_id, ...(p.anuncio_ids || [])]) if (id && !OTRA_PIEZA.has(String(id))) deAnuncio.set(String(id), p); if (d.datos.tecnica?.meta_campana_id) porNombre.set(d.datos.tecnica.meta_campana_id + "|" + norma(p.nombre), p); }
   const cplServ = new Map(), acum = {};
   for (const r of A) { const s = r.campana?.servicio || "", o = (acum[s] ||= { c: 0, l: 0 }); o.c += r.m.costo; o.l += r.leads; }
   for (const s in acum) if (acum[s].l) cplServ.set(s, acum[s].c / acum[s].l);
@@ -57,7 +60,7 @@ export function mapaDatos(M, planes = []) {
     return { id, nombre: r.a.nombre, camp: (r.campana?.nombre || "").replace(/\s*\|\s*Leads/i, "").replace(/\s*\|\s*/g, " · "), serv: s, servN: m.nombreServicio(M, s), ang: c.ang || f[0] || null, din: c.din || f[1] || prefijo(r.a.nombre),
       costo: Math.round(r.m.costo), leads: r.leads, reu: r.terminadas, neg: r.negocios, esp: cplServ.has(s) ? +(r.m.costo / cplServ.get(s)).toFixed(2) : 0 }; });
   const conDatos = new Set(filas.map((x) => x.id));
-  const plan = planes.filter((d) => d.estado !== "descartado").flatMap((d) => (d.datos.piezas || []).filter((p) => ![p.anuncio_id, ...(p.anuncio_ids || [])].some((id) => conDatos.has(String(id))) && d.estado !== "campana")
+  const plan = planes.filter((d) => d.estado !== "descartado").flatMap((d) => (d.datos.piezas || []).filter((p) => ![p.anuncio_id, ...(p.anuncio_ids || [])].some((id) => conDatos.has(String(id)) && !OTRA_PIEZA.has(String(id))) && d.estado !== "campana")
     .map((p) => { const c = clasePieza(p); return { plan: d.id, pz: p.id, nombre: p.nombre || "", camp: String(d.titulo || "").replace(/\s*\|\s*/g, " · "), serv: d.datos.servicio || "", ang: c.ang, din: c.din }; })).filter((x) => x.din && x.ang);
   return { v: 1, hasta: M.metricas?.at(-1)?.f || null, filas, plan };
 }

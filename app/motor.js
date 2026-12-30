@@ -73,7 +73,8 @@ function marcaCotizado(M) {
     if (l.llego) l.llego.cotizado = ns.some((n) => n.cotizado || n.grupo === "ganado");
   }
 }
-export const nombreServicio = (M, c) => M.servicios.get(c)?.nombre || (c ? c[0].toUpperCase() + c.slice(1).replace(/-/g, " ") : "Sin servicio");
+const NOM_SERV = { "gestion-visual": "Gestión visual" };   // código de los planes que no está en el catálogo del ARM
+export const nombreServicio = (M, c) => M.servicios.get(c)?.nombre || NOM_SERV[c] || (c ? c[0].toUpperCase() + c.slice(1).replace(/-/g, " ") : "Sin servicio");
 
 // ── Filtro: { desde, hasta, campanas: Set|null, servicio: ""|código, plataforma } ──
 const enRango = (iso, f) => iso && iso.slice(0, 10) >= f.desde && iso.slice(0, 10) <= f.hasta;
