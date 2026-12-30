@@ -41,6 +41,7 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   const destinos = [], hojas = [];
   const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo, ADM) }; hojas.push(h); return h; };
   const ADM = M ? metricasAds(M, P) : P.metricas_ads || {};
+  if (Number(P.tecnica?.presupuesto) > 0) out.push({ html: slideFicha(P, piezas) });
   if (piezas.length > 1) out.push(hoja("Resumen de creativos · apertura"));
   piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
 
@@ -333,6 +334,32 @@ function slideNC2(P) {
       <div class="nc-k">Si no contesta, lo intenta 5 veces</div><ol class="nc-int">${intentos.map(([t, d], k) => `<li style="--i:${k}"><i>${k + 1}</i><div><b>${t}</b>${d ? `<span>${d}</span>` : ""}</div></li>`).join("")}</ol>
       <p class="nc-pie">Cada intento lleva llamada, WhatsApp y correo.</p></div>
     ${tel("llamar", 0, "Lo llama", "Desde su celular, con los datos a la vista.")}${tel("resultado", 1, "Marca cómo le fue", "Agenda ahí mismo la reunión o la visita.")}${tel("aviso", 2, "Le escribe", "WhatsApp listo para enviar. El correo sale solo.")}</div></div>`;
+}
+
+// 30-dic (Max): "una diapositiva con algunas configuraciones necesarias a mencionar: edad, regiones, ubicaciones, budget, si es ABO o CBO, si
+// envía a landing… una mini presentación de la campaña, súper corto". Sale sola de Publicación (P.tecnica) y solo si ya hay presupuesto.
+const UBI_TXT = { reels: "Reels", stories: "Stories", feed: "Feed" };
+function slideFicha(P, piezas) {
+  const t = P.tecnica || {}, geo = String(t.geo || "Chile"), monto = Number(t.presupuesto), plata = (v) => "$" + Math.round(v).toLocaleString("es-CL");
+  const [, e1, e2] = /(\d{2})\s*(?:a|-|–)\s*(\d{2})/.exec(geo) || [, t.edad_min || "18", "65"];
+  const zona = geo.replace(/\([^)]*\)/g, "").replace(/,?\s*\d{2}\s*(?:a|-|–)\s*\d{2}\s*años/i, "").trim().replace(/[,·]$/, ""), donde = /^chile$/i.test(zona) ? "Todo Chile" : zona;
+  const tipo = t.tipo_presupuesto || (/\b(ABO|CBO)\b/.exec(t.conjuntos || "") || [])[1] || "";
+  const ub = ubicacionesPlan(P), red = (pre, k, n2) => { const l = ["feed", "stories", "reels"].filter((x) => ub.includes(`${pre}-${x}`)).map((x) => UBI_TXT[x]); return l.length ? `<div class="fc-red">${logo(k, 34)}<div><b>${n2}</b><span>${l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l.at(-1) : l[0]}</span></div></div>` : ""; };
+  const otras = [["tt", "tiktok", "TikTok"], ["yt-shorts", "youtube", "YouTube Shorts"], ["li-feed", "linkedin", "LinkedIn"]].filter(([k]) => ub.includes(k)).map(([, k, n2]) => `<div class="fc-red">${logo(k, 34)}<div><b>${n2}</b></div></div>`).join("");
+  const cuenta = (f2, uno, mas) => { const c = piezas.filter((p) => p.formato === f2).length; return c ? `${c} ${c === 1 ? uno : mas}` : ""; };
+  const mezcla = [cuenta("video", "video", "videos"), cuenta("estatico", "estático", "estáticos"), cuenta("carrusel", "carrusel", "carruseles")].filter(Boolean).join(" y ");
+  const d = String(t.destino || ""), host = String(t.url || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""), tienda = /tienda|producto en/i.test(d), form = /formulario/i.test(d), wa = /whats/i.test(d) && !/p[aá]gina|landing/i.test(d);
+  const pasos = [["Ve el anuncio", mezcla], ...(tienda ? [["Entra al producto", "En neisstech.com"], ["Compra online", "Paga ahí mismo"]]
+    : form ? [["Deja sus datos", "En un formulario de Meta, sin salir de la red"], ["Lo llama un comercial", "El lead llega a NeissCloser"]]
+    : wa ? [["Escribe por WhatsApp", "Desde el anuncio"], ["Le responde un comercial", ""]]
+    : [["Entra a la landing", /neisstech/i.test(host) ? "En neisstech.com" : "La página de la campaña"], ["Deja sus datos", "En el formulario de la página"], ["Lo llama un comercial", "El lead llega a NeissCloser"]])];
+  const card = (k, v, x2 = "", cls = "") => `<div class="fc-c ${cls}"><span class="fc-k">${k}</span>${v}${x2 ? `<p>${x2}</p>` : ""}</div>`;
+  return `<div class="sl nc fc">${hdr(P.titulo, "La campaña")}<div class="fc-g"><h2 class="nc-h">La campaña en una mirada</h2>
+    <div class="fc-row"><div class="fc-plata"><span class="fc-k">Presupuesto</span><strong>${plata(monto)}</strong><b>diarios</b><em>Unos ${plata(monto * 30)} al mes, más IVA</em>
+        ${tipo ? `<div class="fc-abo"><u>${esc(tipo)}</u><p>${tipo === "CBO" ? "El presupuesto se fija en la campaña y Meta lo reparte" : "El presupuesto se fija en el conjunto de anuncios"}</p></div>` : ""}</div>
+      <div class="fc-cs">${card("Edad", `<b class="fc-v">${e1} a ${e2} años</b>`, "Hombres y mujeres")}${card("Región", `<b class="fc-v">${esc(donde)}</b>`, String(t.advantage) === "true" ? "Público abierto: Meta busca a quién le interesa" : "")}
+        ${card("Dónde aparece", `<div class="fc-reds">${red("ig", "instagram", "Instagram")}${red("fb", "facebook", "Facebook")}${otras}</div>`)}${card("Objetivo", `<b class="fc-v">${tienda ? "Ventas" : esc(t.objetivo_meta || "Clientes potenciales")}</b>`, tienda ? "Meta optimiza por compras" : wa ? "Meta optimiza por conversaciones" : "Meta optimiza por personas que dejan sus datos")}</div></div>
+    <div class="fc-paso" style="--n:${pasos.length}">${pasos.map(([a2, b2], k) => `<div style="--i:${k}"><i>${k + 1}</i><div><b>${a2}</b>${b2 ? `<span>${b2}</span>` : ""}</div></div>`).join("")}</div></div></div>`;
 }
 
 // Textos que corre la pieza (5/5/5 de Meta) y el guion, si es video
