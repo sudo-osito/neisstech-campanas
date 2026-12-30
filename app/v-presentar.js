@@ -46,7 +46,8 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (piezas.length > 1) out.push(hoja("Resumen de creativos · apertura"));
   piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
 
-  if (P.tecnica?.url || P.tecnica?.destino) out.push(slideDestino(P, piezas, api));
+  // 30-dic: un destino web sin URL no se presenta (salía un celular vacío con "Falta la URL"); al editar sí aparece, para completarlo
+  if (P.tecnica?.url || (P.tecnica?.destino && (EDITA || /whats/i.test(P.tecnica.destino)))) out.push(slideDestino(P, piezas, api));
   // 17-dic (Max): la llamada va como embudo dentro del plan de María y "Si el cliente dice" no va en la presentación
   if (mariaVisible(P)) out.push(slideMariaPlan(P), slideMariaCasos(P));
   // 24-dic: P.sin_maria = campaña sin Nexor (IA Cam: el lead va al banco del ARM o compra en la tienda); sin lámina de María ni su flujo
