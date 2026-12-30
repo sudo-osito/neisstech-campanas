@@ -6,7 +6,7 @@ import { ZONAS, ratioDe } from "./zonas.js";
 import { vistaPrevia } from "./afiche.js";
 import { abrirPanel } from "./panel.js";
 import { API, S as ST } from "./main.js";
-import { deckPlan, contextoPrevio, casosMaria, recorridoDe, tipoPlan, metricasPlan, metricasAds } from "./v-presentar.js";
+import { deckPlan, contextoPrevio, tipoPlan, metricasPlan, metricasAds } from "./v-presentar.js";
 
 export const ESTADOS = [["borrador", "Borrador"], ["revision", "En revisión"], ["aprobado", "Aprobado"], ["campana", "Campaña"]];
 const ETQ = { borrador: "Borrador", revision: "En revisión", cambios: "Con cambios pedidos", aprobado: "Aprobado", campana: "Campaña en Meta", descartado: "Descartado" };
@@ -101,13 +101,13 @@ export async function editor({ S, M, args, api, nav, render }) {
   if (!doc) return { html: `<div class="empty"><h3>Este plan no existe</h3><a class="btn" href="#/planes">Volver</a></div>`, tools: "" };
   const P = doc.datos; VERS[id] = Math.max(VERS[id] || 0, doc.version);
   P.piezas ||= []; if (!P.piezas.find((p) => p.id === piezaSel)) { piezaSel = P.piezas[0]?.id || null; piezaAbierta = false; }
-  if (!["campana", "piezas", "publicacion", "maria", "revision"].includes(tabPlan)) tabPlan = "campana";
+  if (!["campana", "piezas", "publicacion", "revision"].includes(tabPlan)) tabPlan = "campana";
   const pz = P.piezas.find((p) => p.id === piezaSel);
   const pend = sugerencias.filter((s) => s.estado === "nueva"), comAb = comentarios.filter((c) => !c.resuelto);
   // Fase: la elige la persona con un clic (gerencia la mueve sola al aprobar o pedir cambios)
   const faseAct = doc.estado === "cambios" ? "revision" : doc.estado;
   const fases = `<div class="fases" role="group" aria-label="Fase del plan">${ESTADOS.map(([k, t]) => `<button data-fase="${k}" class="${faseAct === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
-  const SECC = [["campana", "Campaña"], ["piezas", `Piezas<span class="c">${P.piezas.length}</span>`], ["publicacion", "Publicación"], ["maria", "María"], ["revision", `Revisión${comAb.length ? `<span class="c">${comAb.length}</span>` : ""}`]];
+  const SECC = [["campana", "Campaña"], ["piezas", `Piezas<span class="c">${P.piezas.length}</span>`], ["publicacion", "Publicación"], ["revision", `Revisión${comAb.length ? `<span class="c">${comAb.length}</span>` : ""}`]];
   const tabs = `<nav class="secc">${SECC.map(([k, t], i) => `<a href="#" data-tab="${k}" class="${tabPlan === k ? "on" : ""}"><i>${i + 1}</i>${t}</a>`).join("")}</nav>`;
 
   const htmlPieza = (p) => {
@@ -174,23 +174,6 @@ export async function editor({ S, M, args, api, nav, render }) {
         <div class="fl"><label>Cita destacada (opcional)</label><input data-plan="contexto_cita" value="${esc(P.contexto_cita || "")}" placeholder="Vacía: no se muestra"></div>
         <div class="fl"><label>Datos clave (opcional, salen grandes al lado)</label><div class="cx-ed">${[0, 1, 2].map((k) => `<input data-ctxd="${k}|n" value="${esc(P.contexto_datos?.[k]?.n || "")}" placeholder="11" aria-label="Número ${k + 1}"><input data-ctxd="${k}|t" value="${esc(P.contexto_datos?.[k]?.t || "")}" placeholder="Qué es ese número" aria-label="Qué es el número ${k + 1}">`).join("")}</div></div></div>`)}
       ${grupo("Portada de la presentación", `<div class="port-opc">${opcPortada.map((md) => `<button type="button" data-portada="${md.clave}" data-ptipo="${md.tipo}" class="${P.portada?.clave === md.clave ? "on" : ""}" title="${esc(md.de || "")}">${miniHTML(md)}</button>`).join("")}<label class="port-sub">${icon("mas", 16)} Subir<input type="file" id="portfile" accept="image/*,video/*" hidden></label></div>`)}</div>`; };
-  // María: lo que hace con los leads de esta campaña y cómo es la llamada. Sale en la presentación (antes de Test María).
-  const mariaSec = () => { const R = P.maria || {};
-    // 9-dic (Mejora 2.0): «flujos» pasó a «casos» (caso → qué se hace). Los viejos se convierten al abrir la sección.
-    if (!R.casos?.length && R.flujos?.length) { R.casos = casosMaria(R); delete R.flujos; P.maria = R; }
-    const ta = (k, filas, ph) => `<textarea data-mr="${k}" rows="${filas}" placeholder="${esc(ph)}">${esc(R[k] || "")}</textarea>`;
-    const lista = (k, cols, vacio) => `<div class="mr-l">${(R[k] || []).map((x, i) => `<div class="mr-f">${cols.map(([c, ph, filas, ops]) => ops ? `<select data-mrl="${k}|${i}|${c}" aria-label="${esc(ph)}">${ops.map(([v, t]) => `<option value="${v}" ${String(x[c] ?? "") === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : filas ? `<textarea data-mrl="${k}|${i}|${c}" rows="${filas}" placeholder="${esc(ph)}">${esc(x[c] || "")}</textarea>` : `<input data-mrl="${k}|${i}|${c}" value="${esc(x[c] || "")}" placeholder="${esc(ph)}">`).join("")}<div class="mr-acc"><button class="btn sm ghost ic" data-mrmov="${k}|${i}|-1" title="Subir" aria-label="Subir" ${i ? "" : "disabled"}>${icon("subir", 14)}</button><button class="btn sm ghost ic" data-mrmov="${k}|${i}|1" title="Bajar" aria-label="Bajar" ${i < R[k].length - 1 ? "" : "disabled"}>${icon("bajar", 14)}</button><button class="btn sm ghost ic" data-mrdel="${k}|${i}" title="Quitar" aria-label="Quitar">${icon("basura", 14)}</button></div></div>`).join("") || `<p class="small muted">${vacio}</p>`}
-      <button class="btn sm" data-mradd="${k}" style="justify-self:start">${icon("mas", 14)} Agregar</button></div>`;
-    return `<div class="grps">
-      ${grupo("Objetivo", `<div class="form"><div class="fl"><label>Qué cuenta como éxito</label>${ta("objetivo", 4, "La primera línea es el objetivo principal; las siguientes, lo que hace después.")}</div></div>`)}
-      ${grupo("Cómo habla", `<div class="form"><div class="fl"><label>Una regla por línea</label>${ta("voz", 8, "Directa, segura y con chispa…")}</div></div>`)}
-      ${grupo("Qué se hace con cada lead", lista("casos", [["caso", "Caso (ej.: Envió el formulario)"], ["accion", "Qué se hace (directo: canal, cuándo y cuántas veces)", 2]], "Sin casos todavía."))}
-      ${grupo("Estructura de llamada", lista("llamada", [["t", "Fase (ej.: 1 · Confirmar con quién habla)"], ["objetivo", "Objetivo de la fase", 2], ["d", "Qué se hace (sin frases de ejemplo)", 2], ["ejemplo", "Cómo lo dice María (una frase de ejemplo)", 2]], "Sin fases todavía."))}
-      ${grupo("Recorrido del lead", `<p class="small muted" style="margin:0 0 12px">Del anuncio a la reunión: las etapas del camino principal y, en cada una, adónde va el lead en cada caso. Sale en la presentación antes del resumen de creativos.${R.camino?.length ? "" : " Ahora se arma solo desde el destino de la campaña."}</p>
-        ${R.camino?.length ? "" : `<button class="btn sm" data-mrrec style="margin-bottom:14px">Armar desde la campaña para editarlo</button>`}
-        <div class="small muted" style="margin:4px 0 8px;font-weight:600">Camino</div>${lista("camino", [["t", "Etapa (ej.: Landing)"], ["d", "Qué pasa en esta etapa", 2]], "Sin etapas propias.")}
-        <div class="small muted" style="margin:18px 0 8px;font-weight:600">Ramas</div>${lista("ramas", [["desde", "En la etapa", 0, (R.camino || []).map((c, j) => [j, `${j + 1} · ${c.t || "Etapa"}`])], ["cuando", "Si… (ej.: No contesta)"], ["va", "Adónde va o qué se hace", 2]], "Sin ramas propias.")}`)}
-      ${grupo("Objeciones", lista("objeciones", [["t", "El cliente dice…"], ["d", "María responde…", 2]], "Sin objeciones todavía."))}</div>`; };
   const revision = () => `<div class="grid2"><div class="card"><div class="cardhead"><h3>Comentarios</h3><span class="hint">de gerencia y del equipo</span></div><div style="padding:0 var(--s5) var(--s5);display:grid;gap:var(--s3)">
       ${comentarios.map((c) => `<div class="com ${c.resuelto ? "res" : ""}"><div class="hd2"><b>${esc(c.por)}</b><span>${c.rol === "gerencia" ? "gerencia" : "equipo"}</span>${c.pieza ? `<span>· ${esc(P.piezas.find((p) => p.id === c.pieza)?.nombre || "pieza")}</span>` : ""}<span style="margin-left:auto">${hace(c.en)}</span><button class="btn sm ghost" data-res="${c.id}">${c.resuelto ? "Reabrir" : "Resuelto"}</button></div><p>${esc(c.texto)}</p></div>`).join("") || `<p class="muted small">Sin comentarios todavía.</p>`}
       <div class="fl"><textarea id="ncom" rows="2" placeholder="Comentario interno…"></textarea></div><button class="btn sm" id="addcom" style="justify-self:start">Comentar</button></div></div>
@@ -200,7 +183,7 @@ export async function editor({ S, M, args, api, nav, render }) {
   const grillaPiezas = () => `<div class="pz-grilla">${P.piezas.map((p, i) => { const md = (p.medios || []).find((x) => x.ratio === "9:16") || (p.medios || [])[0]; const ok = revisar({ titulo: "x", piezas: [p] }).length === 0;
       return `<button class="pzc" data-pz="${p.id}"><span class="pzc-m">${md ? miniHTML(md) : `<i>${i + 1}</i>`}</span><b>${esc(p.nombre || `Pieza ${i + 1}`)}</b><small>${{ video: "Video", estatico: "Estático", carrusel: "Carrusel" }[p.formato]} · <span class="chk ${ok ? "ok" : "warn"}">${ok ? "lista" : "incompleta"}</span></small></button>`; }).join("")}
       <button class="pzc nueva" id="addpz"><span class="pzc-m">${icon("mas", 26)}</span><b>Agregar pieza</b></button></div>`;
-  const cuerpo = tabPlan === "publicacion" ? tecnica() : tabPlan === "revision" ? revision() : tabPlan === "maria" ? mariaSec() : tabPlan === "piezas" ? (piezaAbierta && pz ? htmlPieza(pz) : grillaPiezas()) : campanaSec();
+  const cuerpo = tabPlan === "publicacion" ? tecnica() : tabPlan === "revision" ? revision() : tabPlan === "piezas" ? (piezaAbierta && pz ? htmlPieza(pz) : grillaPiezas()) : campanaSec();
   const html = `<div class="plan-top"><div class="plan-cab"><div><h1>${esc(P.titulo || "Plan sin título")}</h1><div class="sub">${esc(m.nombreServicio(M, P.servicio))} · ${P.lanzamiento ? "lanza " + fecha(P.lanzamiento, true) : "sin fecha"} · <span id="guardado">guardado ${hace(doc.actualizado)}</span></div></div>
       <div class="acts"><button class="btn" id="ver">${icon("presentar", 16)} Presentación</button><button class="btn pri" id="enviar">${icon("enlace", 16)} Enviar a gerencia</button><button class="btn ghost ic" id="mas" title="Más opciones">${icon("ajustes", 16)}</button></div></div>
     <div class="plan-fase">${fases}${doc.estado === "cambios" ? `<span class="pill warn">Gerencia pidió cambios</span>` : ""}${pend.length ? `<span class="pill">${icon("ia", 13)} ${pend.length} sugerencia${pend.length === 1 ? "" : "s"} de la IA</span>` : ""}</div>
@@ -229,16 +212,6 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelectorAll("[data-plan]").forEach((i) => i.addEventListener("input", () => { P[i.dataset.plan] = i.value; cambio(); }));
     el.querySelectorAll("[data-ctxc]").forEach((i) => i.addEventListener("input", () => { const [k, c] = i.dataset.ctxc.split("|"); P.contexto_cards ||= []; while (P.contexto_cards.length <= +k) P.contexto_cards.push({}); P.contexto_cards[+k] ||= {}; P.contexto_cards[+k][c] = i.value; cambio(); }));
     el.querySelectorAll("[data-ctxd]").forEach((i) => i.addEventListener("input", () => { const [k, c] = i.dataset.ctxd.split("|"); P.contexto_datos ||= []; while (P.contexto_datos.length <= +k) P.contexto_datos.push({}); P.contexto_datos[+k][c] = i.value; cambio(); }));
-    el.querySelectorAll("[data-mr]").forEach((t) => t.addEventListener("input", () => { P.maria ||= {}; P.maria[t.dataset.mr] = t.value; cambio(); }));
-    const alto = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };   // los textos de María crecen con lo escrito
-    el.querySelectorAll(".mr-f textarea, textarea[data-mr]").forEach((t) => { alto(t); t.addEventListener("input", () => alto(t)); });
-    el.querySelectorAll("[data-mrl]").forEach((t) => t.addEventListener("input", () => { const [k, i, c] = t.dataset.mrl.split("|"); P.maria[k][+i][c] = t.value; cambio(); }));
-    el.querySelector("[data-mrrec]")?.addEventListener("click", async () => { const r = recorridoDe(P); P.maria ||= {}; P.maria.camino = r.camino.map((x) => ({ ...x })); P.maria.ramas = r.ramas.map((x) => ({ ...x })); await guardar(); render(); });
-    el.querySelectorAll("[data-mradd]").forEach((b) => (b.onclick = async () => { P.maria ||= {}; (P.maria[b.dataset.mradd] ||= []).push({}); await guardar(); render(); }));
-    // Ordenar (7-dic): si los títulos van numerados («3 · Contexto»), se renumeran solos al mover, agregar o quitar
-    const renum = (k) => { const L = P.maria[k] || []; if (L.some((x) => /^\d+[a-z]?\s*·\s*/.test(x.t || ""))) L.forEach((x, j) => { if (/^\d+[a-z]?\s*·\s*/.test(x.t || "")) x.t = x.t.replace(/^\d+[a-z]?\s*·\s*/, `${j + 1} · `); }); };
-    el.querySelectorAll("[data-mrdel]").forEach((b) => (b.onclick = async () => { const [k, i] = b.dataset.mrdel.split("|"); P.maria[k].splice(+i, 1); renum(k); await guardar(); render(); }));
-    el.querySelectorAll("[data-mrmov]").forEach((b) => (b.onclick = async () => { const [k, i, d] = b.dataset.mrmov.split("|"), L = P.maria[k], a = +i, z = a + +d; if (z < 0 || z >= L.length) return; [L[a], L[z]] = [L[z], L[a]]; renum(k); await guardar(); render(); }));
     el.querySelectorAll("[data-tec]").forEach((i) => i.addEventListener("input", () => { P.tecnica ||= {}; P.tecnica[i.dataset.tec] = i.value; cambio(); }));
     el.querySelectorAll("[data-ubi]").forEach((c) => c.addEventListener("change", () => { P.tecnica ||= {}; P.tecnica.ubic = [...el.querySelectorAll("[data-ubi]:checked")].map((x) => x.dataset.ubi); c.parentElement.classList.toggle("on", c.checked); cambio(); }));
     el.querySelectorAll("[data-portada]").forEach((b) => (b.onclick = async () => { P.portada = P.portada?.clave === b.dataset.portada ? null : { clave: b.dataset.portada, tipo: b.dataset.ptipo }; await guardar(); render(); }));

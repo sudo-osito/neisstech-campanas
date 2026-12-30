@@ -5,8 +5,6 @@ import { medioURL, miniURL, topHooks, puntaje, verZonas, ubicacionesPlan } from 
 import { slidesInforme } from "./v-informes.js";
 import { simulado, zonasHTML, zonasDoble, medioHTML, conectarVideos, UBIC } from "./afiche.js";
 import { logo } from "./logos-redes.js";
-import { slideFlujo } from "./flujo-mapa.js";
-import { precargarFlujo } from "./flujo-diagrama.js";
 
 const API = "https://neisstech-campanas-api.maxpino.workers.dev";
 const FMT = { video: "Video", estatico: "Estático", carrusel: "Carrusel" };
@@ -48,18 +46,8 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
 
   // 30-dic: un destino web sin URL no se presenta (salía un celular vacío con "Falta la URL"); al editar sí aparece, para completarlo
   if (P.tecnica?.url || (P.tecnica?.destino && (EDITA || /whats/i.test(P.tecnica.destino)))) out.push(slideDestino(P, piezas, api));
-  // 17-dic (Max): la llamada va como embudo dentro del plan de María y "Si el cliente dice" no va en la presentación
-  if (mariaVisible(P)) out.push(slideMariaPlan(P), slideMariaCasos(P));
-  // 24-dic: P.sin_maria = campaña sin Nexor (IA Cam: el lead va al banco del ARM o compra en la tienda); sin lámina de María ni su flujo
-  if (api && piezas.length && !P.sin_maria) out.push(slideMaria(P, piezas, api));
-  // 9-dic (Max): el flujo se ve como un lienzo explorable de todo lo que funciona hoy (reemplaza al embudo).
-  if (api && !P.sin_maria) precargarFlujo(api, P);
-  if (!P.sin_maria && (piezas.length || EDITA)) {
-    const optsF = { api, llamar: (caso) => pedirLlamada(P, piezas, api, caso), anuncios: piezas.map((p) => { const m = mediosDe(p)[0]; return { nombre: p.nombre || p.titulo || "", img: m ? m.poster || m.mini || m.src : "", video: m?.tipo === "video" ? m.src : "", tipo: m?.tipo === "video" ? "Video" : "Estático" }; }) };
-    // 18-dic: la lámina del flujo se arma al mostrarla, así usa el flujo ya precargado y no espera
-    let cur = null; const mk = () => (cur = slideFlujo(P, optsF));
-    out.push({ get html() { return mk().html; }, set html(_) {}, wire: (el, ctx) => (cur || mk()).wire?.(el, ctx), flujo: true });
-  }
+  // 30-dic (Max): sin María. Los leads llegan a NeissCloser y los llaman los comerciales
+  if (conLeads(P) && (piezas.length || EDITA)) out.push({ html: slideNC1(P, piezas) }, { html: slideNC2(P) });
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = (e) => { if (e.target.closest("[contenteditable], details")) return; ir(destinos[+f.dataset.ir]); }));
   // 17-dic (Max): desde cada pieza (y sus textos) un botón vuelve al resumen con todos los creativos
@@ -315,70 +303,36 @@ function formularioHTML(f) {
     ${f.gracias ? `<div class="lf-ty"><b>${esc(f.gracias.titulo || "")}</b><p>${esc(f.gracias.texto || "")}</p></div>` : ""}</div>`;
 }
 
-// Probar el recorrido completo: María llama a Max como si fuera un lead nuevo que llegó por el anuncio elegido.
-const FLUJO_DE = { hovmand: "Hovmand", safetygate: "Safety Gate", pintura: "Pintura", hologramas: "Hologramas" };
-// Test María (Mejora 2.0, 9-dic, Max): solo un botón. Entra como lo haría un lead real de esta campaña (por la landing si la
-// campaña tiene landing; si no, directo al flujo del producto) desde la primera pieza. El número se puede cambiar con un clic
-// y queda guardado en este navegador; por defecto, el de Max.
-const TEL_MAX = "+56998029260";
-const telBonito = (t) => t.replace(/^\+569(\d{4})(\d{4})$/, "+56 9 $1 $2");
-// La llamada de prueba (la usan Test María y el lienzo del flujo). Entra como lo haría un lead real de esta campaña: por la
-// landing si la campaña tiene landing; si no, directo al flujo del producto. Devuelve { cancelado } si la persona no confirma.
-let FLUJOS_M = null;
-const flujosMaria = async (api) => (FLUJOS_M ||= (await api("/maria/flujos")).flujos || []);
-const flujoPara = (P, f) => { const landing = /landing/i.test(P.tecnica?.destino || "Landing") && P.tecnica?.url; return (landing && f.find((x) => x.general)) || f.find((x) => x.nombre === "Directo a " + FLUJO_DE[P.servicio]) || f.find((x) => x.general); };
-const telGuardado = () => { try { return localStorage.getItem("nt-mk-tel-maria") || TEL_MAX; } catch { return TEL_MAX; } };
-async function pedirLlamada(P, piezas, api, caso = "formulario") {
-  const fl = flujoPara(P, await flujosMaria(api)); if (!fl) return { error: "No encontré el flujo de María para esta campaña." };
-  const p = piezas[0], tel = telGuardado(), esMax = tel === TEL_MAX;
-  let nombre = "";
-  if (!esMax) { try { nombre = localStorage.getItem("nt-mk-nom-" + tel) || ""; } catch {} nombre = prompt("¿Cómo se llama la persona que va a contestar?", nombre) || ""; if (!nombre.trim()) return { cancelado: true }; try { localStorage.setItem("nt-mk-nom-" + tel, nombre.trim()); } catch {} }
-  if (!confirm(`María va a llamar ahora al ${telBonito(tel)}. ¿Sigo?`)) return { cancelado: true };
-  const cuerpo = { flujo: fl.id, tel, nombre, servicio: P.servicio || "", campana: P.tecnica?.nombre_meta || P.titulo || "", conjunto: (P.tecnica?.conjuntos || "").split(" · ")[0], anuncio: p?.nombre || "", landing: P.tecnica?.url || "", caso };
-  const r = await api("/maria/probar", { method: "POST", body: cuerpo });
-  if (!r.crear) return r;
-  if (!confirm(`El ${telBonito(tel)} no está en Nexor. Crear el contacto de prueba cuesta cerca de US$1 (una sola vez). ¿Lo creo y llamo?`)) return { cancelado: true };
-  return api("/maria/probar", { method: "POST", body: { ...cuerpo, crear: true } });
+// ── NeissCloser (30-dic, Max): "quitar TODO lo de María… los leads llegan al NeissCaller, donde los comerciales se encargan de
+// atenderlos y llamarlos". Dos láminas iguales para todas las campañas que traen leads: por dónde pasa el lead y cómo lo atiende el
+// comercial. Las pantallas (img/nc) son las reales de la app, con datos neutros; las reglas salen de app-crm/docs/CARTAS.md.
+// Las campañas de tienda no la muestran (la persona compra, no hay a quién llamar) ni las que van directo a su vendedor.
+const conLeads = (P) => { const d = String(P.tecnica?.destino || ""); return P.sin_flujo !== true && !/tienda|producto en|ya lo atiende/i.test(d); };
+const EQUIPO_NC = [["ceci", "Ceci"], ["bastian", "Bastián"], ["felix", "Félix"], ["cesar", "César"]];
+const flechaNC = `<i class="nc-fl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i>`;
+const icoNC = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICO_NC = { reunion: '<rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 11 7-4v10l-7-4z"/>', visita: '<path d="M12 22s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12Z"/><circle cx="12" cy="10" r="2.6"/>', cotiza: '<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v6h5M9 13h6M9 17h6"/>', wa: '<path d="M21 12a9 9 0 0 1-13.3 7.9L3 21l1.2-4.5A9 9 0 1 1 21 12Z"/>' };
+function slideNC1(P, piezas) {
+  const dest = String(P.tecnica?.destino || "Landing (sitio web)"), form = /formulario/i.test(dest), web = /landing|p[aá]gina|sitio/i.test(dest), wa = /whats/i.test(dest);
+  const host = String(P.tecnica?.url || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+  const fotos = piezas.map((p) => mediosDe(p).find((x) => x.ratio === "4:5") || mediosDe(p)[0]).filter(Boolean).slice(0, 3);
+  const campos = ["Nombre", "Empresa", "Teléfono", "Correo"].map((t) => `<span>${t}</span>`).join("");
+  const datos = wa && !web ? `<div class="nc-wa">${icoNC(ICO_NC.wa)}</div>` : `<div class="nc-form">${host && !form ? `<em>${esc(host)}</em>` : ""}${campos}<b>Enviar</b></div>`;
+  const paso = (k, t, d, vista) => `<div class="nc-p" style="--i:${k}"><div class="nc-v">${vista}</div><div class="nc-t"><i>${k + 1}</i><b>${t}</b></div><p>${d}</p></div>`;
+  return `<div class="sl nc nc-a">${hdr(P.titulo, "NeissCloser")}<div class="nc-g"><h2 class="nc-h">Cada lead llega a NeissCloser y lo llama un comercial</h2>
+    <div class="nc-row">${paso(0, "Ve el anuncio", "En Instagram o Facebook.", `<div class="nc-fotos n${fotos.length}">${fotos.map((m2) => `<img src="${m2.mini}" alt="">`).join("") || icon("play", 40)}</div>`)}${flechaNC}
+      ${paso(1, wa && !web ? "Escribe por WhatsApp" : "Deja sus datos", form ? "En el formulario, sin salir de la red." : wa && web ? "En la página, o escribe por WhatsApp." : wa ? "El chat se abre desde el anuncio." : "En la página de la campaña.", datos)}${flechaNC}
+      ${paso(2, "Entra a NeissCloser", "Con su campaña, el anuncio que vio y lo que busca.", `<div class="nc-app"><img src="img/nc/app.png" alt=""><strong>NeissCloser</strong><span>Banco de leads</span><u>Lead nuevo</u></div>`)}${flechaNC}
+      ${paso(3, "Lo llama un comercial", "Cada lead se asigna a una persona del equipo.", `<div class="nc-eq">${EQUIPO_NC.map(([a, t]) => `<figure><img src="img/nc/${a}.webp" alt=""><figcaption>${t}</figcaption></figure>`).join("")}</div>`)}</div>
+    <div class="nc-sale"><span>De la llamada sale</span>${[["reunion", "Reunión online", "#056CF2"], ["visita", "Visita técnica", "#0B7285"], ["cotiza", "Cotización", "#6741D9"]].map(([k, t, c]) => `<div style="background:${c}">${icoNC(ICO_NC[k])}<b>${t}</b></div>`).join("")}</div></div></div>`;
 }
-function slideMaria(P, piezas, api) {
-  const est = { flujos: null, enviando: false, res: null, editando: false, caso: "formulario" };
-  // 9-dic (Max): probar a María en cada caso del recorrido (María llama a cumplir su objetivo en ese caso).
-  // 9-dic (Max: "más limpio y estructurado"): los casos van agrupados por momento del recorrido y cada uno dice cuándo pasa.
-  // Días siguientes y remarketing no son lo mismo: en el primero María sigue llamando; en el segundo ya terminaron las llamadas.
-  const GRUPOS = [["Primer contacto", [["formulario", "Envió el formulario", "Recién dejó sus datos: María lo llama al tiro."], ["abandono", "Dejó el formulario a medias", "Alcanzó a dejar su teléfono y se fue."]]],
-    ["Seguimiento", [["dias", "Sigue sin contestar", "Va en los días siguientes: María lo vuelve a llamar, uno por día."], ["remarketing", "Terminaron las llamadas", "Pasó a remarketing: María lo retoma después de días sin respuesta."]]],
-    ["Reunión", [["cancelo", "Canceló la reunión", "La canceló y nadie lo retomó: María lo llama para entender qué pasó y dejar otra fecha."], ["no_show", "No llegó a la reunión", "María lo llama para saber qué pasó y ofrecerle otro horario."]]]];
-  const html = `<div class="sl maria3 solo">${hdr(P.titulo, "María")}<div class="m3"><div class="mp-k">Test María</div><div class="m3-b"><div class="m3-c"></div><div class="m3-cs"></div></div></div></div>`;
-  const wire = async (sl) => {
-    const c = sl.querySelector(".m3-c"), cs = sl.querySelector(".m3-cs");
-    const flujo = () => flujoPara(P, est.flujos || []);
-    const pinta = () => {
-      const tel = telGuardado();
-      // 16-dic (Max): sin la lista de casos; solo el número y "Llámame" al medio (María llama como a un lead recién llegado)
-      cs.innerHTML = "";
-      c.innerHTML = `<p class="m3-q">María llama a</p>
-        ${est.editando ? `<form class="m3-tel-f"><input class="m3-tel-i" value="${esc(telBonito(tel))}" inputmode="tel" aria-label="Número al que llama María"><button class="m3-ok">Listo</button></form>` : `<button class="m3-tel" title="Cambiar el número">${esc(telBonito(tel))}<span>${icon("editar", 18)}</span></button>`}
-        <button class="m3-go" ${est.enviando || !flujo() ? "disabled" : ""}>${est.enviando ? "Pidiendo la llamada…" : `${icon("fono", 22)} Llámame`}</button>
-        ${est.res ? `<div class="m3-res ${est.res.ok ? "ok" : "mal"}">${est.res.ok ? "María está llamando." : esc(est.res.error)}</div>` : ""}
-        ${tel !== TEL_MAX && !est.editando ? `<button class="m3-def">Volver al número de Max</button>` : ""}`;
-      const fTel = c.querySelector(".m3-tel-f");
-      c.querySelector(".m3-tel")?.addEventListener("click", (e) => { e.stopPropagation(); est.editando = true; est.res = null; pinta(); const i = c.querySelector(".m3-tel-i"); i.focus(); i.select(); });
-      fTel?.addEventListener("submit", (e) => { e.preventDefault(); e.stopPropagation(); const d = fTel.querySelector("input").value.replace(/\D/g, ""); const x = d.startsWith("569") ? d : d.length === 9 && d.startsWith("9") ? "56" + d : "";
-        if (!/^569\d{8}$/.test(x)) { est.res = { error: "Tiene que ser un celular de Chile: +56 9 y 8 dígitos." }; est.editando = false; pinta(); return; }
-        try { localStorage.setItem("nt-mk-tel-maria", "+" + x); } catch {} est.editando = false; est.res = null; pinta(); });
-      fTel?.querySelector("input").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { est.editando = false; pinta(); } });
-      cs.querySelectorAll(".m3-caso").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); est.caso = b.dataset.caso; est.res = null; pinta(); }));
-      c.querySelector(".m3-def")?.addEventListener("click", (e) => { e.stopPropagation(); try { localStorage.removeItem("nt-mk-tel-maria"); } catch {} est.res = null; pinta(); });
-      c.querySelector(".m3-go").onclick = async (e) => {
-        e.stopPropagation(); est.enviando = true; est.res = null; pinta();
-        const r = await pedirLlamada(P, piezas, api, est.caso).catch((er) => ({ error: er.message }));
-        est.enviando = false; est.res = r?.cancelado ? null : r; pinta();
-      };
-    };
-    pinta();
-    if (!est.flujos) { try { est.flujos = await flujosMaria(api); } catch (e) { est.flujos = []; est.res = { error: e.message }; } pinta(); }
-  };
-  return { html, wire };
+function slideNC2(P) {
+  const tel = (img, k, t, d) => `<div class="nc-tel" style="--i:${k}"><div class="nc-t"><i>${k + 1}</i><b>${t}</b></div><p>${d}</p><div class="nc-ip">${iphoneHTML(`<img src="img/nc/${img}.webp" alt="">`)}</div></div>`;
+  const intentos = [["El primer día", "Cuando recibe el lead"], ["2 horas después", ""], ["2 días hábiles después", ""], ["3 días hábiles después", ""], ["6 días después", "Último intento y se cierra"]];
+  return `<div class="sl nc nc-b">${hdr(P.titulo, "NeissCloser")}<div class="nc-g2"><div class="nc-izq"><h2 class="nc-h">Así atiende el comercial cada lead</h2>
+      <div class="nc-k">Si no contesta, lo intenta 5 veces</div><ol class="nc-int">${intentos.map(([t, d], k) => `<li style="--i:${k}"><i>${k + 1}</i><div><b>${t}</b>${d ? `<span>${d}</span>` : ""}</div></li>`).join("")}</ol>
+      <p class="nc-pie">Cada intento lleva llamada, WhatsApp y correo.</p></div>
+    ${tel("llamar", 0, "Lo llama", "Desde su celular, con los datos a la vista.")}${tel("resultado", 1, "Marca cómo le fue", "Agenda ahí mismo la reunión o la visita.")}${tel("aviso", 2, "Le escribe", "WhatsApp listo para enviar. El correo sale solo.")}</div></div>`;
 }
 
 // Textos que corre la pieza (5/5/5 de Meta) y el guion, si es video
@@ -424,119 +378,6 @@ function slideTextos(p, i, total, P) {
         <div class="tx4-2">${tit.length || EDITA ? `<div><div class="tx4-k">Titulares</div>${lista("titulos", tit)}</div>` : ""}${des.length || EDITA ? `<div><div class="tx4-k">Descripciones</div>${lista("descripciones", des)}</div>` : ""}</div></section>
       <aside class="tx-postw">${cu.map(post).join("")}</aside>
     </div></div>`;
-}
-
-// ── María (Mejora 2.0, 9-dic, Max): tres láminas. El plan (objetivo y cómo habla), qué se hace con cada lead (caso → qué se
-// hace, directo y sin vueltas) y la estructura de la llamada (9-dic, Max: en vez de para qué sirve, un ejemplo de lo que dice María; cada fase con su objetivo, qué se hace y el ejemplo; sin
-// frases de ejemplo). Vive en P.maria y se edita en la sección María del plan o con «Editar textos».
-const mariaVisible = (P) => EDITA || !!(P.maria && (P.maria.objetivo || P.maria.llamada?.length || P.maria.casos?.length));
-const lineas = (t) => String(t || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
-// Los planes viejos tenían «flujos» ({t, cuando, d}); se leen como casos hasta que alguien los reescriba
-export const casosMaria = (R = {}) => R.casos?.length ? R.casos : (R.flujos || []).map((f) => ({ caso: f.t || "", accion: [f.cuando, f.d].filter(Boolean).join(". ") }));
-// 17-dic (Max): el objetivo es algo concreto (p. ej. "Agendar reunión"), las reglas de cómo habla son simples y la estructura de
-// llamada va en esta misma lámina como un embudo visual con un ícono por fase.
-const ICO_FASE = [
-  [/confirm|con qui[eé]n|nombre/i, '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>'],
-  [/presenta|motivo|saluda/i, '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>'],
-  [/entiende|caso|pregunta|necesita/i, '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12Z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/>'],
-  [/propone|reuni[oó]n/i, '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
-  [/agenda|ficha|reserva|correo/i, '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>'],
-  [/despide|cierra|corto/i, '<path d="M7 11V7a2 2 0 0 1 4 0v3M11 10V5a2 2 0 0 1 4 0v5M15 10V7a2 2 0 0 1 4 0v7a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.5L3 14a2 2 0 0 1 3.4-2Z"/>'],
-];
-const icoFase = (t, k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(ICO_FASE.find(([re]) => re.test(t || "")) || ICO_FASE[k % ICO_FASE.length])[1]}</svg>`;
-function slideMariaPlan(P) {
-  const R = P.maria || {}, voz = lineas(R.voz), ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [], nL = ll.length;
-  // 18-dic (Max): más visual y al medio. Arriba el título con el objetivo; abajo dos columnas alineadas: cómo habla y el embudo de la llamada
-  const COL = ["#0B3D91", "#0A4DB8", "#0A5FDC", "#0A6CF0", "#2A80F2", "#3D8BF7", "#4F96F5"];
-  const embudo = ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k);
-    return `<div class="mf3-f" style="--i:${k};--c:${COL[Math.round((k * (COL.length - 1)) / Math.max(1, nL - 1))]}"><span class="mf-i">${icoFase(ti, k)}</span>
-      <div class="mf-tx"><b><em>${esc(nu)}</em>${ed(`maria.llamada.${k}.t`, x.t, esc(ti), { tag: "span", ph: "Fase" })}</b>${ed(`maria.llamada.${k}.d`, x.d, `<small>${esc(x.d || "")}</small>`, { tag: "small", multi: true, ph: "Qué se hace" })}</div></div>`; }).join("");
-  return { html: `<div class="sl mp mp4">${hdr(P.titulo, "María")}<div class="mp4-g">
-    <div class="mp4-top"><div class="mp-k">El plan de María</div><div class="mp4-obj"><span>Objetivo</span>${ed("maria.objetivo", R.objetivo, `<b>${esc(lineas(R.objetivo)[0] || "")}</b>`, { multi: true, ph: "El objetivo, concreto: p. ej. Agendar reunión" })}</div></div>
-    <div class="mp4-row"><div class="mp4-card"><div class="mp-t">Cómo habla</div>${ed("maria.voz", R.voz, `<ul class="mp3-voz">${voz.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`, { multi: true, cls: "mp3-voz", ph: "Una regla simple por línea" })}</div>
-      <div class="mp4-card"><div class="mp-t">Estructura de llamada</div><div class="mf3" style="--n:${nL}">${embudo}</div></div></div></div></div>`, wire: (sl) => encajar(sl.querySelector(".mp4-g")) };
-}
-function slideMariaCasos(P) {
-  const R = P.maria || {}, cs = casosMaria(R).length ? casosMaria(R) : EDITA ? [{}] : [];
-  const fuente = R.casos?.length || !R.flujos?.length ? "casos" : null;   // con datos viejos, «Editar textos» no escribe encima: se pasa a casos en el editor
-  const c = (k, campo, v, tag, ph) => fuente ? ed(`maria.casos.${k}.${campo}`, v, `<${tag}>${esc(v)}</${tag}>`, { tag, ph }) : `<${tag}>${esc(v)}</${tag}>`;
-  return { html: `<div class="sl mp mc">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">Qué se hace con cada lead</div>
-      <div class="mc-tab"><div class="mc-h"><span>Caso</span><span>Qué se hace</span></div>${cs.map((x, k) => `<div class="mc-f">${c(k, "caso", x.caso, "b", "Caso")}${c(k, "accion", x.accion, "p", "Qué se hace")}</div>`).join("")}</div></div></div></div>`,
-    wire: (sl) => encajar(sl.querySelector(".mp-g")) };
-}
-// Si el texto no cabe, se achica la letra (hasta 62 %) en vez de cortarse: lo que escribe el equipo puede crecer.
-const encajar = (el) => { if (!el) return; let k = 1; el.style.setProperty("--k", k); while (el.scrollHeight > el.clientHeight + 1 && k > 0.62) { k -= 0.03; el.style.setProperty("--k", k); } };
-// El número de cada paso sale del título si lo trae («1b · Si contesta otra persona»); si no, es el orden.
-const numPaso = (t, k) => { const m2 = String(t || "").match(/^\s*(\d+[a-z]?)\s*[·.)\-–]\s*(.+)$/i); return m2 ? [m2[1], m2[2]] : [String(k + 1), t || ""]; };
-// 16-dic: las columnas Objetivo y Cómo lo dice María se muestran solo si alguna fase las tiene (o al editar); el entrenamiento nuevo
-// de María trae fase y qué se hace, sin frases de guion
-function slideMariaLlamada(P) {
-  const R = P.maria || {}, ll = R.llamada?.length ? R.llamada : EDITA ? [{}] : [];
-  const conObj = EDITA || ll.some((x) => String(x.objetivo || "").trim()), conEj = EDITA || ll.some((x) => String(x.ejemplo || "").trim());
-  const cols = ["300px", conObj && "1fr", "1.25fr", conEj && "1fr"].filter(Boolean).join(" ");
-  return { html: `<div class="sl mp ml2">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">Estructura de llamada</div>
-      <div class="ml2-tab" style="--cols:${cols}"><div class="ml2-h"><span>Fase</span>${conObj ? "<span>Objetivo</span>" : ""}<span>Qué se hace</span>${conEj ? "<span>Cómo lo dice María</span>" : ""}</div>
-      ${ll.map((x, k) => { const [nu, ti] = numPaso(x.t, k); return `<div class="ml2-f"><div class="ml2-fase"><i>${esc(nu)}</i>${ed(`maria.llamada.${k}.t`, x.t, `<b>${esc(ti)}</b>`, { tag: "b", ph: "Fase" })}</div>
-        ${conObj ? ed(`maria.llamada.${k}.objetivo`, x.objetivo, `<p class="ml2-obj">${esc(x.objetivo || "")}</p>`, { tag: "p", multi: true, cls: "ml2-obj", ph: "Objetivo" }) : ""}
-        ${ed(`maria.llamada.${k}.d`, x.d, `<p>${esc(x.d || "")}</p>`, { tag: "p", multi: true, ph: "Qué se hace" })}
-        ${conEj ? ed(`maria.llamada.${k}.ejemplo`, x.ejemplo, `<p class="ml2-ej">${esc(x.ejemplo || "")}</p>`, { tag: "p", multi: true, cls: "ml2-ej", ph: "Ejemplo de lo que dice María" }) : ""}</div>`; }).join("")}</div></div></div></div>`,
-    wire: (sl) => encajar(sl.querySelector(".mp-g")) };
-}
-function slideMariaObjeciones(P) {
-  const R = P.maria || {}, ob = R.objeciones?.length ? R.objeciones : EDITA ? [{}] : [];
-  return { html: `<div class="sl mp ml">${hdr(P.titulo, "María")}<div class="mp-g uno"><div class="mp-izq"><div class="mp-k">Si el cliente dice</div>
-      <div class="ml-ob">${ob.map((x, k) => `<div>${ed(`maria.objeciones.${k}.t`, x.t, `<b>${esc(x.t)}</b>`, { tag: "b", ph: "Objeción" })}${ed(`maria.objeciones.${k}.d`, x.d, `<p>${esc(x.d)}</p>`, { tag: "p", ph: "Respuesta" })}</div>`).join("")}</div></div></div></div>`,
-    wire: (sl) => encajar(sl.querySelector(".mp-g")) };
-}
-
-// ── Recorrido del lead (Mejora 2.0, 9-dic, Max): de que ve el anuncio a que agenda la reunión, por dónde pasa y adónde va
-// en cada caso. Camino principal de izquierda a derecha y, colgando de cada etapa, las ramas. Animado: las etapas se encienden en
-// orden mientras un punto (el lead) recorre el camino; después aparecen las ramas. Vive en P.maria.camino / P.maria.ramas; si
-// está vacío se arma solo desde el destino de la campaña.
-export function recorridoDe(P, piezas = P.piezas || []) {
-  const R = P.maria || {};
-  if (R.camino?.length) return { camino: R.camino, ramas: R.ramas || [], propio: true };
-  const T = P.tecnica || {}, dest = T.destino || "Landing (sitio web)", ub = String(T.ubicaciones || "");
-  const redes = [/instagram/i.test(ub) && "Instagram", /facebook/i.test(ub) && "Facebook"].filter(Boolean).join(" y ") || "Instagram y Facebook";
-  const n2 = piezas.length, landing = /landing/i.test(dest), form = /formulario/i.test(dest), wa = /whatsapp/i.test(dest);
-  const host = String(T.url || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const camino = [{ t: "Anuncio", d: `${redes}${n2 ? ` · ${n2} ${n2 === 1 ? "pieza" : "piezas"}` : ""}` },
-    ...(landing ? [{ t: "Landing", d: host || "La página de la campaña" }, { t: "Formulario", d: "Deja nombre, empresa, cargo, teléfono y correo" }]
-      : form ? [{ t: "Formulario de Meta", d: "Se abre dentro de Instagram o Facebook, con sus datos ya puestos" }]
-      : wa ? [{ t: "WhatsApp", d: "Escribe directo a Neisstech" }] : []),
-    { t: "María llama", d: "Al tiro, de lunes a viernes de 9 a 19 h" }, { t: "Reunión agendada", d: "Por Google Meet con un ejecutivo comercial" }];
-  const iMaria = camino.length - 2, iForm = landing ? 2 : 1;
-  const ramas = [...(landing || form ? [{ desde: iForm, cuando: "Empieza el formulario y no lo envía", va: "María le escribe por WhatsApp y correo durante 5 días" }] : []),
-    { desde: iMaria, cuando: "No contesta", va: "WhatsApp y correo por 5 días; después, 3 días de remarketing" },
-    { desde: iMaria, cuando: "Dice que no le interesa", va: "Seguimiento pasivo: un WhatsApp por semana, 2 veces" },
-    { desde: camino.length - 1, cuando: "No llega a la reunión", va: "Se le escribe para reagendar" }];
-  return { camino, ramas, propio: false };
-}
-export function slideRecorrido(P, piezas) {
-  // 9-dic (Max): el recorrido se ve como un EMBUDO literal, por fases (bandas que se angostan) y, de cada fase, salen sus ramas hacia el lado.
-  const { camino, ramas, propio } = recorridoDe(P, piezas), nC = camino.length, dur = 0.35 * nC + 0.3;
-  const e = (ruta, v, tag, ph, cls = "") => propio ? ed(ruta, v, `<${tag}${cls ? ` class="${cls}"` : ""}>${esc(v || "")}</${tag}>`, { tag, ph }) : `<${tag}${cls ? ` class="${cls}"` : ""}>${esc(v || "")}</${tag}>`;
-  const ALTO = 640, H = ALTO / nC, CX = 470, W0 = 900, W1 = 520, ancho = (k) => W0 - (W0 - W1) * (k / nC), XR = 960;
-  // 9-dic (Max: «deberían seguir una línea»): todos los textos parten en la misma vertical, dentro del borde de la banda más angosta.
-  const X0 = CX - W1 / 2 + 30, ANCHO_T = W1 - 60;
-  const bandas = camino.map((c, k) => { const wt = ancho(k), wb = ancho(k + 1), d = (wt - wb) / 2, luz = 52 - k * (22 / Math.max(nC - 1, 1));
-    return `<div class="emb-b${k === nC - 1 ? " fin" : ""}" style="--i:${k};left:${CX - wt / 2}px;top:${k * H}px;width:${wt}px;height:${H - 6}px;clip-path:polygon(0 0,100% 0,calc(100% - ${d}px) 100%,${d}px 100%);background:hsl(214 96% ${luz}%)">
-      <div class="emb-t" style="left:${X0 - (CX - wt / 2)}px;width:${ANCHO_T}px"><span class="emb-n">${k + 1}</span><div>${e(`maria.camino.${k}.t`, c.t, "b", "Fase")}${e(`maria.camino.${k}.d`, c.d, "p", "Qué pasa")}</div></div></div>`; }).join("");
-  // Las ramas se apilan a la derecha sin taparse: cada una quiere quedar a la altura de su fase; si choca con la anterior, baja.
-  const lista = ramas.map((r, j) => ({ ...r, j, k: +r.desde })).filter((r) => r.k >= 0 && r.k < nC).sort((a, b) => a.k - b.k || a.j - b.j);
-  let piso = -1e9; const lineas = [];
-  const ramasH = lista.map((r, q) => { const k = r.k, yb = k * H + (H - 6) / 2, xb = CX + (ancho(k) + ancho(k + 1)) / 4 - 6;
-    const alto = 34 + 19 * Math.max(1, Math.ceil(String(r.va || "").length / 56)), top = Math.max(yb - alto / 2, piso + 12); piso = top + alto;
-    const yc = top + alto / 2; lineas.push(`<path data-q="${q}" data-xb="${xb}" data-yb="${yb}" d="M${xb} ${yb} H${XR - 40} L${XR} ${yc}" style="--i:${k};--q:${q}"/>`);
-    return `<div class="emb-r" data-q="${q}" data-yb="${yb}" style="--i:${k};--q:${q};left:${XR}px;top:${top}px">${e(`maria.ramas.${r.j}.cuando`, r.cuando, "em", "Si…")}${e(`maria.ramas.${r.j}.va`, r.va, "p", "Adónde va")}</div>`; }).join("")
-    + `<svg class="emb-s" width="${XR + 2}" height="${ALTO}">${lineas.join("")}</svg>`;
-  return { html: `<div class="sl rc emb">${hdr(P.titulo, "Recorrido")}<div class="rc-w" style="--n:${nC};--dur:${dur}s"><div class="rc-top"><div class="mp-k">Embudo del lead</div><button class="rc-rep" data-rep title="Ver de nuevo">${icon("play", 14)} Ver de nuevo</button></div>
-      <div class="emb-g" style="height:${ALTO}px">${bandas}${ramasH}</div></div></div>`,
-    wire: (sl) => { const b = sl.querySelector("[data-rep]"), w = sl.querySelector(".rc-w"); if (b) b.onclick = (ev) => { ev.stopPropagation(); w.classList.remove("anima"); void w.offsetWidth; w.classList.add("anima"); };
-      // Las ramas se reacomodan con su alto real: cada una lo más cerca de su fase, sin tocarse (12 px) y sin salirse por abajo.
-      const cajas = [...sl.querySelectorAll(".emb-r")]; let piso2 = -1e9; const pos = cajas.map((c) => { const h = c.offsetHeight, t = Math.max(+c.dataset.yb - h / 2, piso2 + 12); piso2 = t + h; return [c, t, h]; });
-      const sobra = Math.max(0, piso2 - ALTO); pos.forEach(([c, t, h]) => { const t2 = Math.max(0, t - sobra); c.style.top = t2 + "px"; const pa = sl.querySelector(`.emb-s path[data-q="${c.dataset.q}"]`); if (pa) pa.setAttribute("d", `M${pa.dataset.xb} ${pa.dataset.yb} H${XR - 40} L${XR} ${t2 + h / 2}`); });
-      requestAnimationFrame(() => w.classList.add("anima")); } };
 }
 
 // ── Motor del deck ──
