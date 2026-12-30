@@ -194,7 +194,7 @@ const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: 
 function slidePiezas(piezas, P, titulo = "Resumen de creativos", ADM = {}, mapa = false) {
   const rev = (P.revisiones || []).at(-1), cierre = titulo !== "Las piezas";
   const fila = (k, v) => (v ? `<div class="rk-f"><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "");
-  return `<div class="sl hoja2 rk">${hdr(P.titulo, "Resumen de creativos")}<div class="bodyy"><h2 class="st">Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small>${mapa ? `<button class="rk-mapa" data-mapa>Ver qué hemos probado ${icon("flecha", 18)}</button>` : ""}</h2>
+  return `<div class="sl hoja2 rk">${hdr(P.titulo, "Resumen de creativos")}<div class="bodyy"><div class="rk-cab"><h2 class="st">Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small></h2>${mapa ? `<button class="rk-mapa" data-mapa>Ver qué hemos probado ${icon("flecha", 18)}</button>` : ""}</div>
     <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "4:5") || mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
       const chips = [p.etapa, FMT[p.formato]].filter(Boolean);   // 18-dic (Max): el ángulo va una sola vez, el que se escribe abajo
       return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}</div>

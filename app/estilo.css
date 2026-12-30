@@ -2201,7 +2201,8 @@ td span.corta { display: block; max-width: 260px; overflow: hidden; text-overflo
 .sl.pz5 .pz-tx:hover { background: #0459c9; } .sl.pz5 .pz-tx:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 /* 30-dic: ángulos, dinámicas y mapa de lo probado */
-.sl.rk .rk-mapa { position: absolute; right: 0; top: 40px; text-transform: none; }
+.sl.rk .rk-cab { display: flex; align-items: center; justify-content: space-between; gap: 32px; flex: none; }
+.sl.rk .rk-cab h2.st { flex: 0 1 auto; min-width: 0; }
 .sl .rk-mapa, .sl.nc .nc-mas { all: unset; cursor: pointer; box-sizing: border-box; display: inline-flex; align-items: center; gap: 10px; flex: none; height: 48px; padding: 0 22px; border-radius: 14px; background: var(--blue); color: #fff; font: 700 18px/1 var(--display); letter-spacing: 0; }
 .sl .rk-mapa:hover, .sl.nc .nc-mas:hover { background: #0459c9; } .sl .rk-mapa:focus-visible, .sl.nc .nc-mas:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .sl.nc .nc-cab { display: flex; align-items: center; justify-content: space-between; gap: 40px; }
