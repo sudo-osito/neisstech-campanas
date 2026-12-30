@@ -1,5 +1,6 @@
 // Planificación de campañas: planes → piezas (creativo + narrativa escrita por personas) → presentación a gerencia → campaña.
 // Reglas: cerebro 08-presentaciones.md (qué va en el slide) y 07-hooks-ponderados.md (criterios y pesos).
+import { ANGULOS, PRINCIPALES, clasePieza, mapaDatos } from "./dinamicas.js";
 import * as m from "./motor.js";
 import { esc, icon, fecha, hace, aviso, modal, debounce, $, n, pct, x, kpi } from "./ui.js";
 import { ZONAS, ratioDe } from "./zonas.js";
@@ -23,7 +24,7 @@ const CAMPOS = [["estrategia", "Estrategia general del creativo", "Qué tiene qu
   ["cargo", "Cargo al que se dirige", "Ej.: Jefe de bodega"], ["area", "Área", "Ej.: Operaciones / Logística"], ["caption", "Caption", "Texto que acompaña la publicación."], ["guion", "Guion del video", "Escena por escena: lo que se ve y lo que se escucha."]];
 // 16-dic (Max): datos de marketer de cada creativo, para el resumen de creativos de la presentación
 export const MKT_PZ = [["etapa", "Etapa del embudo", ["TOFU", "MOFU", "BOFU"]],
-  ["angulo_tipo", "Tipo de ángulo", ["Error / problema", "Resultado / prueba", "Antes y después", "Comparación", "Educativo", "Testimonio", "Vitrina", "Oferta"]],
+  ["angulo_tipo", "Ángulo", ANGULOS],
   ["rol", "En la campaña", ["Ganador que se queda", "Variante", "Nuevo", "A prueba"]]];
 // Lo que dice el estático (su «guion»): se pide solo cuando la pieza no es video
 CAMPOS.push(["contexto_card", "Contexto (sale en el resumen de creativos)", "Lo que quieras contar de este creativo: por qué va, qué se espera, de dónde sale."]);
@@ -128,11 +129,13 @@ export async function editor({ S, M, args, api, nav, render }) {
       <div class="pz-nav"><button class="btn ghost sm ic" data-ir-pz="${prev?.id || ""}" ${prev ? "" : "disabled"} aria-label="Pieza anterior">${icon("atras", 14)}</button><span>${i + 1} de ${P.piezas.length}</span><button class="btn ghost sm ic" data-ir-pz="${sig?.id || ""}" ${sig ? "" : "disabled"} aria-label="Pieza siguiente">${icon("flecha", 14)}</button></div></div>
       <nav class="subsecc">${SUB.map(([k, t]) => `<a href="#" data-sub="${k}" class="${subPieza === k ? "on" : ""}">${t}</a>`).join("")}</nav>`;
     let cuerpoPz;
-    const sel = ([k, t, ops]) => `<div class="fl"><label for="c-${k}">${t}</label><select id="c-${k}" data-campo="${k}"><option value="">—</option>${ops.map((o) => `<option ${p[k] === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>`;
+    const sel = ([k, t, ops]) => `<div class="fl"><label for="c-${k}">${t}</label><select id="c-${k}" data-campo="${k}"><option value="">—</option>${ops.map((o) => `<option ${(k === "angulo_tipo" ? clasePieza(p).ang : p[k]) === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>`;
+    // 30-dic (Max): la subdinámica se elige del catálogo, agrupada por dinámica principal; alimenta el mapa de lo probado
+    const cl = clasePieza(p), selDin = `<div class="fl"><label for="c-dinamica">Dinámica</label><select id="c-dinamica" data-campo="dinamica"><option value="">—</option>${PRINCIPALES.map(([pr, , L]) => `<optgroup label="${pr}">${L.map(([k, t]) => `<option value="${k}" ${cl.din === k ? "selected" : ""}>${t}</option>`).join("")}</optgroup>`).join("")}</select></div>`;
     // 18-dic (Max): si el creativo viene de una campaña pasada, se liga a su anuncio para mostrar sus métricas en la presentación
     const adsServ = (M?.anuncios || []).filter((a) => M.camp.get(a.campana_id)?.servicio === P.servicio);
     const selAd = `<div class="fl"><label for="c-anuncio_id">Viene de una campaña pasada (muestra sus métricas)</label><select id="c-anuncio_id" data-campo="anuncio_id"><option value="">No: es nuevo</option>${adsServ.map((a) => `<option value="${a.id}" ${p.anuncio_id === a.id ? "selected" : ""}>${esc((M.camp.get(a.campana_id)?.nombre || "").replace(/\s*\|\s*Leads/i, ""))} · ${esc(a.nombre)}</option>`).join("")}</select></div>`;
-    if (subPieza === "narrativa") cuerpoPz = `<div class="form"><div class="row3">${MKT_PZ.map(sel).join("")}</div>${selAd}${CAMPOS.slice(0, 2).map(campo).join("")}${campo(CAMPOS.find(([k]) => k === "contexto_card"))}<div class="row2">${CAMPOS.slice(2, 4).map(campo).join("")}</div></div>`;
+    if (subPieza === "narrativa") cuerpoPz = `<div class="form"><div class="row3">${MKT_PZ.map(sel).join("")}</div><div class="row2">${selDin}${selAd}</div>${CAMPOS.slice(0, 2).map(campo).join("")}${campo(CAMPOS.find(([k]) => k === "contexto_card"))}<div class="row2">${CAMPOS.slice(2, 4).map(campo).join("")}</div></div>`;
     else if (subPieza === "hooks") cuerpoPz = `<p class="small muted" style="margin:0 0 4px">El top 3 se marca solo. Cada criterio va de 1 a 5.</p><div class="hooks">${hk}</div>${pend.filter((s) => s.pieza_id === p.id && s.campo === "hook").map((s) => `<div class="sug"><div class="hd">${icon("ia", 13)} Hook sugerido por la IA<span class="r"><button class="btn sm" data-usar="${s.id}">Usar y editar</button><button class="btn sm ghost" data-desc="${s.id}">Descartar</button></span></div><div>${esc(s.texto)}</div></div>`).join("")}<button class="btn sm" id="addhook" style="justify-self:start">${icon("mas", 14)} Agregar hook</button>`;
     // Textos para Meta: hasta 5 variantes de cada uno (Meta las combina). Largo recomendado por Meta: 125 / 40 / 30 caracteres.
     const LISTAS = [["textos_principales", "Texto principal", 125, 3, "Lo que va sobre el anuncio"], ["titulos", "Titulares", 40, 1, "Ej.: ¿Cumples con la ley del saco?"], ["descripciones", "Descripciones", 30, 1, "Ej.: Levanta, rota y transporta"]];
@@ -264,7 +267,7 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copiarEnlace(b.dataset.copy)));
     el.querySelectorAll("[data-rev]").forEach((b) => (b.onclick = async () => { if (!confirm("¿Revocar este enlace? Quien lo tenga ya no podrá abrirlo.")) return; await api(`/enlaces/${b.dataset.rev}/revocar`, { method: "POST" }); CACHE_ED = null; render(); }));
     el.querySelector("#ver").onclick = async () => { if (sucio) await guardar(); let edito = false; deckPlan({ ...doc, datos: P }, { M, api, comentarios, guardar: () => { edito = true; sucio = true; return guardar(); }, alCerrar: () => { if (edito) render(); } }); };
-    el.querySelector("#enviar").onclick = async () => { P.contexto_prev = contextoPrevio(M, P); P.metricas_prev = metricasPlan(M, P); P.metricas_ads = metricasAds(M, P); P.servicio_nombre = m.nombreServicio(M, P.servicio); await guardar(); const faltas = revisar(P);
+    el.querySelector("#enviar").onclick = async () => { P.contexto_prev = contextoPrevio(M, P); P.metricas_prev = metricasPlan(M, P); P.metricas_ads = metricasAds(M, P); P.mapa_prev = mapaDatos(M, (await api("/docs?tipo=plan")).docs); P.servicio_nombre = m.nombreServicio(M, P.servicio); await guardar(); const faltas = revisar(P);
       const activo = enlaces.find((e) => e.activo); let token = activo?.token;
       if (!token) { token = (await api("/enlaces", { method: "POST", body: { tipo: "plan", ref: id } })).token; CACHE_ED = null; }
       if (doc.estado === "borrador" || doc.estado === "cambios") await guardar("revision");

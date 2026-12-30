@@ -5,6 +5,7 @@ import { medioURL, miniURL, topHooks, puntaje, verZonas, ubicacionesPlan } from 
 import { slidesInforme } from "./v-informes.js";
 import { simulado, zonasHTML, zonasDoble, medioHTML, conectarVideos, UBIC } from "./afiche.js";
 import { logo } from "./logos-redes.js";
+import { clasePieza, DIN, mapaDatos, slideMapa } from "./dinamicas.js";
 
 const API = "https://neisstech-campanas-api.maxpino.workers.dev";
 const FMT = { video: "Video", estatico: "Estático", carrusel: "Carrusel" };
@@ -24,6 +25,9 @@ export function ponerEn(P, ruta, v) {
 // 16-dic (Max: "inspirada en el catálogo de señalización"): banda azul como la del catálogo, con la campaña, la sección y el número de página
 const hdr = (t, r = "") => `<div class="hdr"><span class="hdr-l"><img src="logo.svg" alt="Neisstech"></span><span class="hdr-c">${esc(t)}</span><span class="r">${esc(r)}</span><i class="hdr-n"></i></div>`;
 
+let PLANES = null;   // todos los planes, para el mapa de dinámicas (se piden al abrirlo)
+const otraCara = (html, t) => ({ html: html.replace(/^(\s*<div class="sl [^"]*">)/, `$1<button class="volver-cr" data-volver-cara>${icon("atras", 16)} ${t}</button>`),
+  wire: (el, { ir }) => el.querySelector("[data-volver-cara]")?.addEventListener("click", (e) => { e.stopPropagation(); ir(); }) });
 // ── Slides del plan ──
 export function slidesPlan(doc, { M, api, editable = false } = {}) {
   EDITA = editable;
@@ -38,8 +42,8 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   // 18-dic (Max): en Producto nuevo no hay lámina de métricas (no son relevantes); solo Refresh la muestra.
   const met = tipoPlan(P, M) === "refresh" ? (M ? metricasPlan(M, P) : P.metricas_prev || null) : null;
   if (met) out.push({ html: slideMetricas(P, met) });
-  const destinos = [], hojas = [];
-  const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo, ADM) }; hojas.push(h); return h; };
+  const destinos = [], hojas = [], conMapa = !!(M || P.mapa_prev);
+  const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo, ADM, conMapa && !hojas.length) }; hojas.push(h); return h; };
   const ADM = M ? metricasAds(M, P) : P.metricas_ads || {};
   if (Number(P.tecnica?.presupuesto) > 0) out.push({ html: slideFicha(P, piezas) });
   if (piezas.length > 1) out.push(hoja("Resumen de creativos · apertura"));
@@ -53,8 +57,14 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   // 30-dic: un destino web sin URL no se presenta (salía un celular vacío con "Falta la URL"); al editar sí aparece, para completarlo
   if (P.tecnica?.url || (P.tecnica?.destino && (EDITA || /whats/i.test(P.tecnica.destino)))) out.push(slideDestino(P, piezas, api));
   // 30-dic (Max): sin María. Los leads llegan a NeissCloser y los llaman los comerciales
-  if (conLeads(P) && (piezas.length || EDITA)) out.push({ html: slideNC1(P, piezas) }, { html: slideNC2(P) });
-  for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = (e) => { if (e.target.closest("[contenteditable], details")) return; ir(destinos[+f.dataset.ir]); }));
+  if (conLeads(P) && (piezas.length || EDITA)) out.push({ html: slideNC1(P, piezas), wire: (el, ctx) => el.querySelector("[data-textos]")?.addEventListener("click", (e) => { e.stopPropagation(); ctx.textos(); }),
+    // 30-dic (Max): cómo atiende el comercial ya no es una lámina: se abre con un botón desde la de NeissCloser
+    sub: otraCara(slideNC2(P), "Volver") });
+  for (const h of hojas) h.wire = (sl, { ir, textos }) => { sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = (e) => { if (e.target.closest("[contenteditable], details")) return; ir(destinos[+f.dataset.ir]); }));
+    const b = sl.querySelector("[data-mapa]"); if (b) b.onclick = (e) => { e.stopPropagation(); textos(); }; };
+  // 30-dic (Max): desde el resumen se abre el mapa de ángulos y dinámicas, con lo probado y sus métricas
+  if (hojas[0] && conMapa) hojas[0].sub = slideMapa(P, hdr(P.titulo, "Ángulos y dinámicas"), M ? mapaDatos(M, PLANES || [doc]) : P.mapa_prev,
+    M && api ? async () => { PLANES = (await api("/docs?tipo=plan")).docs.map((d) => (d.id === doc.id ? doc : d)); return mapaDatos(M, PLANES); } : null);
   // 17-dic (Max): desde cada pieza (y sus textos) un botón vuelve al resumen con todos los creativos
   const iResumen = out.indexOf(hojas[0]);
   if (iResumen >= 0) for (const sl of out) if (sl.pieza && typeof sl.html === "string") {
@@ -181,15 +191,16 @@ const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: 
 // Todas las piezas juntas en 9:16, con sus zonas de riesgo
 // 16-dic (Max): "Resumen de creativos" (no "N piezas"), y bajo cada creativo sus datos de marketer: etapa del embudo, tipo de
 // ángulo, formato, rol en la campaña y el ángulo (17-dic: sin "para", CPL objetivo ni medidas: más corto). Lo que no está escrito en el plan no se muestra.
-function slidePiezas(piezas, P, titulo = "Resumen de creativos", ADM = {}) {
+function slidePiezas(piezas, P, titulo = "Resumen de creativos", ADM = {}, mapa = false) {
   const rev = (P.revisiones || []).at(-1), cierre = titulo !== "Las piezas";
   const fila = (k, v) => (v ? `<div class="rk-f"><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "");
-  return `<div class="sl hoja2 rk">${hdr(P.titulo, "Resumen de creativos")}<div class="bodyy"><h2 class="st">Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small></h2>
+  return `<div class="sl hoja2 rk">${hdr(P.titulo, "Resumen de creativos")}<div class="bodyy"><h2 class="st">Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small>${mapa ? `<button class="rk-mapa" data-mapa>Ver qué hemos probado ${icon("flecha", 18)}</button>` : ""}</h2>
     <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "4:5") || mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
       const chips = [p.etapa, FMT[p.formato]].filter(Boolean);   // 18-dic (Max): el ángulo va una sola vez, el que se escribe abajo
       return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}</div>
         <figcaption>${ed(`pz:${p.id}.nombre`, p.nombre, `<b>${esc(p.nombre || `Pieza ${i + 1}`)}</b>`, { tag: "b", ph: "Nombre" })}${chips.length || p.rol || EDITA ? `<div class="rk-chips">${chips.map((c, k) => `<span class="${k === 0 && p.etapa ? "on" : ""}">${esc(c)}</span>`).join("")}${EDITA || p.rol ? ed(`pz:${p.id}.rol`, p.rol, `<span class="rol">${esc(p.rol || "")}</span>`, { tag: "span", cls: "rol", ph: "Rol" }) : ""}</div>` : ""}
-          <dl>${EDITA || p.angulo ? `<div class="rk-f"><dt>Ángulo</dt>${ed(`pz:${p.id}.angulo`, p.angulo, `<dd>${esc(p.angulo || "")}</dd>`, { tag: "dd", multi: true, ph: "Ángulo" })}</div>` : ""}${EDITA || String(p.contexto_card || "").trim() ? `<div class="rk-f rk-ctx"><dt>Contexto</dt>${ed(`pz:${p.id}.contexto_card`, p.contexto_card, `<dd>${esc(p.contexto_card || "")}</dd>`, { tag: "dd", multi: true, ph: "Escribe el contexto de este creativo" })}</div>` : ""}</dl>${(() => { const a = ADM[p.anuncio_id]; if (!a) return "";
+          <dl>${(() => { const c = clasePieza(p), d = DIN.get(c.din);   // 30-dic (Max): ángulo (3) + dinámica principal + subdinámica; se eligen en la pieza
+            return `${EDITA && !c.ang ? `<div class="rk-f"><dt>Ángulo</dt>${ed(`pz:${p.id}.angulo`, p.angulo, "", { tag: "dd", multi: true, ph: "Ángulo" })}</div>` : c.ang || p.angulo ? `<div class="rk-f"><dt>Ángulo</dt><dd data-din>${esc(c.ang || p.angulo)}</dd></div>` : ""}${d ? `<div class="rk-f"><dt>Dinámica principal</dt><dd data-din>${d.principal}</dd></div><div class="rk-f"><dt>Subdinámica</dt><dd data-din>${d.nombre}</dd></div>` : ""}`; })()}${EDITA || String(p.contexto_card || "").trim() ? `<div class="rk-f rk-ctx"><dt>Contexto</dt>${ed(`pz:${p.id}.contexto_card`, p.contexto_card, `<dd>${esc(p.contexto_card || "")}</dd>`, { tag: "dd", multi: true, ph: "Escribe el contexto de este creativo" })}</div>` : ""}</dl>${(() => { const a = ADM[p.anuncio_id]; if (!a) return "";
           const f2 = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
           return `<details class="rk-met"><summary>Métricas en ${esc(a.campana || "la campaña pasada")}</summary><dl>${f2("Inversión", $c(a.inversion))}${f2("Leads", `${n(a.leads)} · CPL ${$(a.cpl)}`)}${f2("Reuniones hechas", `${n(a.reuniones)}${a.cReunion ? ` · ${$(a.cReunion)} c/u` : ""}`)}${f2("Pasaron a negocio", `${n(a.negocios)}${a.cNegocio ? ` · ${$(a.cNegocio)} c/u` : ""}`)}</dl></details>`; })()}</figcaption></figure>`; }).join("")}</div></div>
     ${rev && cierre ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
@@ -223,6 +234,7 @@ function slidePieza(p, i, total, P, conTextos) {
   const est = { v: 0, zona: false };   // 9-dic (Max): la zona de riesgo parte apagada
   const html = `<div class="sl pz5"><div class="pz-esc"></div><aside class="pz-lado">
       <div class="pz-k">Pieza ${i + 1} de ${total} · ${FMT[p.formato] || ""}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
+      ${(() => { const c = clasePieza(p), d = DIN.get(c.din); return c.ang || d ? `<dl class="pz-din">${[["Ángulo", c.ang], ["Dinámica principal", d?.principal], ["Subdinámica", d?.nombre]].filter(([, v]) => v).map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""; })()}
       <div class="pz-ctl"></div>
       ${conTextos ? `<button class="pz-tx" data-textos>${p.formato === "video" ? "Ver guion y textos" : "Ver textos"} ${icon("flecha", 18)}</button>` : ""}
       ${p.estrategia || EDITA ? `<div class="pz-estr"><span>Estrategia</span>${ed(`pz:${p.id}.estrategia`, p.estrategia, `<p>${esc(p.estrategia)}</p>`, { tag: "p", multi: true, ph: "La estrategia de la pieza" })}</div>` : ""}</aside></div>`;
@@ -326,7 +338,7 @@ function slideNC1(P, piezas) {
   const campos = ["Nombre", "Empresa", "Teléfono", "Correo"].map((t) => `<span>${t}</span>`).join("");
   const datos = wa && !web ? `<div class="nc-wa">${icoNC(ICO_NC.wa)}</div>` : `<div class="nc-form">${host && !form ? `<em>${esc(host)}</em>` : ""}${campos}<b>Enviar</b></div>`;
   const paso = (k, t, d, vista) => `<div class="nc-p" style="--i:${k}"><div class="nc-v">${vista}</div><div class="nc-t"><i>${k + 1}</i><b>${t}</b></div><p>${d}</p></div>`;
-  return `<div class="sl nc nc-a">${hdr(P.titulo, "NeissCloser")}<div class="nc-g"><h2 class="nc-h">Cada lead llega a NeissCloser y lo llama un comercial</h2>
+  return `<div class="sl nc nc-a">${hdr(P.titulo, "NeissCloser")}<div class="nc-g"><div class="nc-cab"><h2 class="nc-h">Cada lead llega a NeissCloser y lo llama un comercial</h2><button class="nc-mas" data-textos>Cómo atiende cada lead ${icon("flecha", 18)}</button></div>
     <div class="nc-row">${paso(0, "Ve el anuncio", "En Instagram o Facebook.", `<div class="nc-fotos n${fotos.length}">${fotos.map((m2) => `<img src="${m2.mini}" alt="">`).join("") || icon("play", 40)}</div>`)}${flechaNC}
       ${paso(1, wa && !web ? "Escribe por WhatsApp" : "Deja sus datos", form ? "En el formulario, sin salir de la red." : wa && web ? "En la página, o escribe por WhatsApp." : wa ? "El chat se abre desde el anuncio." : "En la página de la campaña.", datos)}${flechaNC}
       ${paso(2, "Entra a NeissCloser", "Con su campaña, el anuncio que vio y lo que busca.", `<div class="nc-app"><img src="img/nc/app.png" alt=""><strong>NeissCloser</strong><span>Banco de leads</span><u>Lead nuevo</u></div>`)}${flechaNC}
@@ -417,7 +429,7 @@ function slideTextos(p, i, total, P) {
 // 18-dic (Max): "Editar textos" sirve para TODO texto de la presentación, aunque sea un título fijo del sistema. Los textos que
 // no vienen del plan (títulos, rótulos, etiquetas) se cambian por lámina: P.textos_deck[clave de la lámina][texto original] = texto nuevo.
 // Se aplican al mostrar la lámina (también en la vista de gerencia). Los que vienen del plan se editan en su campo, como siempre.
-const NO_TX = "[data-ed], button, a, input, textarea, select, iframe, svg, video, script, style, .hdr-n, .sl.fl, .ip, .mb, .m3-c, .dst-ctl";
+const NO_TX = "[data-ed], button, a, input, textarea, select, iframe, svg, video, script, style, .hdr-n, .sl.fl, .ip, .mb, .m3-c, .dst-ctl, .dn, .pz-din, [data-din]";
 const norm = (t) => String(t || "").replace(/\s+/g, " ").trim();
 function textosLibres(raiz, cambios, editar) {
   if (!raiz) return [];
