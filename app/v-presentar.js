@@ -45,11 +45,12 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   if (piezas.length > 1) out.push(hoja("Resumen de creativos · apertura"));
   piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
 
+  // 30-dic (Max): el resumen va justo después del último creativo; recién ahí viene qué pasa con el lead: primero la landing y luego NeissCloser
+  if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   // 30-dic: un destino web sin URL no se presenta (salía un celular vacío con "Falta la URL"); al editar sí aparece, para completarlo
   if (P.tecnica?.url || (P.tecnica?.destino && (EDITA || /whats/i.test(P.tecnica.destino)))) out.push(slideDestino(P, piezas, api));
   // 30-dic (Max): sin María. Los leads llegan a NeissCloser y los llaman los comerciales
   if (conLeads(P) && (piezas.length || EDITA)) out.push({ html: slideNC1(P, piezas) }, { html: slideNC2(P) });
-  if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
   for (const h of hojas) h.wire = (sl, { ir }) => sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = (e) => { if (e.target.closest("[contenteditable], details")) return; ir(destinos[+f.dataset.ir]); }));
   // 17-dic (Max): desde cada pieza (y sus textos) un botón vuelve al resumen con todos los creativos
   const iResumen = out.indexOf(hojas[0]);
