@@ -43,7 +43,10 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   const ADM = M ? metricasAds(M, P) : P.metricas_ads || {};
   if (Number(P.tecnica?.presupuesto) > 0) out.push({ html: slideFicha(P, piezas) });
   if (piezas.length > 1) out.push(hoja("Resumen de creativos · apertura"));
-  piezas.forEach((p, i) => { destinos.push(out.length); out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, api) }); const t = slideTextos(p, i, piezas.length, P); if (t) out.push({ pieza: p, html: t }); });
+  piezas.forEach((p, i) => { destinos.push(out.length); const t = slideTextos(p, i, piezas.length, P);
+    // 30-dic (Max): los textos ya no son una lámina aparte ("así no tenemos tantas diapositivas"); se abren desde el creativo y se vuelve a él
+    out.push({ pieza: p, ...slidePieza(p, i, piezas.length, P, !!t), ...(t ? { sub: { pieza: p, html: t.replace(/^(\s*<div class="sl [^"]*">)/, `$1<button class="volver-cr" data-al-creativo>${icon("atras", 16)} Volver al creativo</button>`),
+      wire: (el, { ir }) => el.querySelector("[data-al-creativo]")?.addEventListener("click", (e) => { e.stopPropagation(); ir(); }) } } : {}) }); });
 
   // 30-dic (Max): el resumen va justo después del último creativo; recién ahí viene qué pasa con el lead: primero la landing y luego NeissCloser
   if (piezas.length) { const r = hoja("Resumen de creativos"); r.cierre = true; out.push(r); }
@@ -59,10 +62,10 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
     const w0 = sl.wire; sl.wire = (el, ctx) => { el.querySelector("[data-volver]")?.addEventListener("click", (e) => { e.stopPropagation(); ctx.ir(iResumen); }); return w0?.(el, ctx); };
   }
   out.push(contraportada(P, piezas));
-  out.forEach((sl, i) => { if (typeof sl.html === "string") sl.html = sl.html.replace('<i class="hdr-n"></i>', `<i class="hdr-n">${String(i + 1).padStart(2, "0")}</i>`); });
+  out.forEach((sl, i) => { for (const x of [sl, sl.sub]) if (typeof x?.html === "string") x.html = x.html.replace('<i class="hdr-n"></i>', `<i class="hdr-n">${String(i + 1).padStart(2, "0")}</i>`); });
   // Clave estable de cada lámina, para las notas del presentador (no depende de la posición: las láminas cambian al editar).
   const vistas = {};
-  for (const sl of out) { const cls = (String(sl.html).match(/class="sl ([^"]+)"/)?.[1] || "lamina").replace(/\bcargando\b/, "").trim().replace(/\s+/g, "-") + (sl.cierre ? "-cierre" : "");
+  for (const sl of out.flatMap((x) => x.sub ? [x, x.sub] : [x])) { const cls = (String(sl.html).match(/class="sl ([^"]+)"/)?.[1] || "lamina").replace(/\bcargando\b/, "").trim().replace(/\s+/g, "-") + (sl.cierre ? "-cierre" : "");
     const base = sl.pieza ? `${cls}:${sl.pieza.id}` : cls; vistas[base] = (vistas[base] || 0) + 1; sl.clave = vistas[base] > 1 ? `${base}#${vistas[base]}` : base;
     sl.textos = P.textos_deck?.[sl.clave] || null; }
   return out;
@@ -215,14 +218,16 @@ const zonaRiesgo = () => `<div class="zr" aria-hidden="true">
     <div class="zr-b zr-t"><span><b>${ZR.arriba} %</b> perfil y cámara</span></div><div class="zr-b zr-d"><span><b>${ZR.abajo} %</b> texto, botón y perfil del anuncio</span></div>
     <div class="zr-b zr-l"></div><div class="zr-b zr-r"></div>
     <div class="zr-s"><i></i><i></i><i></i><i></i><em>Área segura</em></div></div>`;
-function slidePieza(p, i, total, P) {
+function slidePieza(p, i, total, P, conTextos) {
   const med = mediosDe(p);
   const est = { v: 0, zona: false };   // 9-dic (Max): la zona de riesgo parte apagada
   const html = `<div class="sl pz5"><div class="pz-esc"></div><aside class="pz-lado">
       <div class="pz-k">Pieza ${i + 1} de ${total} · ${FMT[p.formato] || ""}</div><h2>${esc(p.nombre || `Pieza ${i + 1}`)}</h2>
       <div class="pz-ctl"></div>
+      ${conTextos ? `<button class="pz-tx" data-textos>${p.formato === "video" ? "Ver guion y textos" : "Ver textos"} ${icon("flecha", 18)}</button>` : ""}
       ${p.estrategia || EDITA ? `<div class="pz-estr"><span>Estrategia</span>${ed(`pz:${p.id}.estrategia`, p.estrategia, `<p>${esc(p.estrategia)}</p>`, { tag: "p", multi: true, ph: "La estrategia de la pieza" })}</div>` : ""}</aside></div>`;
-  const wire = (sl) => {
+  const wire = (sl, ctx) => {
+    sl.querySelector("[data-textos]")?.addEventListener("click", (e) => { e.stopPropagation(); ctx.textos(); });
     const ctl = sl.querySelector(".pz-ctl"), esc2 = sl.querySelector(".pz-esc");
     if (!med.length) { esc2.innerHTML = `<div class="vacio">Creativo pendiente</div>`; return; }
     const pinta = () => {
@@ -430,19 +435,20 @@ function textosLibres(raiz, cambios, editar) {
   return marcados;
 }
 export function abrirDeck(slides0, { titulo = "", inline = null, extra = "", alCambiar, alCerrar, alBoton, alEditar, alTexto, editando = () => false } = {}) {
-  let i = 0, slides = slides0;
+  let i = 0, slides = slides0, sub = false;   // sub: se está viendo la otra cara de la lámina (los textos del creativo)
+  const cara = () => (sub ? slides[i].sub : slides[i]);
   const d = document.createElement("div"); d.className = "deck" + (inline ? " inline" : "");
   d.innerHTML = `<div class="stagew"><div class="slide"></div></div><div class="bar">${inline ? "" : `<button class="btn sm" data-a="cerrar">${icon("cerrar", 14)} Cerrar</button>`}<button class="btn sm ic" data-a="prev" aria-label="Anterior">${icon("atras", 14)}</button><span class="pos"></span><button class="btn sm ic" data-a="next" aria-label="Siguiente">${icon("flecha", 14)}</button>
     <div class="dots">${slides.map((_, k) => `<button data-k="${k}" aria-label="Slide ${k + 1}"></button>`).join("")}</div><button class="btn sm" data-a="zonas" hidden>${icon("zonas", 14)} Formatos y zonas</button>${extra}<button class="btn sm ic" data-a="full" aria-label="Pantalla completa">${icon("presentar", 14)}</button></div>`;
   (inline || document.body).append(d);
   const st = d.querySelector(".stagew"), sl = d.querySelector(".slide");
   const escala = () => { const r = st.getBoundingClientRect(); const s = Math.min((r.width - 32) / 1600, (r.height - 32) / 900); sl.style.transform = `translate(-50%, -50%) scale(${Math.max(0.1, s)})`; };
-  const ir = (k) => { i = Math.max(0, Math.min(slides.length - 1, k)); sl.innerHTML = slides[i].html; d.querySelector(".pos").textContent = `${i + 1} / ${slides.length}`;
+  const ir = (k = i, s = false) => { i = Math.max(0, Math.min(slides.length - 1, k)); sub = s && !!slides[i].sub; sl.innerHTML = cara().html; d.querySelector(".pos").textContent = `${i + 1} / ${slides.length}`;
     d.querySelectorAll(".dots button").forEach((b, j) => b.classList.toggle("on", j === i)); d.querySelector('[data-a="zonas"]').hidden = !slides[i].pieza;
     sl.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { sl.querySelectorAll("[data-car]").forEach((e) => { e.hidden = e.dataset.car !== b.dataset.go; if (e.tagName === "VIDEO") e.pause(); }); sl.querySelectorAll("[data-go]").forEach((x2) => x2.classList.toggle("on", x2 === b)); }));
     d.querySelector('[data-a="zonas"]').hidden = true;
-    slides[i].wire?.(sl.firstElementChild, { ir });
-    const raizI = sl.firstElementChild, slI = slides[i], edit = !!alTexto && editando();
+    cara().wire?.(sl.firstElementChild, { ir, textos: () => ir(i, true) });
+    const raizI = sl.firstElementChild, slI = cara(), edit = !!alTexto && editando();
     const libres = textosLibres(raizI, slI.textos, edit);
     if (slI.textos && !edit) setTimeout(() => { if (sl.firstElementChild === raizI) textosLibres(raizI, slI.textos, false); }, 900);   // lo que la lámina dibuja después
     for (const e of libres) { const v0 = norm(e.textContent);
@@ -452,8 +458,8 @@ export function abrirDeck(slides0, { titulo = "", inline = null, extra = "", alC
     sl.querySelectorAll("[data-ed]").forEach((e) => { const v0 = e.innerText.trim();
       e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !e.hasAttribute("data-multi")) { ev.preventDefault(); e.blur(); } if (ev.key === "Escape") { e.innerText = v0; e.blur(); } ev.stopPropagation(); });
       e.addEventListener("blur", () => { const v = e.innerText.replace(/\u00a0/g, " ").replace(/\n{3,}/g, "\n\n").trim(); if (v !== v0) alEditar?.(e.dataset.ed, v, e); }); });
-    alCambiar?.(i, slides[i]); };
-  const k = (e) => { if (e.target.closest("input,textarea,[contenteditable]")) return; if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); ir(i + 1); } if (["ArrowLeft", "PageUp"].includes(e.key)) ir(i - 1); if (e.key === "Escape" && !inline && !document.querySelector(".modal")) cerrar(); };
+    alCambiar?.(i, cara()); };
+  const k = (e) => { if (e.target.closest("input,textarea,[contenteditable]")) return; if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); ir(i + 1); } if (["ArrowLeft", "PageUp"].includes(e.key)) ir(i - 1); if (e.key === "Escape" && sub) return ir(); if (e.key === "Escape" && !inline && !document.querySelector(".modal")) cerrar(); };
   const cerrar = () => { d.remove(); document.removeEventListener("keydown", k); window.removeEventListener("resize", escala); alCerrar?.(); };
   d.querySelector(".bar").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.k) ir(+b.dataset.k); if (b.dataset.a === "prev") ir(i - 1); if (b.dataset.a === "next") ir(i + 1); if (b.dataset.a === "cerrar") cerrar();
@@ -465,8 +471,8 @@ export function abrirDeck(slides0, { titulo = "", inline = null, extra = "", alC
   document.addEventListener("keydown", k); window.addEventListener("resize", escala); new ResizeObserver(escala).observe(st);
   ir(0); escala();
   // Cambia las slides sin moverse (al editar): si cambia la cantidad, rehace los puntos
-  const rehacer = (nuevas, pintar = true) => { const n0 = slides.length; slides = nuevas; if (nuevas.length !== n0) d.querySelector(".dots").innerHTML = slides.map((_, k2) => `<button data-k="${k2}" aria-label="Slide ${k2 + 1}"></button>`).join(""); if (pintar) ir(Math.min(i, slides.length - 1)); else d.querySelector(".pos").textContent = `${i + 1} / ${slides.length}`; };
-  return { ir, cerrar, rehacer, el: d, actual: () => i };
+  const rehacer = (nuevas, pintar = true) => { const n0 = slides.length, clave = slides[i]?.clave; slides = nuevas; const mia = clave ? nuevas.findIndex((x) => x.clave === clave) : -1; if (mia >= 0) i = mia; /* al editar aparecen láminas vacías: se sigue en la misma */ if (nuevas.length !== n0) d.querySelector(".dots").innerHTML = slides.map((_, k2) => `<button data-k="${k2}" aria-label="Slide ${k2 + 1}"></button>`).join(""); if (pintar) ir(Math.min(i, slides.length - 1), sub); else d.querySelector(".pos").textContent = `${i + 1} / ${slides.length}`; };
+  return { ir, cerrar, rehacer, el: d, actual: () => i, enTextos: () => sub };
 }
 // Presentación del plan dentro del sistema. Con guardar (el del editor) se pueden corregir los textos en vivo,
 // por ejemplo mientras gerencia comenta: se guarda al salir de cada campo, en el mismo plan.
@@ -497,17 +503,17 @@ export function deckPlan(doc, { M, api, guardar, alCerrar } = {}) {
       const ok = await guardar(); if (e) { e.textContent = ok === false ? "No se guardó" : "Guardado"; e.className = "nt-est " + (ok === false ? "mal" : "ok"); } dk.el.querySelector(".nt-w").innerHTML = btnNotas(); };
     const pintar = () => {
       if (espera) guardarYa();
-      const sl = hacer(), i = dk.actual(); clave = sl[i]?.clave; const actual = dk.el.querySelector(".slide .sl");
-      const otras = sl.map((x, k) => [k, x]).filter(([k, x]) => k !== i && String(N()[x.clave] || "").trim());
+      const sl = hacer().flatMap((x, n) => [{ ...x, n }, ...(x.sub ? [{ ...x.sub, n, textosDe: true }] : [])]), i = dk.actual(), yo = sl.findIndex((x) => x.n === i && !!x.textosDe === dk.enTextos()); clave = sl[yo]?.clave; const actual = dk.el.querySelector(".slide .sl");
+      const otras = sl.map((x, k) => [k, x]).filter(([k, x]) => k !== yo && String(N()[x.clave] || "").trim());
       pn.innerHTML = `<div class="nt-h"><b>Notas</b><span>Lámina ${i + 1}${nombreDe(actual) ? " · " + esc(nombreDe(actual)) : ""}</span><button class="nt-x" aria-label="Cerrar notas">${icon("cerrar", 14)}</button></div>
         <textarea class="nt-t" placeholder="Lo que dicen, lo que hay que cambiar, lo que quedó pendiente…">${esc(N()[clave] || "")}</textarea><div class="nt-est"></div>
-        ${otras.length ? `<div class="nt-o"><div class="nt-ok">Otras láminas con notas</div>${otras.map(([k, x]) => `<button data-ir-nota="${k}"><b>${k + 1}</b><span>${esc(String(N()[x.clave]).trim().split("\n")[0].slice(0, 90))}</span></button>`).join("")}</div>` : ""}`;
+        ${otras.length ? `<div class="nt-o"><div class="nt-ok">Otras láminas con notas</div>${otras.map(([k, x]) => `<button data-ir-nota="${x.n}" ${x.textosDe ? "data-tx-nota" : ""}><b>${x.n + 1}</b><span>${esc(String(N()[x.clave]).trim().split("\n")[0].slice(0, 90))}</span></button>`).join("")}</div>` : ""}`;
       const t = pn.querySelector(".nt-t");
       t.addEventListener("keydown", (e) => e.stopPropagation());
       t.addEventListener("input", () => { N()[clave] = t.value; clearTimeout(espera); pn.querySelector(".nt-est").textContent = "Escribiendo…"; espera = setTimeout(guardarYa, 900); });
       t.addEventListener("blur", () => { if (espera) guardarYa(); });
       pn.querySelector(".nt-x").onclick = () => cerrar();
-      pn.querySelectorAll("[data-ir-nota]").forEach((b) => (b.onclick = () => dk.ir(+b.dataset.irNota)));
+      pn.querySelectorAll("[data-ir-nota]").forEach((b) => (b.onclick = () => dk.ir(+b.dataset.irNota, b.hasAttribute("data-tx-nota"))));
     };
     const cerrar = () => { if (espera) guardarYa(); pn.remove(); dk.el.classList.remove("con-notas"); notas = null; dk.el.querySelector(".nt-w").innerHTML = btnNotas(); };
     pintar(); setTimeout(() => pn.querySelector(".nt-t")?.focus(), 50);
