@@ -1,6 +1,6 @@
 // Planificación de campañas: planes → piezas (creativo + narrativa escrita por personas) → presentación a gerencia → campaña.
 // Reglas: cerebro 08-presentaciones.md (qué va en el slide) y 07-hooks-ponderados.md (criterios y pesos).
-import { ANGULOS, PRINCIPALES, clasePieza, mapaDatos } from "./dinamicas.js";
+import { ANGULOS, PRINCIPALES, clasePieza } from "./dinamicas.js";
 import * as m from "./motor.js";
 import { esc, icon, fecha, hace, aviso, modal, debounce, $, n, pct, x, kpi } from "./ui.js";
 import { ZONAS, ratioDe } from "./zonas.js";
@@ -267,7 +267,7 @@ export async function editor({ S, M, args, api, nav, render }) {
     el.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copiarEnlace(b.dataset.copy)));
     el.querySelectorAll("[data-rev]").forEach((b) => (b.onclick = async () => { if (!confirm("¿Revocar este enlace? Quien lo tenga ya no podrá abrirlo.")) return; await api(`/enlaces/${b.dataset.rev}/revocar`, { method: "POST" }); CACHE_ED = null; render(); }));
     el.querySelector("#ver").onclick = async () => { if (sucio) await guardar(); let edito = false; deckPlan({ ...doc, datos: P }, { M, api, comentarios, guardar: () => { edito = true; sucio = true; return guardar(); }, alCerrar: () => { if (edito) render(); } }); };
-    el.querySelector("#enviar").onclick = async () => { P.contexto_prev = contextoPrevio(M, P); P.metricas_prev = metricasPlan(M, P); P.metricas_ads = metricasAds(M, P); P.mapa_prev = mapaDatos(M, (await api("/docs?tipo=plan")).docs); P.servicio_nombre = m.nombreServicio(M, P.servicio); await guardar(); const faltas = revisar(P);
+    el.querySelector("#enviar").onclick = async () => { P.contexto_prev = contextoPrevio(M, P); P.metricas_prev = metricasPlan(M, P); P.metricas_ads = metricasAds(M, P); delete P.mapa_prev; P.servicio_nombre = m.nombreServicio(M, P.servicio); await guardar(); const faltas = revisar(P);
       const activo = enlaces.find((e) => e.activo); let token = activo?.token;
       if (!token) { token = (await api("/enlaces", { method: "POST", body: { tipo: "plan", ref: id } })).token; CACHE_ED = null; }
       if (doc.estado === "borrador" || doc.estado === "cambios") await guardar("revision");

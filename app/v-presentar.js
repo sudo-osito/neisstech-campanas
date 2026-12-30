@@ -5,7 +5,7 @@ import { medioURL, miniURL, topHooks, puntaje, verZonas, ubicacionesPlan } from 
 import { slidesInforme } from "./v-informes.js";
 import { simulado, zonasHTML, zonasDoble, medioHTML, conectarVideos, UBIC } from "./afiche.js";
 import { logo } from "./logos-redes.js";
-import { clasePieza, DIN, mapaDatos, slideMapa } from "./dinamicas.js";
+import { clasePieza, DIN, OTRA_PIEZA, sinPrefijo } from "./dinamicas.js";
 
 const API = "https://neisstech-campanas-api.maxpino.workers.dev";
 const FMT = { video: "Video", estatico: "Estático", carrusel: "Carrusel" };
@@ -25,7 +25,6 @@ export function ponerEn(P, ruta, v) {
 // 16-dic (Max: "inspirada en el catálogo de señalización"): banda azul como la del catálogo, con la campaña, la sección y el número de página
 const hdr = (t, r = "") => `<div class="hdr"><span class="hdr-l"><img src="logo.svg" alt="Neisstech"></span><span class="hdr-c">${esc(t)}</span><span class="r">${esc(r)}</span><i class="hdr-n"></i></div>`;
 
-let PLANES = null;   // todos los planes, para el mapa de dinámicas (se piden al abrirlo)
 const otraCara = (html, t) => ({ html: html.replace(/^(\s*<div class="sl [^"]*">)/, `$1<button class="volver-cr" data-volver-cara>${icon("atras", 16)} ${t}</button>`),
   wire: (el, { ir }) => el.querySelector("[data-volver-cara]")?.addEventListener("click", (e) => { e.stopPropagation(); ir(); }) });
 // ── Slides del plan ──
@@ -42,9 +41,9 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
   // 18-dic (Max): en Producto nuevo no hay lámina de métricas (no son relevantes); solo Refresh la muestra.
   const met = tipoPlan(P, M) === "refresh" ? (M ? metricasPlan(M, P) : P.metricas_prev || null) : null;
   if (met) out.push({ html: slideMetricas(P, met) });
-  const destinos = [], hojas = [], conMapa = !!(M || P.mapa_prev);
-  const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo, ADM, conMapa && !hojas.length) }; hojas.push(h); return h; };
-  const ADM = M ? metricasAds(M, P) : P.metricas_ads || {};
+  const destinos = [], hojas = [];
+  const hoja = (titulo) => { const h = { html: slidePiezas(piezas, P, titulo, ADM, !hojas.length) }; hojas.push(h); return h; };
+  const ADM = Object.fromEntries(Object.entries(M ? metricasAds(M, P) : P.metricas_ads || {}).filter(([k]) => !OTRA_PIEZA.has(k)));
   if (Number(P.tecnica?.presupuesto) > 0) out.push({ html: slideFicha(P, piezas) });
   if (piezas.length > 1) out.push(hoja("Resumen de creativos · apertura"));
   piezas.forEach((p, i) => { destinos.push(out.length); const t = slideTextos(p, i, piezas.length, P);
@@ -62,9 +61,8 @@ export function slidesPlan(doc, { M, api, editable = false } = {}) {
     sub: otraCara(slideNC2(P), "Volver") });
   for (const h of hojas) h.wire = (sl, { ir, textos }) => { sl.querySelectorAll("[data-ir]").forEach((f) => (f.onclick = (e) => { if (e.target.closest("[contenteditable], details")) return; ir(destinos[+f.dataset.ir]); }));
     const b = sl.querySelector("[data-mapa]"); if (b) b.onclick = (e) => { e.stopPropagation(); textos(); }; };
-  // 30-dic (Max): desde el resumen se abre el mapa de ángulos y dinámicas, con lo probado y sus métricas
-  if (hojas[0] && conMapa) hojas[0].sub = slideMapa(P, hdr(P.titulo, "Ángulos y dinámicas"), M ? mapaDatos(M, PLANES || [doc]) : P.mapa_prev,
-    M && api ? async () => { PLANES = (await api("/docs?tipo=plan")).docs.map((d) => (d.id === doc.id ? doc : d)); return mapaDatos(M, PLANES); } : null);
+  // 30-dic (Max): "Dinámicas", solo los creativos de esta campaña en una tabla simple
+  if (hojas[0]) hojas[0].sub = slideDinamicas(piezas, P, ADM);
   // 17-dic (Max): desde cada pieza (y sus textos) un botón vuelve al resumen con todos los creativos
   const iResumen = out.indexOf(hojas[0]);
   if (iResumen >= 0) for (const sl of out) if (sl.pieza && typeof sl.html === "string") {
@@ -106,7 +104,7 @@ export const tipoPlan = (P, M) => P.tipo_plan || (M ? (M.campanas.some((c) => c.
 export function metricasAds(M, P) {
   const ids = new Set((P.piezas || []).map((p) => p.anuncio_id).filter(Boolean)); if (!ids.size) return {};
   const out = {};
-  for (const r of m.porAnuncio(M, { ...m.periodo("todo"), campanas: null, servicio: "" })) if (ids.has(r.a.id))
+  for (const r of m.porAnuncio(M, { ...m.periodo("todo"), campanas: null, servicio: "" })) if (ids.has(r.a.id) && !OTRA_PIEZA.has(String(r.a.id)))
     out[r.a.id] = { nombre: r.a.nombre, campana: (r.campana?.nombre || "").replace(/\s*\|\s*Leads/i, ""), inversion: r.m.costo, leads: r.leads, cpl: r.cpl, reuniones: r.terminadas, cReunion: r.cTerminada, negocios: r.negocios, cNegocio: r.negocios ? r.m.costo / r.negocios : null };
   return out;
 }
@@ -194,7 +192,7 @@ const piezaVista = (p, P, md) => ({ anuncio: true, cuenta: "neisstech", medios: 
 function slidePiezas(piezas, P, titulo = "Resumen de creativos", ADM = {}, mapa = false) {
   const rev = (P.revisiones || []).at(-1), cierre = titulo !== "Las piezas";
   const fila = (k, v) => (v ? `<div class="rk-f"><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "");
-  return `<div class="sl hoja2 rk">${hdr(P.titulo, "Resumen de creativos")}<div class="bodyy"><div class="rk-cab"><h2 class="st">Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small></h2>${mapa ? `<button class="rk-mapa" data-mapa>Ver qué hemos probado ${icon("flecha", 18)}</button>` : ""}</div>
+  return `<div class="sl hoja2 rk">${hdr(P.titulo, "Resumen de creativos")}<div class="bodyy"><div class="rk-cab"><h2 class="st">Resumen de creativos <small>${piezas.length === 1 ? "1 pieza" : `${piezas.length} piezas`}</small></h2>${mapa ? `<button class="rk-mapa" data-mapa>Dinámicas ${icon("flecha", 18)}</button>` : ""}</div>
     <div class="sheet" style="--n:${Math.min(piezas.length, 6)}">${piezas.map((p, i) => { const md = mediosDe(p).find((x) => x.ratio === "4:5") || mediosDe(p).find((x) => x.ratio === "9:16") || mediosDe(p)[0];
       const chips = [p.etapa, FMT[p.formato]].filter(Boolean);   // 18-dic (Max): el ángulo va una sola vez, el que se escribe abajo
       return `<figure data-ir="${i}" title="Ver la pieza"><div class="sh-m">${md ? `<img loading="lazy" src="${md.mini}" alt="" onerror="this.onerror=null;${"this.src='"}${md.tipo === "video" ? "" : md.src}${"'"}">${md.tipo === "video" ? `<span class="sh-play">${icon("play", 18)}</span>` : ""}` : `<div class="vacio">Pendiente</div>`}</div>
@@ -204,6 +202,16 @@ function slidePiezas(piezas, P, titulo = "Resumen de creativos", ADM = {}, mapa 
           const f2 = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
           return `<details class="rk-met"><summary>Métricas en ${esc(a.campana || "la campaña pasada")}</summary><dl>${f2("Inversión", $c(a.inversion))}${f2("Leads", `${n(a.leads)} · CPL ${$(a.cpl)}`)}${f2("Reuniones hechas", `${n(a.reuniones)}${a.cReunion ? ` · ${$(a.cReunion)} c/u` : ""}`)}${f2("Pasaron a negocio", `${n(a.negocios)}${a.cNegocio ? ` · ${$(a.cNegocio)} c/u` : ""}`)}</dl></details>`; })()}</figcaption></figure>`; }).join("")}</div></div>
     ${rev && cierre ? `<div class="foot"><span></span><span>${rev.decision === "aprobado" ? "Aprobado" : "Cambios pedidos"} por ${esc(rev.por)} · ${fecha(rev.en.slice(0, 10), true)}</span></div>` : ""}</div>`;
+}
+// Dinámicas de la campaña: una fila por creativo. Los resultados aparecen solo si la campaña ya trajo algún lead.
+function slideDinamicas(piezas, P, ADM) {
+  const F = piezas.map((p, i) => { const c = clasePieza(p), d = DIN.get(c.din), md = mediosDe(p).find((x) => x.ratio === "4:5") || mediosDe(p)[0];
+    return { p, md, nombre: sinPrefijo(p.nombre) || `Pieza ${i + 1}`, ang: c.ang || p.angulo, pr: d?.principal, sub: d?.nombre, a: ADM[p.anuncio_id] }; });
+  const corrio = F.some((f) => f.a?.leads), v = (x) => esc(x || "—");
+  const html = `<div class="sl dn">${hdr(P.titulo, "Dinámicas")}<div class="dn-g"><div class="rk-cab"><h2 class="st">Dinámicas</h2><button class="rk-mapa" data-al-resumen>${icon("atras", 18)} Volver a los creativos</button></div>
+    <div class="dn-t"><table><thead><tr><th>Creativo</th><th>Ángulo</th><th>Dinámica principal</th><th>Subdinámica</th><th>Etapa</th>${corrio ? `<th class="n">Inversión</th><th class="n">Leads</th><th class="n">Costo por lead</th>` : ""}</tr></thead>
+    <tbody>${F.map((f) => `<tr><td><div class="dn-p">${f.md ? `<img src="${f.md.mini}" alt="">` : "<i></i>"}<span><b>${esc(f.nombre)}</b><small>${esc(FMT[f.p.formato] || "")}</small></span></div></td><td>${v(f.ang)}</td><td>${v(f.pr)}</td><td><b>${v(f.sub)}</b></td><td>${v(f.p.etapa)}</td>${corrio ? `<td class="n">${f.a ? $(f.a.inversion) : "—"}</td><td class="n">${f.a ? n(f.a.leads) : "—"}</td><td class="n">${f.a?.leads ? $(f.a.cpl) : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div></div></div>`;
+  return { html, wire: (el, { ir }) => el.querySelector("[data-al-resumen]").addEventListener("click", (e) => { e.stopPropagation(); ir(); }) };
 }
 // Portada y contraportada de revista (Mejora 2.0, 9-dic, Max: «una imagen portada completa de revista»). La foto va a sangre en
 // toda la lámina (la portada elegida en el plan; si no hay, el primer creativo), con cabecera arriba, titular grande, bajada con
